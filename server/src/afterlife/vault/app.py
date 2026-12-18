@@ -1,0 +1,803 @@
+"""The HTTP API, and the console it serves."""
+
+# Annotations are evaluated here on purpose: FastAPI reads the ones defined inside create_app.
+
+import asyncio
+import hashlib
+import json
+import tempfile
+import threading
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager, suppress
+from pathlib import Path
+from typing import Annotated, Any, Literal, Self
+from urllib.parse import urlsplit
+
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
+from pydantic import BaseModel, Field, model_validator
+from sqlalchemy import select
+from starlette.background import BackgroundTask
+from starlette.concurrency import run_in_threadpool
+from starlette.datastructures import UploadFile
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
+
+from afterlife import __version__
+from afterlife.core import canonical, merkle
+from afterlife.environments.rebuild import plan
+from afterlife.environments.sbom import cyclonedx
+
+from . import capsule, rebuilds, report
+from .archive import NotFound, Rejected, Submission
+from .compare import compare
+from .config import Settings
+from .db import Asset, Rebuild, User, Version
+from .nodes import NodeRefused, Unreachable
+from .objects import NotEnoughNodes, Unrecoverable
+from .people import BadName
+from .service import Vault
+from .views import Views, visible_events
+
+COOKIE = "afterlife_session"
+SMALL_BODY = 64 << 10
+APP_POLICY = (
+    "default-src 'self'; img-src 'self' blob: data:; object-src 'none'; "
+    "base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+)
+# Stored files come from anyone. Nothing in them may run with this site's privileges.
+INERT = {"Content-Security-Policy": "sandbox; default-src 'none'", "Cache-Control": "private, no-store"}
+
+
+class Listener:
+    """One open browser. Topics that pile up while it is slow become one, so there is never a backlog.
+
+    Used only while holding the lock of the Topics it belongs to.
+    """
+
+    def __init__(self) -> None:
+        self.loop = asyncio.get_running_loop()
+        self.ready = asyncio.Event()
+        self.topics: set[str] = set()
+
+    def tell(self, topic: str) -> None:
+        # One wake-up is enough until the topics have been taken.
+        if not self.topics and not self.loop.is_closed():
+            self.loop.call_soon_threadsafe(self.ready.set)
+        self.topics.add(topic)
+
+    def take(self) -> list[str]:
+        self.ready.clear()
+        topics, self.topics = sorted(self.topics), set()
+        return topics
+
+
+class Topics:
+    """Tells open browsers which lists are out of date.
+
+    It carries no content and goes to everyone signed in. That something happened is not a secret here: the
+    size of the ledger is open to all of them, so that they can check it.
+    """
+
+    def __init__(self) -> None:
+        self._listeners: set[Listener] = set()
+        self._lock = threading.Lock()
+
+    def announce(self, topic: str) -> None:
+        with self._lock:
+            for listener in self._listeners:
+                listener.tell(topic)
+
+    async def listen(self, pause: float = 20) -> AsyncIterator[list[str]]:
+        """Yields the topics that changed, or an empty list after a pause with none."""
+        listener = Listener()
+        with self._lock:
+            self._listeners.add(listener)
+        try:
+            yield ["hello"]
+            while True:
+                with suppress(TimeoutError):
+                    await asyncio.wait_for(listener.ready.wait(), timeout=pause)
+                with self._lock:
+                    changed = listener.take()
+                yield changed
+        finally:
+            with self._lock:
+                self._listeners.discard(listener)
+
+
+class Guard:
+    """Wraps every request: caps the size of its body, adds security headers, and notices changes."""
+
+    def __init__(self, app: ASGIApp, max_upload: int, after_change: Callable[[], None]) -> None:
+        self._app, self._max_upload, self._after_change = app, max_upload, after_change
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self._app(scope, receive, send)
+            return
+        uploading = scope["method"] == "POST" and scope["path"].startswith("/api/assets")
+        limit = self._max_upload + SMALL_BODY if uploading else SMALL_BODY
+        received = 0
+
+        async def limited() -> Message:
+            nonlocal received
+            message = await receive()
+            received += len(message.get("body", b""))
+            if received > limit:
+                raise HTTPException(413, f"The limit is {self._max_upload >> 20} MB per file.")
+            return message
+
+        async def secured(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                present = {name.lower() for name, _ in message["headers"]}
+                for name, value in (
+                    (b"content-security-policy", APP_POLICY.encode()),
+                    (b"x-content-type-options", b"nosniff"),
+                    (b"referrer-policy", b"no-referrer"),
+                    (b"cross-origin-opener-policy", b"same-origin"),
+                    (b"cross-origin-resource-policy", b"same-origin"),
+                ):
+                    if name not in present:
+                        message["headers"].append((name, value))
+                if scope["method"] not in {"GET", "HEAD", "OPTIONS"} and message["status"] < 400:
+                    self._after_change()
+            await send(message)
+
+        await self._app(scope, limited, secured)
+
+
+# --- request bodies -------------------------------------------------------------------------------------
+
+
+class SignIn(BaseModel):
+    key: str = Field(min_length=1, max_length=200)
+
+
+class NewPerson(BaseModel):
+    name: str = Field(max_length=200)
+    role: Literal["admin", "archivist", "reader"]
+
+
+class PersonChange(BaseModel):
+    active: bool
+
+
+class Drill(BaseModel):
+    action: Literal["corrupt", "delete", "offline", "online"]
+    asset: str | None = None
+    version: int | None = None
+
+    @model_validator(mode="after")
+    def _names_a_copy_or_a_node(self) -> Self:
+        if self.action in {"offline", "online"}:
+            if self.asset is not None or self.version is not None:
+                raise ValueError("This drill affects the whole node, so leave out the asset and version.")
+        elif self.asset is None or self.version is None:
+            raise ValueError("Say which version's copy to damage.")
+        return self
+
+
+def create_app(vault: Vault, topics: Topics) -> FastAPI:
+    settings: Settings = vault.settings
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        vault.start()
+        yield
+        await run_in_threadpool(vault.close)
+
+    app = FastAPI(
+        title="Digital Afterlife Protocol",
+        version=__version__,
+        lifespan=lifespan,
+        openapi_url="/api/openapi.json",
+        # The interactive pages load scripts from another site, which the content policy rightly refuses.
+        docs_url=None,
+        redoc_url=None,
+    )
+    app.state.vault = vault
+    # Anything that changed something probably added to the ledger, so have it witnessed soon.
+    app.add_middleware(Guard, max_upload=settings.max_upload, after_change=vault.monitor.nudge)
+
+    # --- who is asking --------------------------------------------------------------------------------
+
+    def same_site(request: Request) -> None:
+        """Refuse state changes that another website asked this browser to make."""
+        origin = request.headers.get("origin")
+        if origin is not None:
+            allowed = urlsplit(origin).netloc == request.headers.get("host")
+        else:
+            allowed = request.headers.get("sec-fetch-site") in {"same-origin", "none"}
+        if not allowed:
+            raise HTTPException(403, "This request came from another site.")
+
+    def signed_in(request: Request) -> User:
+        scheme, _, key = request.headers.get("authorization", "").partition(" ")
+        if scheme.lower() == "bearer":
+            user = vault.people.by_key(key.strip())
+        else:
+            token = request.cookies.get(COOKIE)
+            user = vault.people.by_session(token) if token else None
+            if user and request.method not in {"GET", "HEAD"}:
+                same_site(request)
+        if user is None:
+            raise HTTPException(401, "Sign in to continue.")
+        return user
+
+    def admin(user: Annotated[User, Depends(signed_in)]) -> User:
+        if user.role != "admin":
+            raise HTTPException(403, "Only an admin can do this.")
+        return user
+
+    def contributor(user: Annotated[User, Depends(signed_in)]) -> User:
+        if user.role == "reader":
+            raise HTTPException(403, "Your account can read but not add or change anything.")
+        return user
+
+    Anyone = Annotated[User, Depends(signed_in)]
+    Admin = Annotated[User, Depends(admin)]
+    Contributor = Annotated[User, Depends(contributor)]
+
+    for kind, status, message in (
+        (NotFound, 404, "There is nothing here, or it is not shared with you."),
+        (Unrecoverable, 503, None),
+        (NotEnoughNodes, 503, None),
+        (capsule.NotWitnessedYet, 409, "The newest history is still being witnessed. Try again in a moment."),
+        (Rejected, 422, None),
+        (BadName, 422, None),
+    ):
+
+        def respond(
+            _request: Request, error: Exception, status: int = status, message: Any = message
+        ) -> JSONResponse:
+            return JSONResponse({"detail": message or str(error)}, status_code=status)
+
+        app.add_exception_handler(kind, respond)
+
+    api = APIRouter(prefix="/api")
+
+    # --- sessions and people --------------------------------------------------------------------------
+
+    def me(user: User) -> dict[str, Any]:
+        return {"id": user.id, "name": user.name, "role": user.role}
+
+    def begin(user: User, token: str) -> JSONResponse:
+        response = JSONResponse(me(user))
+        response.set_cookie(
+            COOKIE,
+            token,
+            max_age=settings.session_hours * 3600,
+            httponly=True,
+            secure=settings.secure_cookies,
+            samesite="strict",
+        )
+        return response
+
+    @api.get("/about")
+    def about() -> dict[str, Any]:
+        """What anyone may know before signing in."""
+        return {"name": settings.name, "version": __version__, "demo": settings.demo}
+
+    @api.post("/session", dependencies=[Depends(same_site)])
+    def sign_in(body: SignIn) -> JSONResponse:
+        opened = vault.people.sign_in(body.key.strip())
+        if opened is None:
+            raise HTTPException(401, "That key is not recognised. Check that you copied all of it.")
+        return begin(*opened)
+
+    @api.post("/session/demo", dependencies=[Depends(same_site)])
+    def sign_in_to_demo() -> JSONResponse:
+        opened = vault.people.sign_in_as("Demo curator") if settings.demo else None
+        if opened is None:
+            raise HTTPException(404, "This vault is not a demo.")
+        return begin(*opened)
+
+    @api.delete("/session")
+    def sign_out(request: Request, _user: Anyone) -> JSONResponse:
+        if token := request.cookies.get(COOKIE):
+            vault.people.close_session(token)
+        response = JSONResponse({})
+        response.delete_cookie(COOKIE)
+        return response
+
+    @api.get("/me")
+    def who(user: Anyone) -> dict[str, Any]:
+        return me(user) | {
+            "faults": settings.allow_faults and user.role == "admin",
+            "max_upload": settings.max_upload,
+            "policies": [
+                {"id": option.id, **settings.describe(option.k, option.n)} for option in settings.policies
+            ],
+        }
+
+    @api.get("/people")
+    def people(user: Anyone) -> list[dict[str, Any]]:
+        """Names are visible to anyone who can share something. Roles and status are for admins."""
+        if user.role == "reader":
+            return []
+        everyone = vault.people.everyone()
+        if user.role == "admin":
+            return [me(p) | {"active": p.active, "created_at": p.created_at} for p in everyone]
+        return [{"id": p.id, "name": p.name} for p in everyone if p.active]
+
+    @api.post("/people", status_code=201)
+    def add_person(body: NewPerson, user: Admin) -> dict[str, Any]:
+        person, key = vault.people.add(body.name, body.role, actor=user.id)
+        return me(person) | {"key": key}
+
+    @api.post("/people/{person_id}/key")
+    def replace_key(person_id: str, user: Admin) -> dict[str, str]:
+        key = vault.people.replace_key(person_id, actor=user.id)
+        if key is None:
+            raise NotFound
+        return {"key": key}
+
+    @api.patch("/people/{person_id}")
+    def change_person(person_id: str, body: PersonChange, user: Admin) -> dict[str, bool]:
+        if person_id == user.id and not body.active:
+            raise HTTPException(422, "You cannot suspend your own account.")
+        if not vault.people.set_active(person_id, body.active, actor=user.id):
+            raise NotFound
+        return {"active": body.active}
+
+    # --- assets ---------------------------------------------------------------------------------------
+
+    @api.get("/assets")
+    def list_assets(
+        user: Anyone,
+        q: Annotated[str, Query(max_length=200)] = "",
+        withdrawn: bool = False,
+        limit: Annotated[int, Query(ge=1, le=100)] = 50,
+        offset: Annotated[int, Query(ge=0)] = 0,
+    ) -> dict[str, Any]:
+        found, total = vault.archive.search(user, q, withdrawn=withdrawn, limit=limit, offset=offset)
+        with vault.db.read() as session:
+            views = Views(session, settings, vault.nodes)
+            return {"total": total, "items": [views.listed(asset) for asset in found]}
+
+    async def receive(request: Request, folder: Path) -> Submission:
+        """Read a multipart upload. Called only after the sender has been authorised."""
+        form = await request.form(max_files=1, max_fields=12, max_part_size=SMALL_BODY)
+        try:
+            upload = form.get("file")
+            if not isinstance(upload, UploadFile):
+                raise Rejected("Choose a file to preserve.")
+
+            def spool() -> tuple[str, int]:
+                digest, size = hashlib.sha256(), 0
+                with (folder / "upload").open("wb") as target:
+                    while chunk := upload.file.read(1 << 20):
+                        digest.update(chunk)
+                        size += len(chunk)
+                        target.write(chunk)
+                return digest.hexdigest(), size
+
+            sha256, size = await run_in_threadpool(spool)
+            fields = {name: value for name, value in form.items() if isinstance(value, str)}
+            try:
+                related = [
+                    {"asset": str(link["asset"]), "relation": str(link.get("relation", ""))}
+                    for link in json.loads(fields.get("related") or "[]")
+                ]
+            except (ValueError, TypeError, KeyError, AttributeError) as error:
+                raise Rejected("The list of related assets could not be read.") from error
+            return Submission(
+                path=folder / "upload",
+                filename=upload.filename or "",
+                sha256=sha256,
+                size=size,
+                title=fields.get("title", ""),
+                description=fields.get("description", ""),
+                note=fields.get("note", ""),
+                source=fields.get("source", ""),
+                declared_sha256=fields.get("sha256", ""),
+                policy_id=fields.get("policy", ""),
+                related=related,
+            )
+        finally:
+            await form.close()
+
+    async def preserve(request: Request, user: User, asset_id: str | None) -> dict[str, Any]:
+        with vault.objects.workspace() as folder:
+            submission = await receive(request, folder)
+            try:
+                receipt = await run_in_threadpool(vault.archive.ingest, user, submission, asset_id)
+            except ValueError as error:
+                raise Rejected(str(error)) from error
+        return {
+            "id": receipt.id,
+            "version": receipt.number,
+            "sha256": submission.sha256,
+            "recorded": receipt.recorded,
+        }
+
+    upload_body = {
+        "requestBody": {
+            "required": True,
+            "content": {
+                "multipart/form-data": {
+                    "schema": {
+                        "type": "object",
+                        "required": ["file"],
+                        "properties": {
+                            "file": {"type": "string", "format": "binary"},
+                            "title": {"type": "string"},
+                            "description": {"type": "string"},
+                            "note": {"type": "string"},
+                            "source": {"type": "string", "description": "Where the file came from"},
+                            "sha256": {"type": "string", "description": "Refuse the upload if it differs"},
+                            "policy": {"type": "string", "description": "A policy id from /api/me"},
+                            "related": {"type": "string", "description": 'JSON: [{"asset", "relation"}]'},
+                        },
+                    }
+                }
+            },
+        }
+    }
+
+    @api.post("/assets", status_code=201, openapi_extra=upload_body)
+    async def add_asset(request: Request, user: Contributor) -> dict[str, Any]:
+        return await preserve(request, user, None)
+
+    @api.post("/assets/{asset_id}/versions", status_code=201, openapi_extra=upload_body)
+    async def add_version(asset_id: str, request: Request, user: Contributor) -> dict[str, Any]:
+        return await preserve(request, user, asset_id)
+
+    @api.get("/assets/{asset_id}")
+    def get_asset(asset_id: str, user: Anyone) -> dict[str, Any]:
+        with vault.db.read() as session:
+            asset = vault.archive.get(session, user, asset_id)
+            return Views(session, settings, vault.nodes).detail(asset, user)
+
+    @api.get("/assets/{asset_id}/history")
+    def get_history(asset_id: str, user: Anyone) -> list[dict[str, Any]]:
+        with vault.db.read() as session:
+            asset = vault.archive.get(session, user, asset_id)
+            views = Views(session, settings, vault.nodes)
+            return [views.event(event) for event in vault.archive.history(session, user, asset)]
+
+    @api.put("/assets/{asset_id}/readers/{person_id}", status_code=204)
+    def share(asset_id: str, person_id: str, user: Contributor) -> None:
+        vault.archive.share(user, asset_id, person_id, allowed=True)
+
+    @api.delete("/assets/{asset_id}/readers/{person_id}", status_code=204)
+    def unshare(asset_id: str, person_id: str, user: Contributor) -> None:
+        vault.archive.share(user, asset_id, person_id, allowed=False)
+
+    @api.post("/assets/{asset_id}/withdraw")
+    def withdraw(asset_id: str, user: Contributor) -> dict[str, bool]:
+        return {"recorded": vault.archive.withdraw(user, asset_id)}
+
+    def held_version(
+        asset_id: str, number: int, user: User, *, manage: bool = False
+    ) -> tuple[Asset, Version]:
+        with vault.db.read() as session:
+            asset = vault.archive.get(session, user, asset_id, manage=manage)
+            version = vault.archive.version(asset, number)
+        if asset.withdrawn_at or version.object is None:
+            raise HTTPException(410, "This asset was withdrawn, so its content is gone.")
+        vault.archive.check_record(version)
+        if version.object.sha256 != version.sha256:
+            raise Unrecoverable("the catalogue points at different content than this version recorded")
+        return asset, version
+
+    def scratch_file() -> Path:
+        handle = tempfile.NamedTemporaryFile(dir=settings.data / "scratch", delete=False)  # noqa: SIM115
+        handle.close()
+        return Path(handle.name)
+
+    def send_and_remove(path: Path, filename: str, headers: dict[str, str]) -> FileResponse:
+        return FileResponse(
+            path,
+            media_type="application/octet-stream",
+            filename=filename,
+            headers=INERT | headers,
+            background=BackgroundTask(path.unlink, missing_ok=True),
+        )
+
+    @api.get("/assets/{asset_id}/versions/{number}/content")
+    def download(asset_id: str, number: int, user: Anyone) -> FileResponse:
+        _, version = held_version(asset_id, number, user)
+        path = scratch_file()
+        try:
+            sources = vault.objects.read(version.object_id or "", version.sha256, path)
+        except BaseException:
+            path.unlink(missing_ok=True)
+            raise
+        return send_and_remove(
+            path,
+            version.filename,
+            {"X-Content-SHA256": version.sha256, "X-Served-From": ", ".join(sources)},
+        )
+
+    @api.get("/assets/{asset_id}/versions/{number}/manifest")
+    def manifest(asset_id: str, number: int, user: Anyone) -> Response:
+        """The exact canonical bytes whose digest is in the ledger."""
+        _, version = held_version(asset_id, number, user)
+        return Response(version.manifest, media_type="application/json", headers=INERT)
+
+    def environment_of(version: Version) -> dict[str, Any]:
+        environment = canonical.decode(version.manifest)["environment"]
+        if environment is None:
+            raise HTTPException(404, "No software project was found in this file.")
+        return environment
+
+    @api.get("/assets/{asset_id}/versions/{number}/sbom")
+    def sbom(asset_id: str, number: int, user: Anyone) -> JSONResponse:
+        asset, version = held_version(asset_id, number, user)
+        bom = cyclonedx(environment_of(version), name=asset.title, version=str(number), sha256=version.sha256)
+        return JSONResponse(
+            bom,
+            headers=INERT | {"Content-Disposition": f'attachment; filename="{asset_id}-v{number}.cdx.json"'},
+        )
+
+    @api.get("/assets/{asset_id}/versions/{number}/containerfile")
+    def containerfile(asset_id: str, number: int, user: Anyone) -> Response:
+        _, version = held_version(asset_id, number, user)
+        try:
+            text = plan(environment_of(version))
+        except ValueError as error:
+            raise HTTPException(404, str(error)) from error
+        headers = INERT | {"Content-Disposition": 'attachment; filename="Containerfile"'}
+        return Response(text, media_type="text/plain; charset=utf-8", headers=headers)
+
+    @api.post("/assets/{asset_id}/versions/{number}/verify")
+    def verify(asset_id: str, number: int, user: Anyone) -> dict[str, Any]:
+        _, version = held_version(asset_id, number, user)
+        findings = vault.objects.verify(version.object_id or "")
+        topics.announce("assets")
+        return {"findings": [vars(finding) for finding in findings]}
+
+    @api.post("/assets/{asset_id}/versions/{number}/repair")
+    def repair(asset_id: str, number: int, user: Contributor) -> dict[str, Any]:
+        _, version = held_version(asset_id, number, user, manage=True)
+        outcome = vault.objects.repair(version.object_id or "")
+        topics.announce("assets")
+        return vars(outcome)
+
+    @api.post("/assets/{asset_id}/versions/{number}/rebuilds", status_code=202)
+    def rebuild(asset_id: str, number: int, user: Contributor) -> dict[str, str]:
+        """Queue a rebuild of archived software. Follow it at /api/rebuilds/{id}."""
+        return {"id": vault.rebuilds.request(user, asset_id, number)}
+
+    @api.get("/assets/{asset_id}/versions/{number}/rebuilds")
+    def rebuilds_of(asset_id: str, number: int, user: Anyone) -> list[dict[str, Any]]:
+        held_version(asset_id, number, user)
+        with vault.db.read() as session:
+            views = Views(session, settings, vault.nodes)
+            query = select(Rebuild).where(Rebuild.asset_id == asset_id, Rebuild.number == number)
+            found = session.scalars(query.order_by(Rebuild.requested_at.desc(), Rebuild.id).limit(20))
+            return [rebuilds.describe(job, views.person(job.requested_by)) for job in found]
+
+    @api.get("/rebuilds/{rebuild_id}")
+    def one_rebuild(rebuild_id: str, user: Anyone) -> dict[str, Any]:
+        with vault.db.read() as session:
+            job = session.get(Rebuild, rebuild_id)
+            if job is None:
+                raise NotFound
+            vault.archive.get(session, user, job.asset_id)
+            who = Views(session, settings, vault.nodes).person(job.requested_by)
+            return rebuilds.describe(job, who)
+
+    @api.get("/assets/{asset_id}/compare")
+    def compare_versions(
+        asset_id: str, old: Annotated[int, Query(ge=1)], new: Annotated[int, Query(ge=1)], user: Anyone
+    ) -> dict[str, Any]:
+        """What changed from one version to another."""
+        before = held_version(asset_id, old, user)[1]
+        after = held_version(asset_id, new, user)[1]
+        with vault.objects.workspace() as folder:
+            vault.objects.read(before.object_id or "", before.sha256, folder / "old")
+            vault.objects.read(after.object_id or "", after.sha256, folder / "new")
+            return compare(before, after, folder / "old", folder / "new")
+
+    @api.get("/assets/{asset_id}/report", response_class=HTMLResponse)
+    def preservation_report(asset_id: str, user: Anyone) -> HTMLResponse:
+        with vault.db.read() as session:
+            asset = vault.archive.get(session, user, asset_id)
+        if asset.withdrawn_at:
+            raise HTTPException(410, "This asset was withdrawn, so its content is gone.")
+        policy = "sandbox allow-modals; default-src 'none'; style-src 'unsafe-inline'"
+        page = report.render(vault, asset, user)
+        return HTMLResponse(page, headers=INERT | {"Content-Security-Policy": policy})
+
+    @api.get("/assets/{asset_id}/capsule")
+    def export(asset_id: str, user: Anyone) -> FileResponse:
+        with vault.db.read() as session:
+            asset = vault.archive.get(session, user, asset_id)
+        if asset.withdrawn_at:
+            raise HTTPException(410, "This asset was withdrawn, so its content is gone.")
+        path = scratch_file()
+        try:
+            vault.ledger.publish()
+            with vault.objects.workspace() as folder:
+                capsule.build(vault, asset, user, path, folder)
+            with vault.db.write() as session:
+                vault.ledger.append(session, "capsule.exported", actor=user.id, asset=asset.id)
+        except BaseException:
+            path.unlink(missing_ok=True)
+            raise
+        return send_and_remove(path, f"capsule-{asset.id}.zip", {})
+
+    # --- the system -----------------------------------------------------------------------------------
+
+    @api.get("/overview")
+    def overview(user: Anyone) -> dict[str, Any]:
+        """Totals over what this person can see, and the state of the machinery."""
+        found, total = vault.archive.search(user, limit=100_000)
+        with vault.db.read() as session:
+            views = Views(session, settings, vault.nodes)
+            states = {"safe": 0, "weakened": 0, "unreadable": 0}
+            original = stored = versions = 0
+            for asset in found:
+                states[views.listed(asset)["health"]["state"]] += 1
+                for version in asset.versions:
+                    versions += 1
+                    original += version.size
+                    stored += sum(f.size for f in version.object.fragments) if version.object else 0
+            head = vault.ledger.witnessed_head()
+            return {
+                "assets": total,
+                "versions": versions,
+                "original_bytes": original,
+                "stored_bytes": stored,
+                "states": states,
+                "nodes_up": len(views.up),
+                "nodes": len(vault.nodes),
+                "ledger_size": vault.ledger.size(),
+                "witnessed_size": head.size if head else 0,
+                "last_round": vault.monitor.last_run,
+                "audit_every_seconds": settings.audit_every_seconds,
+            }
+
+    @api.get("/nodes")
+    def nodes(_user: Anyone) -> list[dict[str, Any]]:
+        with vault.db.read() as session:
+            views = Views(session, settings, vault.nodes)
+            return [views.node(node.name) for node in vault.nodes]
+
+    @api.post("/nodes/check")
+    def check_now(_user: Admin) -> dict[str, Any]:
+        return vault.monitor.tick(check_everything=True)
+
+    @api.post("/nodes/{name}/drill", status_code=204)
+    def drill(name: str, body: Drill, user: Admin) -> None:
+        """Break something on purpose, and write down that it was on purpose."""
+        if not settings.allow_faults:
+            raise HTTPException(404, "Drills are switched off for this vault.")
+        if name not in vault.nodes:
+            raise NotFound
+        sha256 = asset_id = None
+        if body.asset is not None and body.version is not None:
+            with vault.db.read() as session:
+                asset = vault.archive.get(session, user, body.asset)
+                held = vault.archive.version(asset, body.version).object
+                sha256 = next((f.sha256 for f in held.fragments if f.node == name), None) if held else None
+                asset_id = asset.id
+            if sha256 is None:
+                raise HTTPException(422, f"{name} does not hold a copy of this version.")
+        try:
+            vault.nodes[name].inject(body.action, sha256)
+        except (Unreachable, NodeRefused) as error:
+            raise HTTPException(503, f"The drill could not start. {error}") from error
+        with vault.db.write() as session:
+            vault.ledger.append(
+                session, "drill.run", actor=user.id, asset=asset_id, node=name, action=body.action
+            )
+        if body.action in {"offline", "online"}:
+            vault.monitor.poll_nodes()
+        topics.announce("nodes")
+
+    @api.get("/measurements")
+    def measurements(_user: Anyone) -> Any:
+        """Results of the last benchmark run, or null if none has been run."""
+        path = settings.measurements
+        return json.loads(path.read_text(encoding="utf-8")) if path and path.is_file() else None
+
+    # --- the ledger -----------------------------------------------------------------------------------
+
+    @api.get("/ledger")
+    def ledger(
+        user: Anyone,
+        before: Annotated[int | None, Query(ge=0)] = None,
+        limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    ) -> dict[str, Any]:
+        size = vault.ledger.size()
+        with vault.db.read() as session:
+            views = Views(session, settings, vault.nodes)
+            rows = visible_events(vault.archive, session, user, size if before is None else before, limit)
+            return {
+                "size": size,
+                "entries": [views.event(event) if seen else views.sealed(event) for event, seen in rows],
+            }
+
+    @api.get("/ledger/checkpoint")
+    def checkpoint(_user: Anyone) -> dict[str, Any]:
+        head = vault.ledger.witnessed_head()
+        return {
+            "checkpoint": head.text() if head else None,
+            "quorum": settings.quorum,
+            "vault_key": str(vault.ledger.signer.verifier),
+            "node_keys": vault.ledger.witness_keys(),
+        }
+
+    @api.get("/ledger/{seq}/proof")
+    def inclusion(seq: int, _user: Anyone, size: int | None = None) -> dict[str, Any]:
+        """A path from one entry to a root. Reveals only hashes.
+
+        The root is that of the newest witnessed checkpoint, or of the first `size` entries for someone who
+        already holds a checkpoint of that size and wants to check against it.
+        """
+        head = vault.ledger.witnessed_head()
+        if head is None or not 0 <= seq < (size or head.size) <= head.size:
+            raise HTTPException(404, "This entry is not covered by a witnessed checkpoint yet.")
+        leaves = vault.ledger.leaves()[: size or head.size]
+        return {
+            "seq": seq,
+            "leaf": leaves[seq].hex(),
+            "size": len(leaves),
+            "proof": [item.hex() for item in merkle.inclusion_proof(leaves, seq)],
+            "checkpoint": head.text() if len(leaves) == head.size else None,
+        }
+
+    @api.get("/ledger/consistency")
+    def consistency(_user: Anyone, since: Annotated[int, Query(ge=0)]) -> dict[str, Any]:
+        """Evidence that the history someone saw earlier is a prefix of the one shown now."""
+        head = vault.ledger.witnessed_head()
+        if head is None or since > head.size:
+            raise HTTPException(409, "The witnessed history is now shorter than the one you saw.")
+        leaves = vault.ledger.leaves()[: head.size]
+        return {
+            "proof": [item.hex() for item in merkle.consistency_proof(leaves, since)],
+            "checkpoint": head.text(),
+        }
+
+    @api.post("/ledger/recheck")
+    def recheck(_user: Admin) -> dict[str, Any]:
+        return vault.ledger.recheck()
+
+    @api.get("/stream")
+    async def stream(request: Request, _user: Anyone) -> StreamingResponse:
+        async def lines() -> AsyncIterator[str]:
+            async for changed in topics.listen():
+                try:
+                    # This can stay open for hours. Someone suspended or signed out stops hearing things.
+                    await run_in_threadpool(signed_in, request)
+                except HTTPException:
+                    return
+                yield "".join(f"data: {topic}\n\n" for topic in changed) or ": still here\n\n"
+
+        return StreamingResponse(
+            lines(),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
+        )
+
+    @api.get("/{rest:path}", include_in_schema=False)
+    def no_such_route(rest: str) -> None:
+        raise HTTPException(404, "There is no such address.")
+
+    @app.get("/healthz", include_in_schema=False)
+    def healthz() -> dict[str, str]:
+        vault.ledger.size()
+        return {"status": "ok"}
+
+    app.include_router(api)
+
+    if settings.web_root:
+        root = settings.web_root.resolve()
+
+        @app.api_route("/{rest:path}", methods=["GET", "HEAD"], include_in_schema=False)
+        def console(rest: str) -> FileResponse:
+            """The built console. Addresses that are not files belong to its own router."""
+            # Judge the text first. On Windows even looking up "//server/share" would contact that server.
+            parts = rest.split("/")
+            plain = all(part not in {"", ".", ".."} and not {"\\", ":"} & set(part) for part in parts)
+            wanted = (root / rest).resolve() if plain else root
+            if root in wanted.parents and wanted.is_file():
+                fixed = rest.startswith("assets/")
+                caching = "public, max-age=31536000, immutable" if fixed else "no-cache"
+                return FileResponse(wanted, headers={"Cache-Control": caching})
+            return FileResponse(root / "index.html", headers={"Cache-Control": "no-cache"})
+
+    return app

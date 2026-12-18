@@ -1,0 +1,92 @@
+import { createRootRoute, createRoute, createRouter, lazyRouteComponent, redirect } from "@tanstack/react-router";
+
+import { me, queries } from "./live";
+import { SignIn } from "./pages/SignIn";
+import { VaultPage } from "./pages/Vault";
+import { Crash, Lost, Shell } from "./Shell";
+
+const root = createRootRoute({ notFoundComponent: Lost, errorComponent: Crash });
+
+const signIn = createRoute({
+  getParentRoute: () => root,
+  path: "/sign-in",
+  validateSearch: (search: Record<string, unknown>): { next?: string } =>
+    // Only a path on this site. "//elsewhere" would leave it.
+    typeof search.next === "string" && /^\/(?![/\\])/.test(search.next) ? { next: search.next } : {},
+  beforeLoad: async () => {
+    if (await queries.ensureQueryData(me)) throw redirect({ to: "/" });
+  },
+  component: SignIn,
+});
+
+const shell = createRoute({
+  getParentRoute: () => root,
+  id: "shell",
+  beforeLoad: async ({ location }) => {
+    if (!(await queries.ensureQueryData(me))) {
+      throw redirect({ to: "/sign-in", search: location.href === "/" ? {} : { next: location.href } });
+    }
+  },
+  component: Shell,
+  errorComponent: Crash,
+});
+
+const vault = createRoute({
+  getParentRoute: () => shell,
+  path: "/",
+  validateSearch: (search: Record<string, unknown>): { q?: string; withdrawn?: true; page?: number } => ({
+    ...(typeof search.q === "string" && search.q ? { q: search.q } : {}),
+    ...(search.withdrawn === true ? { withdrawn: true as const } : {}),
+    ...(Number.isInteger(search.page) && Number(search.page) > 0 ? { page: Number(search.page) } : {}),
+  }),
+  component: VaultPage,
+});
+
+const asset = createRoute({
+  getParentRoute: () => shell,
+  path: "/asset/$id",
+  validateSearch: (search: Record<string, unknown>): { version?: number; tab?: string } => ({
+    ...(Number.isInteger(search.version) ? { version: Number(search.version) } : {}),
+    ...(typeof search.tab === "string" ? { tab: search.tab } : {}),
+  }),
+  component: lazyRouteComponent(() => import("./pages/Asset"), "AssetPage"),
+});
+
+const nodes = createRoute({
+  getParentRoute: () => shell,
+  path: "/nodes",
+  component: lazyRouteComponent(() => import("./pages/Nodes"), "NodesPage"),
+});
+
+const ledger = createRoute({
+  getParentRoute: () => shell,
+  path: "/ledger",
+  component: lazyRouteComponent(() => import("./pages/Ledger"), "LedgerPage"),
+});
+
+const measurements = createRoute({
+  getParentRoute: () => shell,
+  path: "/measurements",
+  component: lazyRouteComponent(() => import("./pages/Measurements"), "MeasurementsPage"),
+});
+
+const people = createRoute({
+  getParentRoute: () => shell,
+  path: "/people",
+  component: lazyRouteComponent(() => import("./pages/People"), "PeoplePage"),
+});
+
+export const router = createRouter({
+  routeTree: root.addChildren([
+    signIn,
+    shell.addChildren([vault, asset, nodes, ledger, measurements, people]),
+  ]),
+  defaultPreload: "intent",
+  scrollRestoration: true,
+});
+
+declare module "@tanstack/react-router" {
+  interface Register {
+    router: typeof router;
+  }
+}

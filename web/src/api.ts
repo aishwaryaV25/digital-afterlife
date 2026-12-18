@@ -1,0 +1,363 @@
+/** Everything the console knows about the HTTP API. */
+
+export type Role = "admin" | "archivist" | "reader";
+export type State = "safe" | "weakened" | "unreadable" | "withdrawn";
+export type Outcome = "intact" | "corrupt" | "missing" | "unreachable";
+
+export interface Policy {
+  label: string;
+  k: number;
+  n: number;
+  tolerates: number;
+}
+
+export interface Me {
+  id: string;
+  name: string;
+  role: Role;
+  faults: boolean;
+  max_upload: number;
+  policies: (Policy & { id: string })[];
+}
+
+export interface Health {
+  state: State;
+  good: number;
+  k: number;
+  n: number;
+}
+
+export interface Listed {
+  id: string;
+  title: string;
+  owner: string;
+  created_at: string;
+  withdrawn_at: string | null;
+  policy: Policy;
+  versions: number;
+  latest: {
+    number: number;
+    filename: string;
+    size: number;
+    sha256: string;
+    format: string;
+    risk: string | null;
+    created_at: string;
+  };
+  health: Health;
+}
+
+export interface Copy {
+  position: number;
+  node: string;
+  zone: string | null;
+  state: "pending" | "intact" | "corrupt" | "missing";
+  reachable: boolean;
+  sha256: string;
+  found_sha256: string | null;
+  size: number;
+  checked_at: string | null;
+}
+
+export interface Risk {
+  level: string;
+  plan: string;
+  source: string;
+}
+
+export interface Environment {
+  ecosystems: string[];
+  runtimes: { name: string; version: string; source: string }[];
+  dependencies: {
+    ecosystem: string;
+    name: string;
+    version: string | null;
+    pinned: boolean;
+    sha256: string[];
+    source: string;
+  }[];
+  build: { command: string; source: string }[];
+  containers: { path: string; base_images: string[]; pinned: boolean }[];
+  vendored: { path: string; size: number }[];
+  rebuild: { command: string[]; expected_stdout_sha256: string } | null;
+  findings: { level: "risk" | "note"; code: string; message: string }[];
+  truncated: boolean;
+}
+
+export interface Version {
+  number: number;
+  filename: string;
+  size: number;
+  sha256: string;
+  media_type: string;
+  note: string;
+  created_at: string;
+  created_by: string;
+  manifest_sha256: string;
+  format: {
+    puid: string | null;
+    name: string;
+    version: string | null;
+    media_type: string;
+    basis: string;
+    registry: string;
+    risk: Risk | null;
+  } | null;
+  environment: Environment | null;
+  /** Null when this is not software. Without a runner, the reason says why this vault will not rebuild it. */
+  rebuild: { runner: "docker" | "venv" | null; reason: string | null } | null;
+  source: string;
+  checksum_supplied: boolean;
+  related: { asset: string; relation: string }[];
+  health: Health;
+  copies: Copy[];
+}
+
+export interface Asset {
+  id: string;
+  title: string;
+  description: string;
+  owner: string;
+  created_at: string;
+  withdrawn_at: string | null;
+  policy: Policy;
+  can_manage: boolean;
+  shared_with: { id: string; name: string }[];
+  deletions_waiting_on: string[];
+  versions: Version[];
+}
+
+export interface LedgerEvent {
+  seq: number;
+  leaf: string;
+  entry: string;
+  at: string;
+  type: string;
+  actor: string;
+  asset: string | null;
+  data: Record<string, unknown>;
+}
+
+export interface SealedEvent {
+  seq: number;
+  leaf: string;
+  entry: null;
+}
+
+export interface Finding {
+  position: number;
+  node: string;
+  outcome: Outcome;
+  expected: string;
+  actual: string | null;
+}
+
+export interface NodeInfo {
+  name: string;
+  zone: string;
+  up: boolean;
+  since: string | null;
+  last_seen: string | null;
+  blobs: number;
+  bytes: number;
+  disk_free: number;
+  disk_total: number;
+  witnessed: number;
+  complaint: string | null;
+  verifier: string | null;
+}
+
+export interface Round {
+  at: string;
+  checked: number;
+  /** Copies on nodes that did not answer, so that nothing is known about them. */
+  unanswered: number;
+  damaged: number;
+  repaired: number;
+  unrecoverable: number;
+  deletions_waiting: number;
+  duration_ms: number;
+}
+
+export interface Overview {
+  assets: number;
+  versions: number;
+  original_bytes: number;
+  stored_bytes: number;
+  states: { safe: number; weakened: number; unreadable: number };
+  nodes_up: number;
+  nodes: number;
+  ledger_size: number;
+  witnessed_size: number;
+  last_round: Round | null;
+  audit_every_seconds: number;
+}
+
+export interface Trust {
+  checkpoint: string | null;
+  quorum: number;
+  vault_key: string;
+  node_keys: string[];
+}
+
+export interface InclusionProof {
+  seq: number;
+  leaf: string;
+  size: number;
+  proof: string[];
+  checkpoint: string | null;
+}
+
+export interface Timing {
+  median: number;
+  low: number;
+  high: number;
+  samples: number[];
+}
+
+export interface Measurements {
+  measured_at: string;
+  software: string;
+  repeats: number;
+  nodes: number;
+  took_seconds: number;
+  machine: { system: string; processors: number; python: string };
+  policies: {
+    id: string;
+    label: string;
+    k: number;
+    n: number;
+    sizes: Record<
+      string,
+      {
+        size: number;
+        overhead: number;
+        store_ms: Timing;
+        read_ms: Timing;
+        repair_missing_ms: Timing;
+        repair_corrupt_ms: Timing;
+      }
+    >;
+    survival: { steps: { lost: number; read_ms: number | null }[]; survived: number };
+  }[];
+}
+
+export interface Person {
+  id: string;
+  name: string;
+  role?: Role;
+  active?: boolean;
+  created_at?: string;
+}
+
+export class ApiError extends Error {
+  readonly status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+const OFFLINE = "The vault did not answer. Check that it is running, then try again.";
+
+function explain(status: number, body: unknown): ApiError {
+  const detail = (body as { detail?: unknown } | null)?.detail;
+  if (typeof detail === "string") return new ApiError(status, detail);
+  return new ApiError(status, `The vault could not do this (status ${status}).`);
+}
+
+async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(`/api${path}`, {
+      method,
+      headers: body === undefined ? {} : { "content-type": "application/json" },
+      body: body === undefined ? null : JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError(0, OFFLINE);
+  }
+  if (response.status === 204) return undefined as T;
+  const answer: unknown = await response.json().catch(() => null);
+  if (!response.ok) throw explain(response.status, answer);
+  return answer as T;
+}
+
+export const get = <T>(path: string) => call<T>("GET", path);
+export const post = <T = void>(path: string, body?: unknown) => call<T>("POST", path, body);
+export const put = (path: string) => call<void>("PUT", path);
+export const patch = <T = void>(path: string, body: unknown) => call<T>("PATCH", path, body);
+export const remove = (path: string) => call<void>("DELETE", path);
+
+export interface Received {
+  id: string;
+  version: number;
+  sha256: string;
+  /** False while too few nodes have the ledger entry to be sure it survives the loss of this vault. */
+  recorded: boolean;
+}
+
+export interface Recheck {
+  entries: number;
+  chain_intact: boolean;
+  first_problem: number | null;
+  witnessed_size: number;
+  matches_witnesses: boolean | null;
+  nodes: { node: string; size: number | null; verdict: string }[];
+}
+
+export interface Rebuild {
+  id: string;
+  state: "queued" | "running" | "reconstructed" | "partial" | "failed" | "interrupted";
+  runner: "docker" | "venv" | null;
+  requested_by: string;
+  requested_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+  steps: { name: string; ok: boolean; duration_ms: number; detail: string }[];
+  output: string | null;
+  log: string | null;
+  expected_sha256: string | null;
+  stdout_sha256: string | null;
+  python_version: string | null;
+}
+
+export interface Moved {
+  name: string;
+  old: string | null;
+  new: string | null;
+}
+
+export interface Comparison {
+  old: number;
+  new: number;
+  identical: boolean;
+  file: { name?: [string, string]; size?: [number, number]; sha256?: [string, string] };
+  format: [string, string] | null;
+  environment: {
+    runtimes: Moved[];
+    dependencies: Moved[];
+    findings: { new: Environment["findings"]; gone: Environment["findings"] };
+  } | null;
+  files: { added: string[]; removed: string[]; changed: string[]; unchanged: number; not_listed: number } | null;
+  text: { lines: { kind: string; text: string }[]; not_shown: number } | null;
+}
+
+/** Upload with progress, which fetch still cannot report. */
+export function upload(path: string, form: FormData, onProgress: (share: number) => void): Promise<Received> {
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open("POST", `/api${path}`);
+    request.responseType = "json";
+    request.upload.onprogress = (event) => {
+      if (event.lengthComputable) onProgress(event.loaded / event.total);
+    };
+    request.onload = () => {
+      if (request.status === 201) resolve(request.response as Received);
+      else reject(explain(request.status, request.response));
+    };
+    request.onerror = () => reject(new ApiError(0, OFFLINE));
+    request.send(form);
+  });
+}

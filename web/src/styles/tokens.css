@@ -1,0 +1,91 @@
+/*
+ * The shell is archival box board. The state colours are those of the dye strips conservators put in film cans:
+ * blue while the film is sound, yellow once it is breaking down. Red is added for what is gone.
+ */
+:root {
+  color-scheme: light;
+  --board: #b4c4cc;
+  --board-press: #a0b3bd;
+  --ground: #e8edef;
+  --sheet: #fafbfb;
+  --ink: #12252e;
+  --ink-2: #445963;
+  --line: #c8d2d7;
+  --line-strong: #7f939d;
+
+  --blue: #17599a;
+  --blue-press: #0f4680;
+  --on-blue: #ffffff;
+  --blue-tint: #d9e6f2;
+  --yellow: #f2bf2e;
+  --yellow-ink: #704b00;
+  --yellow-tint: #fbedc4;
+  --red: #b83a28;
+  --red-ink: #962a1a;
+  --red-tint: #f7dfda;
+
+  --shadow: 0 1px 2px rgb(18 37 46 / 0.12), 0 12px 32px rgb(18 37 46 / 0.18);
+  --scrim: rgb(18 37 46 / 0.42);
+
+  --sans: "Archivo Variable", "Segoe UI", system-ui, sans-serif;
+  --mono: "Commit Mono", ui-monospace, Consolas, monospace;
+
+  --t-s: 0.8125rem;
+  --t-m: 0.9375rem;
+  --t-l: 1.125rem;
+  --t-xl: 1.375rem;
+  --t-2xl: 1.875rem;
+
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --quick: 160ms;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --board: #223540;
+    --board-press: #2f4653;
+    --ground: #121c22;
+    --sheet: #1a282f;
+    --ink: #e5ecef;
+    --ink-2: #a5b6bf;
+    --line: #304350;
+    --line-strong: #6c838f;
+    --blue: #6aace6;
+    --blue-press: #8bc1ef;
+    --on-blue: #0a1b29;
+    --blue-tint: #1c3850;
+    --yellow: #e8ba41;
+    --yellow-ink: #f3cf70;
+    --yellow-tint: #3b3013;
+    --red: #ec7f6c;
+    --red-ink: #f5a192;
+    --red-tint: #45221c;
+    --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 12px 32px rgb(0 0 0 / 0.5);
+    --scrim: rgb(0 0 0 / 0.6);
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --board: #223540;
+  --board-press: #2f4653;
+  --ground: #121c22;
+  --sheet: #1a282f;
+  --ink: #e5ecef;
+  --ink-2: #a5b6bf;
+  --line: #304350;
+  --line-strong: #6c838f;
+  --blue: #6aace6;
+  --blue-press: #8bc1ef;
+  --on-blue: #0a1b29;
+  --blue-tint: #1c3850;
+  --yellow: #e8ba41;
+  --yellow-ink: #f3cf70;
+  --yellow-tint: #3b3013;
+  --red: #ec7f6c;
+  --red-ink: #f5a192;
+  --red-tint: #45221c;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 12px 32px rgb(0 0 0 / 0.5);
+  --scrim: rgb(0 0 0 / 0.6);
+}

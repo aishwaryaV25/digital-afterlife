@@ -1,0 +1,58 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "afterlife"
+version = "1.0.0"
+description = "A digital preservation system that keeps files, context and software environments recoverable."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+  "alembic>=1.20",
+  "cryptography>=51",
+  "fastapi>=0.168",
+  "httpx2>=2.18",
+  "opf-fido>=1.6.1",
+  "pydantic>=2.14",
+  "pydantic-settings>=2.16",
+  "python-multipart>=0.0.36",
+  "sqlalchemy>=2.1",
+  "typer>=0.29",
+  "uvicorn>=0.58",
+]
+
+[project.optional-dependencies]
+postgres = ["psycopg[binary]>=3.3"]
+dev = [
+  "cyclonedx-python-lib[json-validation]>=11.14",
+  "hypothesis>=6.177",
+  "pytest>=9.2",
+  "pytest-xdist>=3.9",
+  "ruff>=0.17",
+]
+
+[project.scripts]
+afterlife = "afterlife.cli:app"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/afterlife"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "RUF", "S", "PTH", "C4", "PIE", "RET"]
+ignore = ["B008", "RUF001", "RUF002", "RUF003", "S101", "S311", "S603", "S607"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S105", "S106", "S108", "S110", "S113"]
+# Runs on the Python 3.8 a stranger may have, and is read by people checking it.
+"src/afterlife/vault/verify_capsule.py" = ["UP"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q --strict-markers"
+markers = ["cluster: starts real storage-node processes on localhost"]

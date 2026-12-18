@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "layout": { "mode": "auto" },
+  "meta": {
+    "title": "Digital Afterlife Protocol",
+    "output": "architecture.html",
+    "quality_profile": "showcase",
+    "locale": "en",
+    "legend": { "mode": "hidden" }
+  },
+  "components": [
+    { "id": "people", "type": "external", "label": "People", "sublabel": "Browser, scripts" },
+    { "id": "console", "type": "frontend", "label": "Console", "sublabel": "Checks proofs itself" },
+    { "id": "vault", "type": "backend", "label": "Vault", "sublabel": "API, access, placement" },
+    { "id": "monitor", "type": "backend", "label": "Monitor", "sublabel": "Checks and repairs" },
+    { "id": "catalogue", "type": "database", "label": "Catalogue", "sublabel": "PostgreSQL or SQLite" },
+    { "id": "nodes", "type": "cloud", "label": "Five storage nodes", "sublabel": "Files, manifests, ledger" },
+    { "id": "sandbox", "type": "security", "label": "Rebuild", "sublabel": "Container, no network" },
+    { "id": "capsule", "type": "external", "label": "Capsule", "sublabel": "BagIt zip, verify.py" }
+  ],
+  "boundaries": [
+    { "kind": "region", "label": "One vault process", "wraps": ["vault", "monitor"] }
+  ],
+  "connections": [
+    { "id": "use", "from": "people", "to": "console", "label": "sign in" },
+    { "id": "api", "from": "console", "to": "vault", "label": "HTTP API", "variant": "emphasis" },
+    { "id": "sql", "from": "vault", "to": "catalogue", "label": "SQL" },
+    { "id": "store", "from": "vault", "to": "nodes", "label": "store, read", "variant": "emphasis" },
+    { "id": "audit", "from": "monitor", "to": "nodes", "label": "check, repair", "variant": "dashed" },
+    { "id": "run", "from": "vault", "to": "sandbox", "label": "run software" },
+    { "id": "export", "from": "vault", "to": "capsule", "label": "export" }
+  ],
+  "cards": [
+    { "dot": "cyan", "title": "Files", "items": ["Three copies, five copies, or any 3 of 5 coded pieces", "Every byte is hashed again before it is served"] },
+    { "dot": "emerald", "title": "History", "items": ["Every event is chained, signed and witnessed by the nodes", "Nodes refuse to sign a rewritten past"] },
+    { "dot": "rose", "title": "Worst day", "items": ["A lost catalogue is rebuilt from the nodes and a key backup", "A capsule needs nothing but Python"] }
+  ]
+}

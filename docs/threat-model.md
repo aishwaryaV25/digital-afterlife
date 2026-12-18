@@ -1,0 +1,70 @@
+# Threat model
+
+What the system defends against, what it does not, and where each defence is tested. Test names are in
+[`server/tests`](../server/tests) unless another file is named.
+
+## What it protects
+
+1. A file that was accepted can be read back, unchanged, while enough of its pieces exist.
+2. Only its owner, admins and the people it was shared with can read it, or learn that it exists.
+3. What happened to it can be shown later, to someone who does not trust the vault's database.
+
+## Failures and attacks
+
+| What happens | What stops it | Test |
+| --- | --- | --- |
+| A disk changes a bit | Every file on a node is named by its SHA-256 and re-read on a schedule | `test_damage_is_found_repaired_and_recorded` |
+| A node lies about a file it lost | The vault can fetch the bytes and hash them itself, and always does before serving | `test_the_vault_checks_bytes_itself_when_asked` |
+| As many nodes disappear as the policy allows | Any `k` pieces rebuild the file | `test_reads_survive_exactly_the_losses_the_policy_promises` |
+| The database is lost | It is rebuilt from the nodes and a backup of the vault's key | `test_a_vault_from_its_first_day_to_its_worst` |
+| Someone edits the database, with the signing key in hand | The nodes hold signatures over the earlier history | `test_a_flawless_rewrite_of_history_is_still_caught` |
+| Nodes were exchanged before the database was lost | The ledger records who the witnesses are, and recovery needs enough of those too | `test_recovery_asks_the_nodes_that_were_witnesses_not_only_those_it_is_given` |
+| A faulty node says that it holds a good copy, so that the last one is deleted | The vault fetches and hashes what remains before it deletes | `test_a_node_cannot_have_the_last_good_copy_deleted_by_claiming_to_have_one` |
+| One hostile node during recovery | Histories count only if the vault signed them. A conflict stops recovery instead of being guessed away | `test_one_lying_node_cannot_stop_or_win_a_recovery` |
+| A guess at someone else's asset ID | "Not yours" and "does not exist" give the same answer | `test_private_means_indistinguishable_from_absent` |
+| An upload used to learn whether a file is already here | Nothing in the answer, the history or the timestamps differs | `test_a_second_owner_cannot_tell_that_the_file_was_here_before` |
+| An uploaded web page tries to act as the console | Files are always sent as downloads, with a policy that allows no scripts | `test_stored_files_can_never_act_as_part_of_the_site` |
+| Another website uses a signed-in browser | Strict same-site cookies and an origin check | `test_another_website_cannot_use_a_signed_in_browser` |
+| A zip that unpacks to terabytes, or outside its folder | Limits on size, count and ratio, and no path may leave the folder | `test_environments.py` |
+| A withdrawn file comes back with an old node or an old backup | The withdrawal is in the ledger and is applied to whatever returns | `test_a_node_restored_from_an_old_backup_gives_up_what_was_withdrawn` |
+| A capsule is altered | Its contents list is signed, and every file must be on it | `test_the_capsule_verifier_notices_every_kind_of_tampering` |
+| An altered capsule is given to `afterlife rebuild` | It is checked before anything in it runs | `test_a_project_is_rebuilt_from_a_capsule` |
+| A vault brings in witnesses of its own making | Most of the nodes your browser knew before must sign as well | [`trust.test.ts`](../web/src/lib/trust.test.ts) |
+| A node in the Docker setup is taken over | It can reach the vault, but no other node | [`smoke.py`](../deploy/smoke.py) |
+
+## What it does not protect against
+
+- **The people who run the nodes.** Nodes hold plain originals. Anyone with access to a node's disk can read them.
+- **A stolen node secret.** It opens everything on that node to anyone who can reach it. In the Docker setup all five
+  share one secret and rely on their separate networks. On separate machines, give each its own.
+- **An operator who controls the vault and a node.** Together they can show different histories to different people.
+  Someone who kept an earlier checkpoint will notice. Someone who never looked before cannot.
+- **A vault that lies to your browser.** The console checks signatures itself, but the checking code came from the
+  same vault. For evidence that does not depend on it, export a capsule and check it with a `verify.py` and a vault
+  key obtained some other way. `afterlife rebuild --vault-key` checks against such a key too.
+- **Losing every copy at once.** Five containers on one computer share one disk and one power cable.
+- **Losing `vault-key.pem` and the database together.** Files stay on the nodes, but the vault will not adopt a
+  history it cannot prove it signed.
+- **Copies someone already downloaded.** Withdrawal cannot reach them.
+- **A busy attacker.** There is no rate limit on sign-in or uploads. Access keys are long and random, so guessing is
+  hopeless, but flooding is not prevented. Put a reverse proxy in front.
+
+## What other users can see by design
+
+- Everyone who can sign in sees how many ledger entries there are and when each was added. Entries about assets they
+  cannot read show only a hash.
+- A manifest goes whole to everyone who may read the asset. Related assets are listed in it by ID. The console
+  hides links to assets a reader cannot open, but the downloaded manifest still contains the IDs.
+- Archivists see the names of everyone who can be shared with. Only admins see roles.
+
+## Running archived software
+
+This is the riskiest thing the system does, so it is off unless the operator turns it on.
+
+| Setting | What runs | Isolation |
+| --- | --- | --- |
+| Default | Nothing | |
+| `AFTERLIFE_REBUILDS=docker` | Any project, when its owner asks | Container with no network, no capabilities, read-only root, 512 MB, 128 processes, a time limit |
+| `AFTERLIFE_TRUSTED_REBUILDS` | Only archives with a listed SHA-256 | **None.** Runs as the vault's own account |
+
+A container is not a perfect wall. For projects from people you have reason to fear, use a separate machine.

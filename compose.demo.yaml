@@ -1,0 +1,20 @@
+# Adds sample content, an open door for visitors and drills that break things. Not for anything you care about.
+#
+#   docker compose -f compose.yaml -f compose.demo.yaml up --build
+
+name: afterlife-demo
+
+services:
+  node-1: { environment: { AFTERLIFE_NODE_FAULTS: "true" } }
+  node-2: { environment: { AFTERLIFE_NODE_FAULTS: "true" } }
+  node-3: { environment: { AFTERLIFE_NODE_FAULTS: "true" } }
+  node-4: { environment: { AFTERLIFE_NODE_FAULTS: "true" } }
+  node-5: { environment: { AFTERLIFE_NODE_FAULTS: "true" } }
+  vault:
+    environment:
+      AFTERLIFE_DEMO: "true"
+      AFTERLIFE_ALLOW_FAULTS: "true"
+      AFTERLIFE_SECURE_COOKIES: "false"
+      AFTERLIFE_TICK_SECONDS: "5"
+      AFTERLIFE_AUDIT_EVERY_SECONDS: "60"
+      AFTERLIFE_RELOCATE_AFTER_SECONDS: "120"

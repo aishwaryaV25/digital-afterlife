@@ -1,0 +1,45 @@
+import { Toast } from "@base-ui/react/toast";
+import { CheckCircleIcon, WarningCircleIcon, XIcon } from "@phosphor-icons/react";
+
+export const toasts = Toast.createToastManager();
+
+export const tell = (title: string, description?: string) => toasts.add({ title, description });
+
+export const complain = (error: unknown) =>
+  toasts.add({
+    type: "error",
+    title: "That did not work",
+    description: error instanceof Error ? error.message : String(error),
+    timeout: 9000,
+    priority: "high",
+  });
+
+function Each() {
+  const { toasts: current } = Toast.useToastManager();
+  return current.map((toast) => (
+    <Toast.Root key={toast.id} toast={toast} className="toast" swipeDirection="right">
+      {toast.type === "error" ? (
+        <WarningCircleIcon size={20} weight="fill" aria-hidden />
+      ) : (
+        <CheckCircleIcon size={20} weight="fill" aria-hidden />
+      )}
+      <div className="toast-text">
+        <Toast.Title render={<p />} />
+        <Toast.Description />
+      </div>
+      <Toast.Close aria-label="Dismiss">
+        <XIcon aria-hidden />
+      </Toast.Close>
+    </Toast.Root>
+  ));
+}
+
+export function Toasts() {
+  return (
+    <Toast.Portal>
+      <Toast.Viewport className="toasts">
+        <Each />
+      </Toast.Viewport>
+    </Toast.Portal>
+  );
+}

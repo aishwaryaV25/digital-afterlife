@@ -1,0 +1,131 @@
+"""Who is asking, and how they prove it.
+
+People hold a random 256-bit access key. Only its SHA-256 is stored, which is enough for a secret nobody could
+guess. Browsers swap the key for a short session cookie so that scripts on the page never see it.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import secrets
+from datetime import UTC, datetime, timedelta
+
+from sqlalchemy import ColumnElement, delete, select
+from sqlalchemy.orm import Session
+
+from .db import Database, LoginSession, User, now, stamp
+from .ledger import Ledger
+
+ROLES = ("admin", "archivist", "reader")
+KEY_PREFIX = "dap_"
+
+
+class BadName(ValueError):
+    """The message is written for the person adding someone."""
+
+
+def fingerprint(secret: str) -> str:
+    return hashlib.sha256(secret.encode()).hexdigest()
+
+
+class People:
+    def __init__(self, db: Database, ledger: Ledger, session_hours: int) -> None:
+        self._db, self._ledger = db, ledger
+        self._lifetime = timedelta(hours=session_hours)
+
+    def add(self, name: str, role: str, actor: str = "vault") -> tuple[User, str]:
+        """Create a person and return their key, which is shown this once and never again."""
+        with self._db.write() as session:
+            return self.add_in(session, name, role, actor)
+
+    def add_in(self, session: Session, name: str, role: str, actor: str = "vault") -> tuple[User, str]:
+        """The same, inside a transaction that does more."""
+        name = " ".join("".join(c if c.isprintable() else " " for c in name).split())
+        if not 1 <= len(name) <= 80:
+            raise BadName("Use a name between 1 and 80 characters.")
+        if role not in ROLES:
+            raise BadName("Choose admin, archivist or reader.")
+        if session.scalar(select(User.id).where(User.name == name)):
+            raise BadName("Someone here already has that name.")
+        key = KEY_PREFIX + secrets.token_urlsafe(32)
+        user = User(name=name, role=role, key_sha256=fingerprint(key))
+        session.add(user)
+        session.flush()
+        self._ledger.append(session, "person.added", actor=actor, person=user.id, role=role)
+        return user, key
+
+    def replace_key(self, user_id: str, actor: str) -> str | None:
+        """Issue a new key. The old one and every open session stop working immediately."""
+        key = KEY_PREFIX + secrets.token_urlsafe(32)
+        with self._db.write() as session:
+            user = session.get(User, user_id)
+            if user is None:
+                return None
+            user.key_sha256 = fingerprint(key)
+            session.execute(delete(LoginSession).where(LoginSession.user_id == user_id))
+            self._ledger.append(session, "person.key_replaced", actor=actor, person=user_id)
+        return key
+
+    def set_active(self, user_id: str, active: bool, actor: str) -> bool:
+        with self._db.write() as session:
+            user = session.get(User, user_id)
+            if user is None:
+                return False
+            if user.active != active:
+                user.active = active
+                session.execute(delete(LoginSession).where(LoginSession.user_id == user_id))
+                kind = "person.restored" if active else "person.suspended"
+                self._ledger.append(session, kind, actor=actor, person=user_id)
+        return True
+
+    def everyone(self) -> list[User]:
+        with self._db.read() as session:
+            return list(session.scalars(select(User).order_by(User.name)))
+
+    def by_key(self, key: str) -> User | None:
+        with self._db.read() as session:
+            return session.scalar(select(User).where(User.key_sha256 == fingerprint(key), User.active))
+
+    def by_name(self, name: str) -> User | None:
+        with self._db.read() as session:
+            return session.scalar(select(User).where(User.name == name, User.active))
+
+    def sign_in(self, key: str) -> tuple[User, str] | None:
+        """Swap an access key for a session token.
+
+        Checked and opened in one transaction, so a key replaced meanwhile cannot leave a session behind.
+        """
+        return self._open_session(User.key_sha256 == fingerprint(key))
+
+    def sign_in_as(self, name: str) -> tuple[User, str] | None:
+        """Open a session without a key. Only for the demonstration account."""
+        return self._open_session(User.name == name)
+
+    def _open_session(self, who: ColumnElement[bool]) -> tuple[User, str] | None:
+        token = secrets.token_urlsafe(32)
+        with self._db.write() as session:
+            user = session.scalar(select(User).where(who, User.active))
+            if user is None:
+                return None
+            session.execute(delete(LoginSession).where(LoginSession.expires_at < now()))
+            session.add(
+                LoginSession(
+                    token_sha256=fingerprint(token),
+                    user_id=user.id,
+                    expires_at=stamp(datetime.now(UTC) + self._lifetime),
+                )
+            )
+            return user, token
+
+    def by_session(self, token: str) -> User | None:
+        with self._db.read() as session:
+            return session.scalar(
+                select(User)
+                .join(LoginSession, LoginSession.user_id == User.id)
+                .where(LoginSession.token_sha256 == fingerprint(token), LoginSession.expires_at > now())
+                .where(User.active)
+            )
+
+    def close_session(self, token: str) -> None:
+        with self._db.write() as session:
+            session.execute(delete(LoginSession).where(LoginSession.token_sha256 == fingerprint(token)))

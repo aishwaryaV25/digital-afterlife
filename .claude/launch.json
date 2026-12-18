@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "demo",
+      "runtimeExecutable": "server/.venv/Scripts/python.exe",
+      "runtimeArgs": ["-m", "afterlife.cli", "demo", "--no-open"],
+      "port": 8400
+    }
+  ]
+}

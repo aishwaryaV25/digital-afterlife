@@ -1,0 +1,6 @@
+* text=auto eol=lf
+*.whl binary
+*.png binary
+*.pdf binary
+# The vault records the fingerprint of this project, so its bytes must not change on the way.
+samples/** -text

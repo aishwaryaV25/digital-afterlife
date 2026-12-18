@@ -1,0 +1,3463 @@
+{
+ "source": "U.S. National Archives Digital Preservation Framework",
+ "licence": "CC0-1.0",
+ "release": "2026-10-21",
+ "formats": {
+  "fmt/1": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00136"
+  },
+  "fmt/100": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00572"
+  },
+  "fmt/101": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00187"
+  },
+  "fmt/102": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00185"
+  },
+  "fmt/103": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00186"
+  },
+  "fmt/1037": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to a TBD format",
+   "nara_id": "NF00696"
+  },
+  "fmt/1042": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to ODG",
+   "nara_id": "NF00788"
+  },
+  "fmt/1078": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00677"
+  },
+  "fmt/108": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to MP4 if possible, otherwise retain",
+   "nara_id": "NF00580"
+  },
+  "fmt/1081": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00731"
+  },
+  "fmt/109": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to MP4 if possible, otherwise retain",
+   "nara_id": "NF00242"
+  },
+  "fmt/11": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00381"
+  },
+  "fmt/110": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to MP4 if possible, otherwise retain",
+   "nara_id": "NF00243"
+  },
+  "fmt/1101": {
+   "level": "moderate",
+   "action": "Identify Version",
+   "plan": "Depends on features, see Description and Justification for more information",
+   "nara_id": "NF00638"
+  },
+  "fmt/1106": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00739"
+  },
+  "fmt/1107": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00740"
+  },
+  "fmt/1108": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00741"
+  },
+  "fmt/1109": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00742"
+  },
+  "fmt/111": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00585"
+  },
+  "fmt/1110": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00743"
+  },
+  "fmt/1111": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00744"
+  },
+  "fmt/1112": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00745"
+  },
+  "fmt/1113": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00747"
+  },
+  "fmt/1114": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00748"
+  },
+  "fmt/1115": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00749"
+  },
+  "fmt/1116": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00750"
+  },
+  "fmt/1117": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00752"
+  },
+  "fmt/1118": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00753"
+  },
+  "fmt/1129": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00662"
+  },
+  "fmt/114": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to TIFF",
+   "nara_id": "NF00441"
+  },
+  "fmt/115": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to TIFF",
+   "nara_id": "NF00350"
+  },
+  "fmt/116": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to TIFF",
+   "nara_id": "NF00442"
+  },
+  "fmt/117": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to TIFF",
+   "nara_id": "NF00443"
+  },
+  "fmt/118": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to TIFF",
+   "nara_id": "NF00624"
+  },
+  "fmt/119": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to TIFF",
+   "nara_id": "NF00625"
+  },
+  "fmt/1196": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00619"
+  },
+  "fmt/1197": {
+   "level": "low",
+   "action": "Transform",
+   "plan": "Transform to CSV",
+   "nara_id": "NF00599"
+  },
+  "fmt/12": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00382"
+  },
+  "fmt/1205": {
+   "level": "moderate",
+   "action": "Retain for Future Assessment",
+   "plan": "Further research is required",
+   "nara_id": "NF00870"
+  },
+  "fmt/1210": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00755"
+  },
+  "fmt/1218": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00723"
+  },
+  "fmt/122": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to PDF or TIFF",
+   "nara_id": "NF00171"
+  },
+  "fmt/123": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to PDF or TIFF",
+   "nara_id": "NF00484"
+  },
+  "fmt/124": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to PDF or TIFF",
+   "nara_id": "NF00485"
+  },
+  "fmt/125": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to PPTX or ODP",
+   "nara_id": "NF00291"
+  },
+  "fmt/126": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00284"
+  },
+  "fmt/1274": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00709"
+  },
+  "fmt/1280": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to MP3",
+   "nara_id": "NF00600"
+  },
+  "fmt/1281": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00623"
+  },
+  "fmt/13": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00383"
+  },
+  "fmt/1300": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to a TBD format, possibly PDF",
+   "nara_id": "NF00713"
+  },
+  "fmt/131": {
+   "level": "moderate",
+   "action": "Identify Version",
+   "plan": "Depends on version, may be audio or video file.",
+   "nara_id": "NF00109"
+  },
+  "fmt/1317": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to InDesign and PDF",
+   "nara_id": "NF00803"
+  },
+  "fmt/1318": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to InDesign and PDF",
+   "nara_id": "NF00805"
+  },
+  "fmt/1319": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to InDesign and PDF",
+   "nara_id": "NF00806"
+  },
+  "fmt/132": {
+   "level": "moderate",
+   "action": "Identify Version",
+   "plan": "Retain",
+   "nara_id": "NF00446"
+  },
+  "fmt/1320": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to InDesign and PDF",
+   "nara_id": "NF00807"
+  },
+  "fmt/133": {
+   "level": "moderate",
+   "action": "Identify Version",
+   "plan": "Transform to AVI",
+   "nara_id": "NF00766"
+  },
+  "fmt/134": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00335"
+  },
+  "fmt/1355": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00439"
+  },
+  "fmt/136": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00345"
+  },
+  "fmt/1367": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00831"
+  },
+  "fmt/137": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00349"
+  },
+  "fmt/138": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00348"
+  },
+  "fmt/139": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00347"
+  },
+  "fmt/14": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00362"
+  },
+  "fmt/141": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00531"
+  },
+  "fmt/142": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00532"
+  },
+  "fmt/1421": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to a TBD format",
+   "nara_id": "NF00701"
+  },
+  "fmt/143": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00879"
+  },
+  "fmt/144": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to PDF/A",
+   "nara_id": "NF00374"
+  },
+  "fmt/1444": {
+   "level": "high",
+   "action": "Transform",
+   "plan": "Transform to InDesign and PDF",
+   "nara_id": "NF00804"
+  },
+  "fmt/145": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to PDF/A",
+   "nara_id": "NF00375"
+  },
+  "fmt/1451": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain but extract files from the container",
+   "nara_id": "NF00792"
+  },
+  "fmt/146": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to PDF/A",
+   "nara_id": "NF00377"
+  },
+  "fmt/1466": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00712"
+  },
+  "fmt/147": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to PDF/A",
+   "nara_id": "NF00459"
+  },
+  "fmt/148": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to PDF/A",
+   "nara_id": "NF00379"
+  },
+  "fmt/1482": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to PDF",
+   "nara_id": "NF00878"
+  },
+  "fmt/1485": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00802"
+  },
+  "fmt/149": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to JPEG",
+   "nara_id": "NF00221"
+  },
+  "fmt/1491": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to a TBD format, possibly PowerPoint",
+   "nara_id": "NF00489"
+  },
+  "fmt/15": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00363"
+  },
+  "fmt/1507": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00829"
+  },
+  "fmt/152": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00480"
+  },
+  "fmt/153": {
+   "level": "low",
+   "action": "Retain for Future Assessment",
+   "plan": "Further research is required, possibly transform to TIFF 6.0",
+   "nara_id": "NF00421"
+  },
+  "fmt/154": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00420"
+  },
+  "fmt/155": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00201"
+  },
+  "fmt/156": {
+   "level": "moderate",
+   "action": "Retain for Future Assessment",
+   "plan": "Further research is required, possibly transform to TIFF 6.0",
+   "nara_id": "NF00422"
+  },
+  "fmt/1566": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00142"
+  },
+  "fmt/157": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to PDF/A",
+   "nara_id": "NF00376"
+  },
+  "fmt/158": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to PDF/A",
+   "nara_id": "NF00378"
+  },
+  "fmt/159": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00183"
+  },
+  "fmt/1595": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to DNG",
+   "nara_id": "NF00903"
+  },
+  "fmt/16": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00364"
+  },
+  "fmt/1601": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00737"
+  },
+  "fmt/161": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00406"
+  },
+  "fmt/162": {
+   "level": "high",
+   "action": "Transform",
+   "plan": "Transform to a TBD format",
+   "nara_id": "NF00278"
+  },
+  "fmt/1648": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to PDF",
+   "nara_id": "NF00150"
+  },
+  "fmt/1656": {
+   "level": "high",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00756"
+  },
+  "fmt/169": {
+   "level": "high",
+   "action": "Transform",
+   "plan": "Transform to CSV",
+   "nara_id": "NF00315"
+  },
+  "fmt/17": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00365"
+  },
+  "fmt/170": {
+   "level": "high",
+   "action": "Transform",
+   "plan": "Transform to CSV",
+   "nara_id": "NF00316"
+  },
+  "fmt/1700": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00795"
+  },
+  "fmt/171": {
+   "level": "high",
+   "action": "Transform",
+   "plan": "Transform to CSV",
+   "nara_id": "NF00317"
+  },
+  "fmt/1727": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to WAV if possible",
+   "nara_id": "NF00881"
+  },
+  "fmt/1735": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00732"
+  },
+  "fmt/1753": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00798"
+  },
+  "fmt/1754": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00799"
+  },
+  "fmt/1755": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00800"
+  },
+  "fmt/1756": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00801"
+  },
+  "fmt/1776": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00561"
+  },
+  "fmt/1777": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00797"
+  },
+  "fmt/1781": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to DNG",
+   "nara_id": "NF00475"
+  },
+  "fmt/179": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to PPTX or ODP",
+   "nara_id": "NF00286"
+  },
+  "fmt/18": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00366"
+  },
+  "fmt/1840": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain but extract files from the container",
+   "nara_id": "NF00796"
+  },
+  "fmt/1841": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00898"
+  },
+  "fmt/1842": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00899"
+  },
+  "fmt/1849": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to DNG",
+   "nara_id": "NF00893"
+  },
+  "fmt/1850": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00729"
+  },
+  "fmt/1875": {
+   "level": "low",
+   "action": "Transform",
+   "plan": "Transform to KML",
+   "nara_id": "NF00636"
+  },
+  "fmt/19": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00367"
+  },
+  "fmt/191": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to DNG",
+   "nara_id": "NF00809"
+  },
+  "fmt/1910": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain but extract files from the container",
+   "nara_id": "NF00646"
+  },
+  "fmt/1911": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain but extract files from the container",
+   "nara_id": "NF00901"
+  },
+  "fmt/192": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to DNG",
+   "nara_id": "NF00472"
+  },
+  "fmt/1935": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00637"
+  },
+  "fmt/194": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to CSV",
+   "nara_id": "NF00192"
+  },
+  "fmt/1943": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00900"
+  },
+  "fmt/1947": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00874"
+  },
+  "fmt/1951": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to WAV if possible",
+   "nara_id": "NF00817"
+  },
+  "fmt/196": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to PDF",
+   "nara_id": "NF00103"
+  },
+  "fmt/198": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00597"
+  },
+  "fmt/199": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00339"
+  },
+  "fmt/2": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00539"
+  },
+  "fmt/20": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00368"
+  },
+  "fmt/200": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00245"
+  },
+  "fmt/201": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to PDF",
+   "nara_id": "NF00246"
+  },
+  "fmt/202": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to DNG",
+   "nara_id": "NF00341"
+  },
+  "fmt/2044": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00897"
+  },
+  "fmt/2045": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00896"
+  },
+  "fmt/2046": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00895"
+  },
+  "fmt/2048": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00894"
+  },
+  "fmt/205": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00782"
+  },
+  "fmt/2051": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to TIFF if possible",
+   "nara_id": "NF00578"
+  },
+  "fmt/2055": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00856"
+  },
+  "fmt/206": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00416"
+  },
+  "fmt/2062": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00862"
+  },
+  "fmt/208": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00135"
+  },
+  "fmt/209": {
+   "level": "high",
+   "action": "Transform",
+   "plan": "Transform to WAV",
+   "nara_id": "NF00407"
+  },
+  "fmt/210": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to PDF",
+   "nara_id": "NF00413"
+  },
+  "fmt/211": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to JPEG",
+   "nara_id": "NF00224"
+  },
+  "fmt/2113": {
+   "level": "moderate",
+   "action": "Retain for Future Assessment",
+   "plan": "Further research is required",
+   "nara_id": "NF00426"
+  },
+  "fmt/2114": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00892"
+  },
+  "fmt/214": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00272"
+  },
+  "fmt/215": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00289"
+  },
+  "fmt/217": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to a TBD format",
+   "nara_id": "NF00355"
+  },
+  "fmt/218": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00584"
+  },
+  "fmt/219": {
+   "level": "high",
+   "action": "Transform",
+   "plan": "Transform to CSV",
+   "nara_id": "NF00323"
+  },
+  "fmt/222": {
+   "level": "high",
+   "action": "Transform",
+   "plan": "Transform to CSV",
+   "nara_id": "NF00324"
+  },
+  "fmt/223": {
+   "level": "high",
+   "action": "Transform",
+   "plan": "Transform to CSV",
+   "nara_id": "NF00326"
+  },
+  "fmt/224": {
+   "level": "high",
+   "action": "Transform",
+   "plan": "Transform to CSV",
+   "nara_id": "NF00327"
+  },
+  "fmt/225": {
+   "level": "high",
+   "action": "Transform",
+   "plan": "Transform to CSV",
+   "nara_id": "NF00328"
+  },
+  "fmt/226": {
+   "level": "high",
+   "action": "Transform",
+   "plan": "Transform to CSV",
+   "nara_id": "NF00329"
+  },
+  "fmt/237": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain but extract files from the container",
+   "nara_id": "NF00889"
+  },
+  "fmt/240": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain but extract files from the container",
+   "nara_id": "NF00890"
+  },
+  "fmt/244": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00222"
+  },
+  "fmt/245": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00415"
+  },
+  "fmt/246": {
+   "level": "high",
+   "action": "Transform",
+   "plan": "Transform to CSV",
+   "nara_id": "NF00330"
+  },
+  "fmt/249": {
+   "level": "high",
+   "action": "Transform",
+   "plan": "Transform to CSV",
+   "nara_id": "NF00331"
+  },
+  "fmt/252": {
+   "level": "high",
+   "action": "Transform",
+   "plan": "Transform to CSV",
+   "nara_id": "NF00332"
+  },
+  "fmt/256": {
+   "level": "high",
+   "action": "Transform",
+   "plan": "Transform to CSV",
+   "nara_id": "NF00325"
+  },
+  "fmt/259": {
+   "level": "high",
+   "action": "Transform",
+   "plan": "Transform to CSV",
+   "nara_id": "NF00318"
+  },
+  "fmt/260": {
+   "level": "high",
+   "action": "Transform",
+   "plan": "Transform to CSV",
+   "nara_id": "NF00319"
+  },
+  "fmt/261": {
+   "level": "high",
+   "action": "Transform",
+   "plan": "Transform to CSV",
+   "nara_id": "NF00320"
+  },
+  "fmt/268": {
+   "level": "high",
+   "action": "Transform",
+   "plan": "Transform to CSV",
+   "nara_id": "NF00321"
+  },
+  "fmt/269": {
+   "level": "high",
+   "action": "Transform",
+   "plan": "Transform to CSV",
+   "nara_id": "NF00322"
+  },
+  "fmt/275": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to SIARD or CSV",
+   "nara_id": "NF00254"
+  },
+  "fmt/276": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00369"
+  },
+  "fmt/277": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00557"
+  },
+  "fmt/278": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00170"
+  },
+  "fmt/279": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00198"
+  },
+  "fmt/280": {
+   "level": "low",
+   "action": "Transform",
+   "plan": "Transform to PDF",
+   "nara_id": "NF00225"
+  },
+  "fmt/288": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00277"
+  },
+  "fmt/290": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00507"
+  },
+  "fmt/291": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00508"
+  },
+  "fmt/292": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00511"
+  },
+  "fmt/293": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00512"
+  },
+  "fmt/294": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00513"
+  },
+  "fmt/295": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00514"
+  },
+  "fmt/296": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00509"
+  },
+  "fmt/297": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00510"
+  },
+  "fmt/3": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00202"
+  },
+  "fmt/303": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00145"
+  },
+  "fmt/304": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00546"
+  },
+  "fmt/305": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00547"
+  },
+  "fmt/306": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00548"
+  },
+  "fmt/31": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to Adobe Geospatial PDF and retain DWG",
+   "nara_id": "NF00129"
+  },
+  "fmt/319": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00560"
+  },
+  "fmt/32": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to Adobe Geospatial PDF and retain DWG",
+   "nara_id": "NF00130"
+  },
+  "fmt/320": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00559"
+  },
+  "fmt/328": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to ASCII delimited text",
+   "nara_id": "NF00172"
+  },
+  "fmt/331": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00440"
+  },
+  "fmt/34": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to Adobe Geospatial PDF and retain DWG",
+   "nara_id": "NF00131"
+  },
+  "fmt/341": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to PNG or JPEG",
+   "nara_id": "NF00861"
+  },
+  "fmt/344": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain, or as necessary transform to a TBD format",
+   "nara_id": "NF00500"
+  },
+  "fmt/345": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain, or as necessary transform to a TBD format",
+   "nara_id": "NF00501"
+  },
+  "fmt/347": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00596"
+  },
+  "fmt/35": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to Adobe Geospatial PDF and retain DWG",
+   "nara_id": "NF00118"
+  },
+  "fmt/353": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00419"
+  },
+  "fmt/354": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00372"
+  },
+  "fmt/355": {
+   "level": "low",
+   "action": "Transform",
+   "plan": "Transform to PDF and retain original",
+   "nara_id": "NF00614"
+  },
+  "fmt/356": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00102"
+  },
+  "fmt/357": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00101"
+  },
+  "fmt/359": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00276"
+  },
+  "fmt/36": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to Adobe Geospatial PDF and retain DWG",
+   "nara_id": "NF00119"
+  },
+  "fmt/363": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00854"
+  },
+  "fmt/364": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to a TBD format",
+   "nara_id": "NF00692"
+  },
+  "fmt/365": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to a TBD format",
+   "nara_id": "NF00694"
+  },
+  "fmt/366": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to a TBD format",
+   "nara_id": "NF00695"
+  },
+  "fmt/367": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00175"
+  },
+  "fmt/376": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to CSV",
+   "nara_id": "NF00663"
+  },
+  "fmt/379": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00621"
+  },
+  "fmt/38": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to ODT",
+   "nara_id": "NF00310"
+  },
+  "fmt/382": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to CSV",
+   "nara_id": "NF00586"
+  },
+  "fmt/385": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain, or as necessary convert to PNG",
+   "nara_id": "NF00687"
+  },
+  "fmt/386": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain, or as necessary transform to GIF or ANPNG",
+   "nara_id": "NF00811"
+  },
+  "fmt/387": {
+   "level": "low",
+   "action": "Transform",
+   "plan": "Transform to CSV",
+   "nara_id": "NF00620"
+  },
+  "fmt/388": {
+   "level": "low",
+   "action": "Transform",
+   "plan": "Transform to CSV",
+   "nara_id": "NF00209"
+  },
+  "fmt/39": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to ODT",
+   "nara_id": "NF00306"
+  },
+  "fmt/392": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain but also transform to JPEG",
+   "nara_id": "NF00813"
+  },
+  "fmt/394": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00110"
+  },
+  "fmt/395": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00432"
+  },
+  "fmt/396": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to ePUB",
+   "nara_id": "NF00593"
+  },
+  "fmt/4": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00203"
+  },
+  "fmt/40": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to ODT",
+   "nara_id": "NF00303"
+  },
+  "fmt/402": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to TIFF",
+   "nara_id": "NF00530"
+  },
+  "fmt/404": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to MP3 or WAV",
+   "nara_id": "NF00604"
+  },
+  "fmt/41": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00493"
+  },
+  "fmt/412": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00311"
+  },
+  "fmt/413": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00403"
+  },
+  "fmt/414": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00115"
+  },
+  "fmt/418": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to PDF",
+   "nara_id": "NF00669"
+  },
+  "fmt/419": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to PDF",
+   "nara_id": "NF00670"
+  },
+  "fmt/42": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00220"
+  },
+  "fmt/420": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to PDF",
+   "nara_id": "NF00671"
+  },
+  "fmt/422": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to PDF",
+   "nara_id": "NF00672"
+  },
+  "fmt/423": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to PDF",
+   "nara_id": "NF00673"
+  },
+  "fmt/425": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "For DVDs, create ISO to maintain original DVD structure; For individual VOB files, transform to AVI or MP4",
+   "nara_id": "NF00437"
+  },
+  "fmt/43": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00491"
+  },
+  "fmt/434": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to Adobe Geospatial PDF and retain DWG",
+   "nara_id": "NF00121"
+  },
+  "fmt/435": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00163"
+  },
+  "fmt/436": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00161"
+  },
+  "fmt/437": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00481"
+  },
+  "fmt/438": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00482"
+  },
+  "fmt/44": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00492"
+  },
+  "fmt/440": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to XML",
+   "nara_id": "NF00683"
+  },
+  "fmt/441": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to AVI",
+   "nara_id": "NF00627"
+  },
+  "fmt/442": {
+   "level": "moderate",
+   "action": "Identify Version",
+   "plan": "Transform to VDSX or ODG",
+   "nara_id": "NF00299"
+  },
+  "fmt/443": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to VDSX or ODG",
+   "nara_id": "NF00505"
+  },
+  "fmt/445": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00665"
+  },
+  "fmt/45": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to PDF and retain original",
+   "nara_id": "NF00606"
+  },
+  "fmt/461": {
+   "level": "moderate",
+   "action": "Retain for Future Assessment",
+   "plan": "Further research is required",
+   "nara_id": "NF00640"
+  },
+  "fmt/471": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00573"
+  },
+  "fmt/474": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00698"
+  },
+  "fmt/476": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00602"
+  },
+  "fmt/477": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00634"
+  },
+  "fmt/478": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00642"
+  },
+  "fmt/479": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain but extract files from the container",
+   "nara_id": "NF00643"
+  },
+  "fmt/480": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain but extract files from the container",
+   "nara_id": "NF00644"
+  },
+  "fmt/481": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain but extract files from the container",
+   "nara_id": "NF00645"
+  },
+  "fmt/483": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00556"
+  },
+  "fmt/485": {
+   "level": "high",
+   "action": "Transform",
+   "plan": "Transform to ePub",
+   "nara_id": "NF00726"
+  },
+  "fmt/487": {
+   "level": "moderate",
+   "action": "Retain for Future Assessment",
+   "plan": "Further research is required",
+   "nara_id": "NF00853"
+  },
+  "fmt/493": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00373"
+  },
+  "fmt/5": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00117"
+  },
+  "fmt/50": {
+   "level": "low",
+   "action": "Transform",
+   "plan": "Transform to PDF and retain original",
+   "nara_id": "NF00610"
+  },
+  "fmt/502": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to Shapefile or PDF",
+   "nara_id": "NF00914"
+  },
+  "fmt/509": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00538"
+  },
+  "fmt/52": {
+   "level": "low",
+   "action": "Transform",
+   "plan": "Transform to PDF and retain original",
+   "nara_id": "NF00612"
+  },
+  "fmt/520": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00601"
+  },
+  "fmt/522": {
+   "level": "moderate",
+   "action": "Retain for Future Assessment",
+   "plan": "Further research is required",
+   "nara_id": "NF00781"
+  },
+  "fmt/523": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00312"
+  },
+  "fmt/524": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00839"
+  },
+  "fmt/525": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00386"
+  },
+  "fmt/527": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00540"
+  },
+  "fmt/53": {
+   "level": "low",
+   "action": "Transform",
+   "plan": "Transform to PDF and retain original",
+   "nara_id": "NF00613"
+  },
+  "fmt/541": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00160"
+  },
+  "fmt/545": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to ODG",
+   "nara_id": "NF00840"
+  },
+  "fmt/548": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to PDF",
+   "nara_id": "NF00463"
+  },
+  "fmt/549": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to PDF",
+   "nara_id": "NF00464"
+  },
+  "fmt/550": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to PDF",
+   "nara_id": "NF00465"
+  },
+  "fmt/551": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to PDF",
+   "nara_id": "NF00466"
+  },
+  "fmt/552": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to PDF",
+   "nara_id": "NF00467"
+  },
+  "fmt/557": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to PDF",
+   "nara_id": "NF00674"
+  },
+  "fmt/558": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to PDF",
+   "nara_id": "NF00675"
+  },
+  "fmt/559": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to PDF",
+   "nara_id": "NF00823"
+  },
+  "fmt/56": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to ODS",
+   "nara_id": "NF00261"
+  },
+  "fmt/560": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to PDF",
+   "nara_id": "NF00824"
+  },
+  "fmt/561": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to PDF",
+   "nara_id": "NF00825"
+  },
+  "fmt/562": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to PDF",
+   "nara_id": "NF00826"
+  },
+  "fmt/563": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to PDF",
+   "nara_id": "NF00827"
+  },
+  "fmt/566": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00860"
+  },
+  "fmt/57": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to ODS",
+   "nara_id": "NF00262"
+  },
+  "fmt/579": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00184"
+  },
+  "fmt/580": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00486"
+  },
+  "fmt/581": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00487"
+  },
+  "fmt/59": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to ODS",
+   "nara_id": "NF00855"
+  },
+  "fmt/591": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00810"
+  },
+  "fmt/592": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to DNG",
+   "nara_id": "NF00469"
+  },
+  "fmt/593": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to DNG",
+   "nara_id": "NF00468"
+  },
+  "fmt/597": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00590"
+  },
+  "fmt/599": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00589"
+  },
+  "fmt/603": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to CSV if possible, otherwise retain",
+   "nara_id": "NF00617"
+  },
+  "fmt/61": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00263"
+  },
+  "fmt/63": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00165"
+  },
+  "fmt/634": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00700"
+  },
+  "fmt/637": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to PDF",
+   "nara_id": "NF00664"
+  },
+  "fmt/642": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to DNG",
+   "nara_id": "NF00470"
+  },
+  "fmt/643": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00794"
+  },
+  "fmt/645": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00828"
+  },
+  "fmt/646": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to PPTX, or as appropriate to PDF",
+   "nara_id": "NF00223"
+  },
+  "fmt/649": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00859"
+  },
+  "fmt/652": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to InDesign and PDF",
+   "nara_id": "NF00808"
+  },
+  "fmt/657": {
+   "level": "low",
+   "action": "Retain for Future Assessment",
+   "plan": "Further research is required, possibly transform to PDF, or retain as OXPS",
+   "nara_id": "NF00502"
+  },
+  "fmt/661": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to DNG",
+   "nara_id": "NF00476"
+  },
+  "fmt/668": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to DNG",
+   "nara_id": "NF00474"
+  },
+  "fmt/688": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00759"
+  },
+  "fmt/689": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00758"
+  },
+  "fmt/690": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00761"
+  },
+  "fmt/691": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00760"
+  },
+  "fmt/698": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00409"
+  },
+  "fmt/702": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00431"
+  },
+  "fmt/720": {
+   "level": "low",
+   "action": "Transform",
+   "plan": "Transform to EML but also retain MBOX",
+   "nara_id": "NF00247"
+  },
+  "fmt/724": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00577"
+  },
+  "fmt/725": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to XML",
+   "nara_id": "NF00684"
+  },
+  "fmt/729": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain but assess contained data including whether or not the database contains binary large objects (BLOB) which may need to be extracted and transformed.",
+   "nara_id": "NF00886"
+  },
+  "fmt/730": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00483"
+  },
+  "fmt/79": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00164"
+  },
+  "fmt/796": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain and transform to a TBD format",
+   "nara_id": "NF00865"
+  },
+  "fmt/817": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00218"
+  },
+  "fmt/834": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to CSV or XLSX",
+   "nara_id": "NF00391"
+  },
+  "fmt/835": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to CSV or XLSX",
+   "nara_id": "NF00529"
+  },
+  "fmt/836": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to CSV or XLSX",
+   "nara_id": "NF00527"
+  },
+  "fmt/837": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to CSV or XLSX",
+   "nara_id": "NF00528"
+  },
+  "fmt/86": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to PNG or JPEG",
+   "nara_id": "NF00522"
+  },
+  "fmt/862": {
+   "level": "moderate",
+   "action": "Retain for Future Assessment",
+   "plan": "Further research is required, tranform to USD if possible",
+   "nara_id": "NF00906"
+  },
+  "fmt/863": {
+   "level": "moderate",
+   "action": "Retain for Future Assessment",
+   "plan": "Further research is required, tranform to USD if possible",
+   "nara_id": "NF00905"
+  },
+  "fmt/865": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00911"
+  },
+  "fmt/866": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to PDF",
+   "nara_id": "NF00888"
+  },
+  "fmt/868": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain with the transformed database content",
+   "nara_id": "NF00340"
+  },
+  "fmt/869": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain or transform to CDXJ",
+   "nara_id": "NF00833"
+  },
+  "fmt/87": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to PNG or JPEG",
+   "nara_id": "NF00523"
+  },
+  "fmt/870": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00685"
+  },
+  "fmt/875": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00605"
+  },
+  "fmt/88": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to PNG or JPEG",
+   "nara_id": "NF00524"
+  },
+  "fmt/881": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to TIFF",
+   "nara_id": "NF00777"
+  },
+  "fmt/884": {
+   "level": "high",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00735"
+  },
+  "fmt/886": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00775"
+  },
+  "fmt/89": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to PNG or JPEG",
+   "nara_id": "NF00525"
+  },
+  "fmt/892": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to ODT",
+   "nara_id": "NF00452"
+  },
+  "fmt/899": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00380"
+  },
+  "fmt/90": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to PNG or JPEG",
+   "nara_id": "NF00359"
+  },
+  "fmt/900": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00536"
+  },
+  "fmt/91": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00401"
+  },
+  "fmt/915": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to a TBD format, possibly SHP",
+   "nara_id": "NF00733"
+  },
+  "fmt/92": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00402"
+  },
+  "fmt/924": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00300"
+  },
+  "fmt/937": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00705"
+  },
+  "fmt/938": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00389"
+  },
+  "fmt/939": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00746"
+  },
+  "fmt/94": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00830"
+  },
+  "fmt/940": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00751"
+  },
+  "fmt/941": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00734"
+  },
+  "fmt/949": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to ODT",
+   "nara_id": "NF00633"
+  },
+  "fmt/95": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00371"
+  },
+  "fmt/96": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00574"
+  },
+  "fmt/97": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00569"
+  },
+  "fmt/978": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to ESRI ArcGIS Shapefile",
+   "nara_id": "NF00100"
+  },
+  "fmt/979": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00876"
+  },
+  "fmt/98": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00570"
+  },
+  "fmt/984": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00877"
+  },
+  "fmt/986": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00189"
+  },
+  "fmt/99": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00571"
+  },
+  "fmt/990": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to GeoPackage",
+   "nara_id": "NF00836"
+  },
+  "fmt/995": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00618"
+  },
+  "x-fmt/10": {
+   "level": "moderate",
+   "action": "Retain for Future Assessment",
+   "plan": "Further research is required on a case-by-case basis to determine whether the table(s) can be migrated",
+   "nara_id": "NF00554"
+  },
+  "x-fmt/100": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to a TBD format and retain",
+   "nara_id": "NF00132"
+  },
+  "x-fmt/101": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to a TBD format, possibly PowerPoint",
+   "nara_id": "NF00490"
+  },
+  "x-fmt/107": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to a TBD format and retain",
+   "nara_id": "NF00128"
+  },
+  "x-fmt/108": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00910"
+  },
+  "x-fmt/111": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00360"
+  },
+  "x-fmt/113": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to VDSX or ODG",
+   "nara_id": "NF00506"
+  },
+  "x-fmt/114": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to CSV or XLSX",
+   "nara_id": "NF00229"
+  },
+  "x-fmt/115": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to CSV or XLSX",
+   "nara_id": "NF00230"
+  },
+  "x-fmt/116": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to CSV or XLSX",
+   "nara_id": "NF00231"
+  },
+  "x-fmt/117": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to CSV or XLSX",
+   "nara_id": "NF00228"
+  },
+  "x-fmt/119": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to JPEG",
+   "nara_id": "NF00448"
+  },
+  "x-fmt/12": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to ODT",
+   "nara_id": "NF00457"
+  },
+  "x-fmt/121": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to CSV or XLSX",
+   "nara_id": "NF00390"
+  },
+  "x-fmt/122": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to CSV or XLSX",
+   "nara_id": "NF00526"
+  },
+  "x-fmt/128": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to a TBD format, possibly ODS or XLSX",
+   "nara_id": "NF00273"
+  },
+  "x-fmt/13": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to CSV",
+   "nara_id": "NF00418"
+  },
+  "x-fmt/131": {
+   "level": "high",
+   "action": "Retain for Future Assessment",
+   "plan": "Further research is required",
+   "nara_id": "NF00412"
+  },
+  "x-fmt/132": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00159"
+  },
+  "x-fmt/135": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00116"
+  },
+  "x-fmt/138": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00257"
+  },
+  "x-fmt/143": {
+   "level": "high",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00351"
+  },
+  "x-fmt/146": {
+   "level": "moderate",
+   "action": "Retain for Future Assessment",
+   "plan": "Further research is required",
+   "nara_id": "NF00405"
+  },
+  "x-fmt/153": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain, or as necessary transform to a TBD format",
+   "nara_id": "NF00258"
+  },
+  "x-fmt/158": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00212"
+  },
+  "x-fmt/160": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00703"
+  },
+  "x-fmt/161": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to PNG, JPEG, or TIFF",
+   "nara_id": "NF00241"
+  },
+  "x-fmt/162": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00244"
+  },
+  "x-fmt/167": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to TIFF, JPEG, or JPEG2000",
+   "nara_id": "NF00104"
+  },
+  "x-fmt/169": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00358"
+  },
+  "x-fmt/17": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00770"
+  },
+  "x-fmt/170": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to a TBD format, possibly TIFF or JPEG",
+   "nara_id": "NF00356"
+  },
+  "x-fmt/173": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to PDF",
+   "nara_id": "NF00352"
+  },
+  "x-fmt/18": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00143"
+  },
+  "x-fmt/183": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to CSV",
+   "nara_id": "NF00397"
+  },
+  "x-fmt/184": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to TIFF",
+   "nara_id": "NF00417"
+  },
+  "x-fmt/185": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to TIFF",
+   "nara_id": "NF00395"
+  },
+  "x-fmt/190": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to AVI for video components and MP3 or WAV for audio components",
+   "nara_id": "NF00396"
+  },
+  "x-fmt/195": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00410"
+  },
+  "x-fmt/198": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to PDF",
+   "nara_id": "NF00353"
+  },
+  "x-fmt/20": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to PDF",
+   "nara_id": "NF00668"
+  },
+  "x-fmt/202": {
+   "level": "high",
+   "action": "Transform",
+   "plan": "Transform to TIFF",
+   "nara_id": "NF00149"
+  },
+  "x-fmt/203": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to ODT",
+   "nara_id": "NF00454"
+  },
+  "x-fmt/219": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00112"
+  },
+  "x-fmt/22": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00113"
+  },
+  "x-fmt/224": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00141"
+  },
+  "x-fmt/226": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to KML, ESRI Shapefile, and/or GML as appropriate",
+   "nara_id": "NF00173"
+  },
+  "x-fmt/227": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00200"
+  },
+  "x-fmt/229": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to TIFF",
+   "nara_id": "NF00635"
+  },
+  "x-fmt/23": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to ODS",
+   "nara_id": "NF00264"
+  },
+  "x-fmt/233": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to a TBD format, possibly TIFF or JPEG",
+   "nara_id": "NF00516"
+  },
+  "x-fmt/234": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to a TBD format, possibly TIFF or JPEG",
+   "nara_id": "NF00518"
+  },
+  "x-fmt/235": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00174"
+  },
+  "x-fmt/238": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to SIARD or CSV",
+   "nara_id": "NF00499"
+  },
+  "x-fmt/239": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to SIARD or CSV",
+   "nara_id": "NF00255"
+  },
+  "x-fmt/24": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to a TBD format and retain",
+   "nara_id": "NF00122"
+  },
+  "x-fmt/240": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to SIARD or CSV",
+   "nara_id": "NF00253"
+  },
+  "x-fmt/241": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to SIARD or CSV",
+   "nara_id": "NF00256"
+  },
+  "x-fmt/242": {
+   "level": "high",
+   "action": "Transform",
+   "plan": "Transform to CSV",
+   "nara_id": "NF00565"
+  },
+  "x-fmt/243": {
+   "level": "moderate",
+   "action": "Retain for Future Assessment",
+   "plan": "Further research is required",
+   "nara_id": "NF00679"
+  },
+  "x-fmt/244": {
+   "level": "moderate",
+   "action": "Retain for Future Assessment",
+   "plan": "Further research is required",
+   "nara_id": "NF00680"
+  },
+  "x-fmt/245": {
+   "level": "moderate",
+   "action": "Retain for Future Assessment",
+   "plan": "Further research is required",
+   "nara_id": "NF00681"
+  },
+  "x-fmt/247": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to XML",
+   "nara_id": "NF00682"
+  },
+  "x-fmt/248": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00282"
+  },
+  "x-fmt/249": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00283"
+  },
+  "x-fmt/252": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to PDF",
+   "nara_id": "NF00293"
+  },
+  "x-fmt/253": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to PDF",
+   "nara_id": "NF00296"
+  },
+  "x-fmt/254": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to PDF",
+   "nara_id": "NF00297"
+  },
+  "x-fmt/255": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to PDF",
+   "nara_id": "NF00298"
+  },
+  "x-fmt/256": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to PDF",
+   "nara_id": "NF00294"
+  },
+  "x-fmt/257": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to PDF",
+   "nara_id": "NF00295"
+  },
+  "x-fmt/258": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to VDSX or ODG",
+   "nara_id": "NF00503"
+  },
+  "x-fmt/263": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain but extract files from the container",
+   "nara_id": "NF00458"
+  },
+  "x-fmt/265": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain but extract files from the container",
+   "nara_id": "NF00423"
+  },
+  "x-fmt/266": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain but extract files from the container",
+   "nara_id": "NF00204"
+  },
+  "x-fmt/270": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to TIFF",
+   "nara_id": "NF00515"
+  },
+  "x-fmt/271": {
+   "level": "moderate",
+   "action": "Retain for Future Assessment",
+   "plan": "Further research is required on a case-by-case basis to determine whether the table(s) can be migrated",
+   "nara_id": "NF00553"
+  },
+  "x-fmt/272": {
+   "level": "moderate",
+   "action": "Retain for Future Assessment",
+   "plan": "Further research is required on a case-by-case basis to determine whether the table(s) can be migrated",
+   "nara_id": "NF00555"
+  },
+  "x-fmt/274": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to ODT",
+   "nara_id": "NF00309"
+  },
+  "x-fmt/275": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to ODT",
+   "nara_id": "NF00591"
+  },
+  "x-fmt/276": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to ODT",
+   "nara_id": "NF00592"
+  },
+  "x-fmt/28": {
+   "level": "low",
+   "action": "Transform",
+   "plan": "Transform to JPEG or JPEG2000",
+   "nara_id": "NF00139"
+  },
+  "x-fmt/280": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00188"
+  },
+  "x-fmt/281": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00190"
+  },
+  "x-fmt/283": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00114"
+  },
+  "x-fmt/287": {
+   "level": "high",
+   "action": "Transform",
+   "plan": "Transform to PDF or ODT if possible",
+   "nara_id": "NF00156"
+  },
+  "x-fmt/292": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to PDF",
+   "nara_id": "NF00147"
+  },
+  "x-fmt/294": {
+   "level": "high",
+   "action": "Transform",
+   "plan": "Transform to a TBD format",
+   "nara_id": "NF00251"
+  },
+  "x-fmt/295": {
+   "level": "high",
+   "action": "Transform",
+   "plan": "Transform to a TBD format",
+   "nara_id": "NF00252"
+  },
+  "x-fmt/296": {
+   "level": "high",
+   "action": "Transform",
+   "plan": "Transform to a TBD format",
+   "nara_id": "NF00249"
+  },
+  "x-fmt/297": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to a TBD format, possibly TIFF or JPEG",
+   "nara_id": "NF00519"
+  },
+  "x-fmt/298": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to a TBD format, possibly TIFF or JPEG",
+   "nara_id": "NF00520"
+  },
+  "x-fmt/308": {
+   "level": "high",
+   "action": "Transform",
+   "plan": "Transform to CSV",
+   "nara_id": "NF00137"
+  },
+  "x-fmt/31": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to a TBD format, possibly PDF, TIFF, or ODG",
+   "nara_id": "NF00549"
+  },
+  "x-fmt/311": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00155"
+  },
+  "x-fmt/312": {
+   "level": "high",
+   "action": "Transform",
+   "plan": "Transform to a TBD format, possibly PDF",
+   "nara_id": "NF00157"
+  },
+  "x-fmt/313": {
+   "level": "high",
+   "action": "Transform",
+   "plan": "Transform to a TBD format, possibly PDF",
+   "nara_id": "NF00479"
+  },
+  "x-fmt/315": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00162"
+  },
+  "x-fmt/318": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to CSV",
+   "nara_id": "NF00857"
+  },
+  "x-fmt/319": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to CSV",
+   "nara_id": "NF00858"
+  },
+  "x-fmt/32": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to a TBD format, possibly PowerPoint",
+   "nara_id": "NF00566"
+  },
+  "x-fmt/320": {
+   "level": "high",
+   "action": "Transform",
+   "plan": "Transform to a TBD format, possibly TIFF",
+   "nara_id": "NF00196"
+  },
+  "x-fmt/321": {
+   "level": "high",
+   "action": "Transform",
+   "plan": "Transform to CSV",
+   "nara_id": "NF00197"
+  },
+  "x-fmt/324": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to a TBD format, possibly PowerPoint",
+   "nara_id": "NF00205"
+  },
+  "x-fmt/325": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to a TBD format, possibly PowerPoint",
+   "nara_id": "NF00206"
+  },
+  "x-fmt/329": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to PDF",
+   "nara_id": "NF00213"
+  },
+  "x-fmt/332": {
+   "level": "moderate",
+   "action": "Retain for Future Assessment",
+   "plan": "Further research is required; transform to CSV if possible",
+   "nara_id": "NF00776"
+  },
+  "x-fmt/333": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to CSV",
+   "nara_id": "NF00234"
+  },
+  "x-fmt/334": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to CSV",
+   "nara_id": "NF00579"
+  },
+  "x-fmt/335": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to a TBD format",
+   "nara_id": "NF00236"
+  },
+  "x-fmt/336": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to CSV",
+   "nara_id": "NF00237"
+  },
+  "x-fmt/337": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to CSV",
+   "nara_id": "NF00238"
+  },
+  "x-fmt/338": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to CSV",
+   "nara_id": "NF00239"
+  },
+  "x-fmt/341": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to a TBD Format",
+   "nara_id": "NF00678"
+  },
+  "x-fmt/342": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to Plain Text and add it into the database file",
+   "nara_id": "NF00275"
+  },
+  "x-fmt/346": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to Shapefile or PDF",
+   "nara_id": "NF00333"
+  },
+  "x-fmt/349": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to PDF",
+   "nara_id": "NF00342"
+  },
+  "x-fmt/350": {
+   "level": "moderate",
+   "action": "Retain for Future Assessment",
+   "plan": "Further research is required on a case-by-case basis",
+   "nara_id": "NF00344"
+  },
+  "x-fmt/355": {
+   "level": "high",
+   "action": "Transform",
+   "plan": "Transform to CSV",
+   "nara_id": "NF00399"
+  },
+  "x-fmt/356": {
+   "level": "high",
+   "action": "Transform",
+   "plan": "Transform to CSV",
+   "nara_id": "NF00400"
+  },
+  "x-fmt/36": {
+   "level": "high",
+   "action": "Transform",
+   "plan": "Transform to a TBD format, possibly PDF, TIFF, or ODG",
+   "nara_id": "NF00148"
+  },
+  "x-fmt/367": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to TIFF",
+   "nara_id": "NF00428"
+  },
+  "x-fmt/369": {
+   "level": "high",
+   "action": "Transform",
+   "plan": "Transform to a TBD format, possibly PDF or KML",
+   "nara_id": "NF00436"
+  },
+  "x-fmt/37": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to a TBD format and retain",
+   "nara_id": "NF00123"
+  },
+  "x-fmt/374": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to PDF",
+   "nara_id": "NF00478"
+  },
+  "x-fmt/376": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to a TBD format, possibly TIFF or JPEG",
+   "nara_id": "NF00521"
+  },
+  "x-fmt/377": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to a TBD format, possibly TIFF or JPEG",
+   "nara_id": "NF00517"
+  },
+  "x-fmt/38": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to a TBD format and retain",
+   "nara_id": "NF00125"
+  },
+  "x-fmt/380": {
+   "level": "moderate",
+   "action": "Retain for Future Assessment",
+   "plan": "Further research is required on a case-by-case basis to determine whether the table(s) can be migrated",
+   "nara_id": "NF00551"
+  },
+  "x-fmt/382": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to AVI or MP4, with a codec selected to best represent the characteristics of the source codec",
+   "nara_id": "NF00193"
+  },
+  "x-fmt/384": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00393"
+  },
+  "x-fmt/385": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00336"
+  },
+  "x-fmt/386": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00337"
+  },
+  "x-fmt/387": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00181"
+  },
+  "x-fmt/388": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00180"
+  },
+  "x-fmt/390": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00178"
+  },
+  "x-fmt/391": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00179"
+  },
+  "x-fmt/392": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00219"
+  },
+  "x-fmt/393": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to ODT",
+   "nara_id": "NF00455"
+  },
+  "x-fmt/394": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to ODT",
+   "nara_id": "NF00453"
+  },
+  "x-fmt/395": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to ODG",
+   "nara_id": "NF00787"
+  },
+  "x-fmt/396": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00176"
+  },
+  "x-fmt/398": {
+   "level": "low",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00177"
+  },
+  "x-fmt/40": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to a TBD format, possibly CSV, and retain",
+   "nara_id": "NF00126"
+  },
+  "x-fmt/406": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to PDF",
+   "nara_id": "NF00384"
+  },
+  "x-fmt/408": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to PDF",
+   "nara_id": "NF00385"
+  },
+  "x-fmt/409": {
+   "level": "high",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00182"
+  },
+  "x-fmt/410": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00449"
+  },
+  "x-fmt/412": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00215"
+  },
+  "x-fmt/413": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00134"
+  },
+  "x-fmt/414": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain but extract files from the container",
+   "nara_id": "NF00445"
+  },
+  "x-fmt/415": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00576"
+  },
+  "x-fmt/418": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain, or as necessary convert to PNG",
+   "nara_id": "NF00210"
+  },
+  "x-fmt/419": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Create ISO of DVD to maintain original structure",
+   "nara_id": "NF00168"
+  },
+  "x-fmt/420": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00450"
+  },
+  "x-fmt/421": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00146"
+  },
+  "x-fmt/422": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00216"
+  },
+  "x-fmt/423": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00217"
+  },
+  "x-fmt/425": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00199"
+  },
+  "x-fmt/428": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00451"
+  },
+  "x-fmt/429": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00334"
+  },
+  "x-fmt/43": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to ODT",
+   "nara_id": "NF00456"
+  },
+  "x-fmt/430": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00280"
+  },
+  "x-fmt/44": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to ODT",
+   "nara_id": "NF00533"
+  },
+  "x-fmt/445": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to a TBD format, possibly PDF or KML",
+   "nara_id": "NF00133"
+  },
+  "x-fmt/45": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00588"
+  },
+  "x-fmt/450": {
+   "level": "moderate",
+   "action": "Identify Version",
+   "plan": "Transform to PDF",
+   "nara_id": "NF00648"
+  },
+  "x-fmt/453": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00427"
+  },
+  "x-fmt/454": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00430"
+  },
+  "x-fmt/455": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to Adobe Geospatial PDF and retain DWG",
+   "nara_id": "NF00120"
+  },
+  "x-fmt/47": {
+   "level": "high",
+   "action": "Transform",
+   "plan": "Transform to a TBD format",
+   "nara_id": "NF00250"
+  },
+  "x-fmt/6": {
+   "level": "high",
+   "action": "Transform",
+   "plan": "Transform to CSV",
+   "nara_id": "NF00194"
+  },
+  "x-fmt/60": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to a TBD format and retain",
+   "nara_id": "NF00127"
+  },
+  "x-fmt/62": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00227"
+  },
+  "x-fmt/65": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to ODT",
+   "nara_id": "NF00305"
+  },
+  "x-fmt/66": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to SIARD or CSV",
+   "nara_id": "NF00498"
+  },
+  "x-fmt/67": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to TIFF or JPEG2000",
+   "nara_id": "NF00248"
+  },
+  "x-fmt/68": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to a TBD format and retain",
+   "nara_id": "NF00124"
+  },
+  "x-fmt/7": {
+   "level": "high",
+   "action": "Transform",
+   "plan": "Transform to CSV",
+   "nara_id": "NF00564"
+  },
+  "x-fmt/8": {
+   "level": "high",
+   "action": "Transform",
+   "plan": "Transform to CSV if possible, otherwise retain",
+   "nara_id": "NF00152"
+  },
+  "x-fmt/80": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to PNG or JPEG",
+   "nara_id": "NF00872"
+  },
+  "x-fmt/82": {
+   "level": "high",
+   "action": "Retain for Future Assessment",
+   "plan": "Further research is required",
+   "nara_id": "NF00233"
+  },
+  "x-fmt/83": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to a TBD format, possibly TIFF, JPEG2000, PNG, or PDF",
+   "nara_id": "NF00207"
+  },
+  "x-fmt/84": {
+   "level": "moderate",
+   "action": "Retain",
+   "plan": "Retain",
+   "nara_id": "NF00771"
+  },
+  "x-fmt/88": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to PPTX or ODP",
+   "nara_id": "NF00290"
+  },
+  "x-fmt/89": {
+   "level": "high",
+   "action": "Transform",
+   "plan": "Transform to PDF",
+   "nara_id": "NF00235"
+  },
+  "x-fmt/9": {
+   "level": "moderate",
+   "action": "Retain for Future Assessment",
+   "plan": "Further research is required on a case-by-case basis to determine whether the table(s) can be migrated",
+   "nara_id": "NF00552"
+  },
+  "x-fmt/92": {
+   "level": "low",
+   "action": "Transform",
+   "plan": "Transform to TIFF or JPEG2000",
+   "nara_id": "NF00105"
+  },
+  "x-fmt/99": {
+   "level": "moderate",
+   "action": "Transform",
+   "plan": "Transform to CSV",
+   "nara_id": "NF00404"
+  }
+ }
+}

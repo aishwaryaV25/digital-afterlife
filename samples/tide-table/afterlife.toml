@@ -1,0 +1,3 @@
+[rebuild]
+command = ["python", "tides.py"]
+expected_stdout_sha256 = "dc719d03bcabd0881124644f3682992a7aa76314f668037c477da63c50126064"

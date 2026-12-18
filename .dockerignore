@@ -1,0 +1,12 @@
+*
+!web
+!server/pyproject.toml
+!server/uv.lock
+!server/README.md
+!server/src
+!samples
+!docs/measurements.json
+web/node_modules
+web/dist
+web/test-results
+**/__pycache__

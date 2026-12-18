@@ -1,0 +1,111 @@
+"""Vault settings, read from AFTERLIFE_* environment variables."""
+
+from __future__ import annotations
+
+from functools import cached_property
+from pathlib import Path
+from typing import Any, Literal
+
+from pydantic import BaseModel, Field, SecretStr, field_validator, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from afterlife.core.erasure import Policy
+
+
+class NodeAddress(BaseModel):
+    """Where one storage node lives, and which failure domain it shares with others."""
+
+    name: str = Field(pattern=r"^[a-z0-9][a-z0-9.-]{0,62}$")
+    url: str
+    zone: str
+    secret: SecretStr
+
+
+class PolicyOption(BaseModel):
+    """A storage policy people can choose when they add something."""
+
+    id: str
+    label: str
+    k: int
+    n: int
+
+    @property
+    def policy(self) -> Policy:
+        return Policy(self.k, self.n)
+
+
+DEFAULT_POLICIES = [
+    PolicyOption(id="copies-3", label="Three copies", k=1, n=3),
+    PolicyOption(id="copies-5", label="Five copies", k=1, n=5),
+    PolicyOption(id="coded-3-5", label="Coded, any 3 of 5", k=3, n=5),
+]
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="AFTERLIFE_", env_nested_delimiter="__")
+
+    data: Path = Path("data/vault")
+    database_url: str = ""
+    nodes: list[NodeAddress]
+    policies: list[PolicyOption] = DEFAULT_POLICIES
+    name: str = Field(default="vault.afterlife.local", pattern=r"^[a-z0-9][a-z0-9.-]{0,62}$")
+
+    max_upload: int = Field(default=512 << 20, gt=0)
+    node_timeout: float = 30.0
+    tick_seconds: float = Field(default=15.0, gt=0, description="How often the monitor wakes")
+    audit_every_seconds: float = Field(default=300.0, gt=0, description="Longest time between checks")
+    relocate_after_seconds: float = Field(default=900.0, ge=0, description="How long a node may be gone")
+
+    rebuilds: Literal["off", "docker"] = Field(
+        default="off", description="Whether archived software may be run, in a container with no network"
+    )
+    trusted_rebuilds: frozenset[str] = Field(
+        default=frozenset(),
+        description="SHA-256 of archives the operator trusts to run as themselves, without a container",
+    )
+    rebuild_timeout: int = Field(default=300, gt=0)
+
+    session_hours: int = Field(default=12, gt=0)
+    secure_cookies: bool = True
+    allow_faults: bool = False
+    demo: bool = False
+    web_root: Path | None = None
+    measurements: Path | None = None
+    samples: Path | None = None
+
+    @field_validator("nodes")
+    @classmethod
+    def _distinct(cls, nodes: list[NodeAddress]) -> list[NodeAddress]:
+        if len({node.name for node in nodes}) != len(nodes):
+            raise ValueError("node names must be unique")
+        return nodes
+
+    @model_validator(mode="after")
+    def _policies_fit(self) -> Settings:
+        fitting = [option for option in self.policies if option.n <= len(self.nodes)]
+        if not fitting:
+            raise ValueError("no storage policy fits the number of nodes")
+        self.policies = fitting
+        return self
+
+    @cached_property
+    def url(self) -> str:
+        return self.database_url or f"sqlite:///{(self.data / 'catalogue.db').as_posix()}"
+
+    @property
+    def quorum(self) -> int:
+        """How many witnesses must cosign a tree head before it counts as witnessed."""
+        return len(self.nodes) // 2 + 1
+
+    def option(self, policy_id: str | None) -> PolicyOption:
+        if not policy_id:
+            return self.policies[0]
+        match = next((option for option in self.policies if option.id == policy_id), None)
+        if match is None:
+            raise ValueError("unknown storage policy")
+        return match
+
+    def describe(self, k: int, n: int) -> dict[str, Any]:
+        known = next((option.label for option in self.policies if (option.k, option.n) == (k, n)), None)
+        label = known or (f"{n} copies" if k == 1 else f"Coded, any {k} of {n}")
+        return {"label": label, "k": k, "n": n, "tolerates": n - k}
