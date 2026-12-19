@@ -71,6 +71,18 @@ class User(Base):
     __table_args__ = (CheckConstraint("role IN ('admin', 'archivist', 'reader')", name="known_role"),)
 
 
+class AccountRequest(Base):
+    """Someone who asked for an account. Deleted once an admin answers, or after waiting too long."""
+
+    __tablename__ = "account_requests"
+
+    id: Mapped[str] = mapped_column(Id, primary_key=True, default=new_id)
+    name: Mapped[str] = mapped_column(String(80))
+    note: Mapped[str] = mapped_column(String(500), default="")
+    key_sha256: Mapped[str] = mapped_column(Digest, unique=True)
+    created_at: Mapped[str] = mapped_column(Time, default=now, index=True)
+
+
 class LoginSession(Base):
     __tablename__ = "sessions"
 

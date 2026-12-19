@@ -14,7 +14,7 @@ test("a new person sees only what is shared with them, until they are suspended"
 
   const other = await browser.newContext({ storageState: { cookies: [], origins: [] } });
   const theirs = await other.newPage();
-  await theirs.goto("/");
+  await theirs.goto("/sign-in");
   await theirs.getByLabel("Access key").fill(key);
   await theirs.getByRole("button", { name: "Sign in" }).click();
   await expect(theirs.getByRole("heading", { name: "Nothing is kept here yet" })).toBeVisible();
@@ -35,7 +35,7 @@ test("a new person sees only what is shared with them, until they are suspended"
   await page.getByRole("button", { name: `Suspend ${name}` }).click();
   await expect(page.getByRole("button", { name: `Restore ${name}` })).toBeVisible();
   await theirs.goto("/");
-  await expect(theirs).toHaveURL(/sign-in/);
+  await expect(theirs).toHaveURL(/welcome/);
   await other.close();
 });
 

@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate, useSearch } from "@tanstack/react-router";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { type SyntheticEvent, useEffect, useState } from "react";
 
 import { type Me, post } from "../api";
@@ -70,6 +70,9 @@ export function SignIn() {
       <Demonstration />
       <section>
         <div>
+          <Link to="/welcome" className="home-link">
+            Digital Afterlife
+          </Link>
           <Heading title="Sign in">Files that outlast the disks they sit on</Heading>
           <p className="quiet">
             Digital Afterlife keeps several copies of every file, checks them, and repairs the ones that go bad.
@@ -106,6 +109,11 @@ export function SignIn() {
           </span>
         </form>
         {problem && <Notice tone="bad">{problem}</Notice>}
+        {vault?.account_requests && (
+          <p>
+            No key yet? <Link to="/join">Ask for an account</Link>
+          </p>
+        )}
       </section>
     </main>
   );

@@ -24,6 +24,8 @@ What the system defends against, what it does not, and where each defence is tes
 | A guess at someone else's asset ID | "Not yours" and "does not exist" give the same answer | `test_private_means_indistinguishable_from_absent` |
 | An upload used to learn whether a file is already here | Nothing in the answer, the history or the timestamps differs | `test_a_second_owner_cannot_tell_that_the_file_was_here_before` |
 | An uploaded web page tries to act as the console | Files are always sent as downloads, with a policy that allows no scripts | `test_stored_files_can_never_act_as_part_of_the_site` |
+| A stranger who asked for an account uses the key before anyone approved it | Until an admin approves, the key belongs to no account and opens nothing | `test_a_key_opens_nothing_until_an_admin_approves_it` |
+| A stranger asks for accounts to learn who has one | A name that is taken is not refused. Only the admin sees the clash | `test_asking_does_not_tell_who_has_an_account` |
 | Another website uses a signed-in browser | Strict same-site cookies and an origin check | `test_another_website_cannot_use_a_signed_in_browser` |
 | A zip that unpacks to terabytes, or outside its folder | Limits on size, count and ratio, and no path may leave the folder | `test_environments.py` |
 | A withdrawn file comes back with an old node or an old backup | The withdrawal is in the ledger and is applied to whatever returns | `test_a_node_restored_from_an_old_backup_gives_up_what_was_withdrawn` |
@@ -47,7 +49,8 @@ What the system defends against, what it does not, and where each defence is tes
   history it cannot prove it signed.
 - **Copies someone already downloaded.** Withdrawal cannot reach them.
 - **A busy attacker.** There is no rate limit on sign-in or uploads. Access keys are long and random, so guessing is
-  hopeless, but flooding is not prevented. Put a reverse proxy in front.
+  hopeless, but flooding is not prevented. Put a reverse proxy in front. If account requests are on, one visitor can
+  fill the 100 places in the queue, and nobody else can ask until an admin declines some or 14 days pass.
 
 ## What other users can see by design
 

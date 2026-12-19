@@ -15,6 +15,7 @@ from .nodes import Nodes
 from .objects import Objects
 from .people import People
 from .rebuilds import Rebuilds
+from .requests import Requests
 
 
 class Vault:
@@ -40,6 +41,7 @@ class Vault:
             self.db, self.nodes, self.ledger, settings.data / "scratch", settings.relocate_after_seconds
         )
         self.people = People(self.db, self.ledger, settings.session_hours)
+        self.requests = Requests(self.db, self.people)
         self.archive = Archive(settings, self.db, self.nodes, self.ledger, self.objects, changed)
         self.monitor = Monitor(
             settings,

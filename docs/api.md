@@ -60,6 +60,17 @@ again. A second upload of a new file makes a second asset.
 | `POST /api/assets/{id}/versions/{n}/rebuilds` | Ask for a rebuild |
 | `GET /api/rebuilds/{id}` | Follow it, stage by stage |
 
+## Accounts
+
+| | |
+| --- | --- |
+| `GET /api/people`, `POST /api/people` | Everyone with an account, add someone (admin) |
+| `POST /api/people/{id}/key`, `PATCH /api/people/{id}` | Replace a key, suspend or restore (admin) |
+| `POST /api/requests` | Ask for an account with a `name` and a `note`. No sign-in needed, if the vault allows it. Returns a key that opens nothing yet |
+| `GET /api/requests` | Who is waiting (admin) |
+| `POST /api/requests/{id}/approve` | Make the account, with a `role` and, if needed, another `name`. The key starts to work (admin) |
+| `DELETE /api/requests/{id}` | Decline, and delete what they wrote (admin) |
+
 ## Ledger
 
 | | |

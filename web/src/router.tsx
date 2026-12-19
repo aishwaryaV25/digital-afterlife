@@ -19,12 +19,26 @@ const signIn = createRoute({
   component: SignIn,
 });
 
+const welcome = createRoute({
+  getParentRoute: () => root,
+  path: "/welcome",
+  component: lazyRouteComponent(() => import("./pages/Home"), "HomePage"),
+});
+
+const join = createRoute({
+  getParentRoute: () => root,
+  path: "/join",
+  component: lazyRouteComponent(() => import("./pages/Join"), "JoinPage"),
+});
+
 const shell = createRoute({
   getParentRoute: () => root,
   id: "shell",
   beforeLoad: async ({ location }) => {
     if (!(await queries.ensureQueryData(me))) {
-      throw redirect({ to: "/sign-in", search: location.href === "/" ? {} : { next: location.href } });
+      // Someone who came to the site itself is shown what it is. A link to a page inside goes on there afterwards.
+      if (location.href === "/") throw redirect({ to: "/welcome" });
+      throw redirect({ to: "/sign-in", search: { next: location.href } });
     }
   },
   component: Shell,
@@ -79,6 +93,8 @@ const people = createRoute({
 export const router = createRouter({
   routeTree: root.addChildren([
     signIn,
+    welcome,
+    join,
     shell.addChildren([vault, asset, nodes, ledger, measurements, people]),
   ]),
   defaultPreload: "intent",

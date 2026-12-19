@@ -133,9 +133,10 @@ erDiagram
     }
 ```
 
-`events` is the ledger. Database triggers refuse to update, delete or replace a row in it. Three tables are not drawn:
-`heads` (signed tree heads), `deletions` (a queue, so that a node that was away still gets the message) and
-`node_state` (last contact and witnessed size).
+`events` is the ledger. Database triggers refuse to update, delete or replace a row in it. These tables are not drawn:
+`heads` (signed tree heads), `deletions` (a queue, so that a node that was away still gets the message),
+`reservations` (copies promised to an upload or repair that is still running), `node_state` (last contact and
+witnessed size) and `account_requests` (visitors waiting for an admin's answer).
 
 - Two assets with identical content share one `objects` row. Nobody can tell from the outside that they do.
 - A `generation` rises each time a copy is rewritten, so the verdict of a check that started earlier is ignored.

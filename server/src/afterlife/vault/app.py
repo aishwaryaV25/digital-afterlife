@@ -35,6 +35,7 @@ from .db import Asset, Rebuild, User, Version
 from .nodes import NodeRefused, Unreachable
 from .objects import NotEnoughNodes, Unrecoverable
 from .people import BadName
+from .requests import TooMany
 from .service import Vault
 from .views import Views, visible_events
 
@@ -158,6 +159,16 @@ class NewPerson(BaseModel):
     role: Literal["admin", "archivist", "reader"]
 
 
+class AccountRequest(BaseModel):
+    name: str = Field(max_length=200)
+    note: str = Field(default="", max_length=1000)
+
+
+class Approval(BaseModel):
+    role: Literal["admin", "archivist", "reader"]
+    name: str | None = Field(default=None, max_length=200)
+
+
 class PersonChange(BaseModel):
     active: bool
 
@@ -245,6 +256,7 @@ def create_app(vault: Vault, topics: Topics) -> FastAPI:
         (capsule.NotWitnessedYet, 409, "The newest history is still being witnessed. Try again in a moment."),
         (Rejected, 422, None),
         (BadName, 422, None),
+        (TooMany, 429, None),
     ):
 
         def respond(
@@ -276,11 +288,19 @@ def create_app(vault: Vault, topics: Topics) -> FastAPI:
     @api.get("/about")
     def about() -> dict[str, Any]:
         """What anyone may know before signing in."""
-        return {"name": settings.name, "version": __version__, "demo": settings.demo}
+        return {
+            "name": settings.name,
+            "version": __version__,
+            "demo": settings.demo,
+            "account_requests": settings.account_requests,
+        }
 
     @api.post("/session", dependencies=[Depends(same_site)])
     def sign_in(body: SignIn) -> JSONResponse:
-        opened = vault.people.sign_in(body.key.strip())
+        key = body.key.strip()
+        opened = vault.people.sign_in(key)
+        if opened is None and vault.requests.is_waiting(key):
+            raise HTTPException(403, "An admin has not approved this key yet. Try again later.")
         if opened is None:
             raise HTTPException(401, "That key is not recognised. Check that you copied all of it.")
         return begin(*opened)
@@ -339,6 +359,38 @@ def create_app(vault: Vault, topics: Topics) -> FastAPI:
         if not vault.people.set_active(person_id, body.active, actor=user.id):
             raise NotFound
         return {"active": body.active}
+
+    # --- asking for an account ------------------------------------------------------------------------
+
+    @api.post("/requests", status_code=201, dependencies=[Depends(same_site)])
+    def ask_for_account(body: AccountRequest) -> dict[str, str]:
+        """Open to anyone, if the vault allows it. The key opens nothing until an admin approves."""
+        if not settings.account_requests:
+            raise HTTPException(404, "This vault does not take requests. Ask whoever runs it for a key.")
+        key = vault.requests.ask(body.name, body.note)
+        topics.announce("people")
+        return {"key": key}
+
+    @api.get("/requests")
+    def account_requests(_user: Admin) -> list[dict[str, str]]:
+        return [
+            {"id": r.id, "name": r.name, "note": r.note, "created_at": r.created_at}
+            for r in vault.requests.waiting()
+        ]
+
+    @api.post("/requests/{request_id}/approve")
+    def approve_request(request_id: str, body: Approval, user: Admin) -> dict[str, Any]:
+        person = vault.requests.approve(request_id, body.role, actor=user.id, name=body.name)
+        if person is None:
+            raise HTTPException(404, "Nobody is waiting here any more. Someone may have answered already.")
+        topics.announce("people")
+        return me(person)
+
+    @api.delete("/requests/{request_id}", status_code=204)
+    def decline_request(request_id: str, _user: Admin) -> None:
+        if not vault.requests.decline(request_id):
+            raise HTTPException(404, "Nobody is waiting here any more. Someone may have answered already.")
+        topics.announce("people")
 
     # --- assets ---------------------------------------------------------------------------------------
 

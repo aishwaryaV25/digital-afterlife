@@ -4,6 +4,7 @@ import { QueryClient, queryOptions, useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 
 import type {
+  AccountRequest,
   Asset,
   Comparison,
   LedgerEvent,
@@ -31,7 +32,7 @@ export const queries = new QueryClient({
 
 export const about = queryOptions({
   queryKey: ["about"],
-  queryFn: () => get<{ name: string; version: string; demo: boolean }>("/about"),
+  queryFn: () => get<{ name: string; version: string; demo: boolean; account_requests: boolean }>("/about"),
   staleTime: Number.POSITIVE_INFINITY,
 });
 
@@ -49,6 +50,7 @@ export const me = queryOptions({
 export const overview = queryOptions({ queryKey: ["overview"], queryFn: () => get<Overview>("/overview") });
 export const nodes = queryOptions({ queryKey: ["nodes"], queryFn: () => get<NodeInfo[]>("/nodes") });
 export const people = queryOptions({ queryKey: ["people"], queryFn: () => get<Person[]>("/people") });
+export const requests = queryOptions({ queryKey: ["requests"], queryFn: () => get<AccountRequest[]>("/requests") });
 export const trust = queryOptions({ queryKey: ["ledger", "trust"], queryFn: () => get<Trust>("/ledger/checkpoint") });
 export const measurements = queryOptions({
   queryKey: ["measurements"],
@@ -106,7 +108,8 @@ export function useMe(): Me {
 
 const ABOUT_ASSETS = ["assets", "asset", "history", "overview", "ledger"];
 const STALE: Record<string, string[]> = {
-  hello: [...ABOUT_ASSETS, "nodes", "rebuilds"],
+  hello: [...ABOUT_ASSETS, "nodes", "rebuilds", "people", "requests"],
+  people: ["people", "requests"],
   rebuilds: ["rebuilds", "history", "ledger"],
   assets: ABOUT_ASSETS,
   nodes: ["nodes", "overview", "assets", "asset", "ledger"],

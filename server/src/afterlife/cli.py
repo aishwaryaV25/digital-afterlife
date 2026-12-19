@@ -145,6 +145,7 @@ def demo(
             rebuilds=rebuilds,
             nodes=cluster.addresses,
             demo=True,
+            account_requests=True,
             allow_faults=True,
             secure_cookies=False,
             tick_seconds=5,

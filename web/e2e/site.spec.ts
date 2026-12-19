@@ -1,0 +1,127 @@
+import type { Page } from "@playwright/test";
+
+import { accessible, expect, test } from "./help";
+
+const NOBODY = { storageState: { cookies: [], origins: [] } };
+
+test.describe("a visitor", () => {
+  test.use(NOBODY);
+
+  test("sees what the site is, and can open the demonstration from there", async ({ page }) => {
+    await page.goto("/");
+    await expect(page).toHaveURL(/\/welcome$/);
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("outlast the disks");
+    await page.getByRole("link", { name: "What it survives" }).click();
+    await expect(page.getByRole("heading", { name: "How much it can lose" })).toBeInViewport();
+    await page.getByRole("button", { name: "Open the demonstration" }).first().click();
+    await expect(page.getByRole("button", { name: "Preserve a file" })).toBeVisible();
+    await page.goto("/welcome");
+    await expect(page.getByRole("link", { name: "Go to the vault" }).first()).toBeVisible();
+  });
+
+  test("can damage copies, and only losing all of them loses the text", async ({ page }) => {
+    await page.goto("/welcome");
+    const status = page.locator(".five").getByRole("status");
+    await page.getByLabel("Something worth keeping").fill("Grandmother's recipes");
+    await page.getByRole("button", { name: "Damage copy 3" }).click();
+    await expect(page.locator(".five .lane.broken")).toHaveCount(1);
+    await expect(status).toContainText("One bit of copy 3 changed");
+    await expect(page.locator(".five .lane.broken")).toHaveCount(0);
+    await expect(status).toContainText("was replaced");
+
+    // All in one go, before the first one is repaired.
+    await page.locator(".five-copies").evaluate(async (list) => {
+      for (const button of list.querySelectorAll("button")) {
+        button.click();
+        await new Promise((done) => setTimeout(done, 20));
+      }
+    });
+    await expect(status).toContainText("nothing left to repair from");
+    await page.getByRole("button", { name: "Start again" }).click();
+    await expect(page.locator(".five .lane.broken")).toHaveCount(0);
+  });
+
+  for (const [name, path, ready] of [
+    ["the home page", "/welcome", ".how-steps"],
+    ["asking for an account", "/join", "#join-name"],
+    ["signing in", "/sign-in", ".demo-door"],
+  ] as const) {
+    test(`${name}: accessible in light and dark, and fits every width`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+      await page.goto(path);
+      await expect(page.locator(ready)).toBeVisible();
+      await accessible(page);
+      await page.emulateMedia({ colorScheme: "dark" });
+      await accessible(page);
+      await fits(page);
+    });
+  }
+});
+
+async function fits(page: Page) {
+  for (const width of [320, 375, 768, 1024, 1920]) {
+    await page.setViewportSize({ width, height: 800 });
+    const spills = await page.evaluate(() => {
+      const edge = document.documentElement.clientWidth + 1;
+      return [...document.querySelectorAll("#root *:not(.hidden)")]
+        .filter((element) => element.getBoundingClientRect().right > edge)
+        .map((element) => `${element.tagName}.${element.className}`);
+    });
+    expect(spills, `at ${width}`).toEqual([]);
+  }
+}
+
+test("a visitor asks for an account, an admin approves, and the key starts to work", async ({ page, browser }) => {
+  const outside = await browser.newContext(NOBODY);
+  const visitor = await outside.newPage();
+  const name = `Visitor ${Date.now()}`;
+
+  async function ask(as: string) {
+    await visitor.goto("/join");
+    await visitor.getByRole("button", { name: "Send request" }).click();
+    await expect(visitor.getByRole("alert")).toContainText("Enter your name");
+    await visitor.getByLabel("Your name").fill(as);
+    await visitor.getByLabel(/Message to the admin/).fill("I look after the <b>harbour</b> archive");
+    await visitor.getByRole("button", { name: "Send request" }).click();
+    const key = await visitor.getByLabel("Your access key").inputValue();
+    expect(key).toMatch(/^dap_/);
+    return key;
+  }
+  async function signIn(key: string) {
+    await visitor.goto("/sign-in");
+    await visitor.getByLabel("Access key").fill(key);
+    await visitor.getByRole("button", { name: "Sign in" }).click();
+  }
+
+  // The admin is already looking at the page, and is told without reloading.
+  await page.goto("/people");
+  await expect(page.locator(".table")).toBeVisible();
+  const key = await ask(name);
+  await signIn(key);
+  await expect(visitor.getByRole("alert")).toContainText("not approved");
+
+  const waiting = page.locator(".waiting li").filter({ hasText: name });
+  await expect(waiting).toContainText("<b>harbour</b>");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await accessible(page);
+  await page.getByRole("button", { name: `Approve ${name}` }).click();
+  await accessible(page);
+  await page.getByRole("radio", { name: /Archivist/ }).check();
+  await page.getByRole("button", { name: "Approve", exact: true }).click();
+  await expect(waiting).toHaveCount(0);
+  await expect(page.locator(".table")).toContainText(name);
+
+  await signIn(key);
+  await expect(visitor.getByRole("button", { name: "Preserve a file" })).toBeVisible();
+  await visitor.getByRole("button", { name }).click();
+  await visitor.getByRole("menuitem", { name: "Sign out" }).click();
+  await expect(visitor).toHaveURL(/sign-in/);
+
+  const refused = await ask(`${name} again`);
+  await page.getByRole("button", { name: `Decline ${name} again` }).click();
+  await page.getByRole("button", { name: "Decline", exact: true }).click();
+  await expect(page.locator(".waiting li").filter({ hasText: name })).toHaveCount(0);
+  await signIn(refused);
+  await expect(visitor.getByRole("alert")).toContainText("not recognised");
+  await outside.close();
+});

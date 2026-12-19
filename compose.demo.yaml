@@ -13,6 +13,7 @@ services:
   vault:
     environment:
       AFTERLIFE_DEMO: "true"
+      AFTERLIFE_ACCOUNT_REQUESTS: "true"
       AFTERLIFE_ALLOW_FAULTS: "true"
       AFTERLIFE_SECURE_COOKIES: "false"
       AFTERLIFE_TICK_SECONDS: "5"

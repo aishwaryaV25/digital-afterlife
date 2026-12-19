@@ -68,6 +68,9 @@ class Settings(BaseSettings):
     session_hours: int = Field(default=12, gt=0)
     secure_cookies: bool = True
     allow_faults: bool = False
+    account_requests: bool = Field(
+        default=False, description="Whether visitors may ask for an account, which an admin then approves"
+    )
     demo: bool = False
     web_root: Path | None = None
     measurements: Path | None = None

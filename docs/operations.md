@@ -138,6 +138,7 @@ Set as environment variables. A list or an object is written as JSON.
 | `AFTERLIFE_REBUILDS` | `off` | `docker` lets owners rebuild software. [Read this first](threat-model.md#running-archived-software) |
 | `AFTERLIFE_TRUSTED_REBUILDS` | none | SHA-256 digests that may run without a container |
 | `AFTERLIFE_SESSION_HOURS` | 12 | How long a browser stays signed in |
+| `AFTERLIFE_ACCOUNT_REQUESTS` | false | Lets visitors ask for an account on the website. An admin approves or declines under *People* |
 | `AFTERLIFE_SECURE_COOKIES` | true | Turn off only for plain HTTP on your own computer |
 | `AFTERLIFE_ALLOW_FAULTS` | false | Lets admins break things on purpose |
 

@@ -6,6 +6,12 @@
       "runtimeExecutable": "server/.venv/Scripts/python.exe",
       "runtimeArgs": ["-m", "afterlife.cli", "demo", "--no-open"],
       "port": 8400
+    },
+    {
+      "name": "website",
+      "runtimeExecutable": "server/.venv/Scripts/python.exe",
+      "runtimeArgs": ["-m", "afterlife.cli", "demo", "--no-open", "--port", "8600", "--data", "data/website"],
+      "port": 8600
     }
   ]
 }

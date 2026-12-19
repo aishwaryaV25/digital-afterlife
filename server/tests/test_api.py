@@ -69,7 +69,11 @@ def test_everything_but_the_front_door_needs_a_sign_in(api):
     assert len(paths) > 30
     for path, methods in paths.items():
         for method in methods:
-            if path in open_routes or path.startswith("/api/session"):
+            if (
+                path in open_routes
+                or path.startswith("/api/session")
+                or (method, path) == ("post", "/api/requests")
+            ):
                 continue
             url = path.replace("{number}", "1").replace("{seq}", "0")
             response = anonymous.request(method.upper(), url, json={} if method != "get" else None)

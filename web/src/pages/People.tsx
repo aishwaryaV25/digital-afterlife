@@ -8,6 +8,7 @@ import { date, many } from "../lib/format";
 import { people, queries, useMe } from "../live";
 import { Bones, Button, Confirm, Failure, Heading, Notice, StateMark, Wide } from "../ui/kit";
 import { complain, tell } from "../ui/toast";
+import { Requests } from "./people/Requests";
 
 const ROLES: { id: Role; name: string; can: string }[] = [
   { id: "archivist", name: "Archivist", can: "Preserves files, manages their own, and shares them." },
@@ -57,6 +58,8 @@ export function PeoplePage() {
           Add someone
         </Button>
       </div>
+
+      <Requests roles={ROLES} />
 
       {error ? (
         <Failure error={error} retry={() => void refetch()} />

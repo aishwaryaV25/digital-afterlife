@@ -54,6 +54,7 @@ To use Docker instead, copy `.env.example` to `.env`, fill in its two values, an
 | **Knows formats** | Identified with PRONOM signatures. Formats at risk of becoming unreadable are marked |
 | **Rebuilds software** | Records what a project needs, says what may stop it running later, and proves that it still runs |
 | **Survives losing its database** | Everything but accounts is rebuilt from the nodes and a key backup |
+| **Lets people in** | A public home page. Visitors can ask for an account, and their key works once an admin approves |
 | **Stays private** | Private by default, shared person by person. Withdrawing deletes content everywhere and keeps the fact |
 
 ## How it fits together

@@ -250,6 +250,13 @@ export interface Person {
   created_at?: string;
 }
 
+export interface AccountRequest {
+  id: string;
+  name: string;
+  note: string;
+  created_at: string;
+}
+
 export class ApiError extends Error {
   readonly status: number;
 
