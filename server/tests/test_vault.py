@@ -282,7 +282,8 @@ def test_withdrawal_reaches_a_node_that_was_away(world):
     world.vault.monitor.poll_nodes()
     world.vault.archive.withdraw(ada, asset_id)
     with world.vault.db.read() as session:
-        assert session.scalars(select(Deletion.node)).all() == [away, away]
+        waiting = session.scalars(select(Deletion.node).where(Deletion.done_at.is_(None)))
+        assert waiting.all() == [away, away]
     assert world.blob(away, sha256).exists()
     world.fault(away, "online")
     world.vault.monitor.tick()
@@ -334,17 +335,22 @@ def test_an_upload_that_died_half_way_is_cleaned_up(world):
     ada = world.person()
     submission = world.submission(DATA)
     policy = world.vault.settings.option("").policy
-    with world.vault.objects.locked(submission.sha256):
-        world.vault.objects.store(submission.path, submission.sha256, submission.size, policy)
-    # The vault dies here, before any version exists.
+    objects = world.vault.objects
 
     def held():
         return any(world.blob(node, submission.sha256).exists() for node in world.names)
 
-    world.vault.monitor.tick()
-    assert held(), "a recent upload may still be in progress"
-    with world.vault.db.write() as session:
-        session.execute(update(Object).values(created_at="2020-01-01T00:00:00.000Z"))
+    class Died(Exception):
+        pass
+
+    with pytest.raises(Died), objects.store(submission.path, submission.sha256, submission.size, policy):
+        world.vault.monitor.tick()
+        assert held(), "the upload is still in progress"
+        # The vault dies here, before any version exists, and tidies up nothing.
+        objects._drop_dead_reservations = lambda: None
+        raise Died
+    world.open("vault")
+    assert held()
     world.vault.monitor.tick()
     assert not held()
     asset_id, _ = world.add(ada, DATA)

@@ -57,12 +57,12 @@ class _Bench:
         source.write_bytes(data)
         digest = hashlib.sha256(data).hexdigest()
         started = time.perf_counter()
-        with self.vault.objects.locked(digest):
-            object_id, _ = self.vault.objects.store(source, digest, size, policy)
-        elapsed = (time.perf_counter() - started) * 1000
-        with self.vault.db.write() as session:
-            session.get_one(Object, object_id).committed = True
-        return object_id, elapsed
+        objects = self.vault.objects
+        with objects.locked(digest), objects.store(source, digest, size, policy) as stored:
+            elapsed = (time.perf_counter() - started) * 1000
+            with self.vault.db.write() as session:
+                objects.commit(session, stored)
+        return stored.object_id, elapsed
 
     def read(self, object_id: str) -> float:
         with self.vault.db.read() as session:

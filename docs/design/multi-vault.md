@@ -1,7 +1,7 @@
 # Design: several vaults, one archive
 
-**Status: step 1 of 6 is built, in the storage nodes. The rest is a proposal.** Vaults do not use what the nodes now
-offer, and there is still exactly one vault process, as [architecture.md](../architecture.md) says. Figures marked
+**Status: steps 1 and 2 of 6 are built. The rest is a proposal.** Storing and deleting are now safe without assuming
+that there is one vault, but there still is exactly one, as [architecture.md](../architecture.md) says. Figures marked
 *measured* come from experiments described under [Evidence](#evidence). Figures marked *target* are goals nobody has
 tested.
 
@@ -43,9 +43,9 @@ irreversible act, get it from a check the storage node makes itself.
 | --- | --- |
 | `Database.claim` refuses a second vault | Membership: each vault holds the same lock in shared mode |
 | `Database._writer`, a thread lock | A PostgreSQL lock held for the length of each write transaction |
-| `Objects._gate`, storing or deleting but never both | Reservations in the catalogue and conditional deletes on nodes |
+| `Objects._gate`, storing or deleting but never both (**gone since step 2**) | Reservations in the catalogue and conditional deletes on nodes |
 | `Objects.locked`, one job per piece of content | Reservations and the existing `Fragment.generation` check. The lock stays as a way to avoid repeated work |
-| `discard_abandoned` acts after one hour | Acts when no live reservation refers to the object |
+| `Objects._active`: a reservation whose job this process does not know belongs to a dead one | Reservations name their vault, and are dropped when that vault is declared dead |
 | `Rebuilds._close_interrupted` closes every running row at start | Each row names its vault. The leader closes rows of dead vaults |
 | `Rebuilds.work` takes the oldest queued row | The same, inside the shared write lock, and only a vault allowed to run it takes it |
 | `Ledger.publish` treats any refusal as tampering | A node can also answer "I already have more than that" |
@@ -90,8 +90,8 @@ stop waiting for the disk on routine "still intact" results, which can safely be
 
 ## 2. Deleting: the dangerous part
 
-Content is shared, so a withdrawn file's bytes may be wanted again by someone else's upload moments later. Today
-the in-process `Gate` keeps those apart. Across vaults this can happen:
+Content is shared, so a withdrawn file's bytes may be wanted again by someone else's upload moments later. Before
+step 2 an in-process `Gate` kept those apart. Across vaults that cannot work, and this could happen:
 
 1. The leader sees that nothing uses copy X on node 3, then freezes.
 2. Another vault takes an upload with the same bytes. Node 3 says "I have that", and the upload is acknowledged.
@@ -102,14 +102,18 @@ upload came from a vault that was never leader, and step 3 can come from the *cu
 
 ### The protocol
 
-A new table, `reservations (vault_id, object_id, node, sha256)`, and a tag for each file name on each node.
+A table, `reservations (job, node, sha256, object_id)`, and a tag for each file name on each node. A job is one
+upload or one repair. Step 4 adds the vault that runs it.
 
 **Storing** (uploads, and repairs that write or move a copy)
 
 1. In the transaction that already saves the placement plan, reserve every node and digest about to be written.
 2. Send the bytes. The node gives the file a **new tag**, even if it already had those bytes.
-3. In the transaction that records the result, check the reservations still exist, then remove them. If they
-   are gone, this vault was declared dead: start again from 1, once, and then answer 503.
+3. In every transaction that records a result, check the reservations still exist. The last one removes them. If
+   they are gone, this job was taken for dead: start again from 1, once, and then answer 503.
+
+A reserved copy that no record names when its job ends is queued for deletion. An example is one that a node
+stored although its answer was lost.
 
 **Deleting**
 
@@ -138,6 +142,11 @@ again, and neither can allow one that is not.
 
 This sits beside `Turns`, which nodes already have. Turns stops a request that waited inside the node from undoing
 one that arrived later. Tags stop a request that arrives late because the vault that sent it was slow.
+
+The two meet when a deletion that was decided before a reservation reaches the node while it is still receiving the
+upload. The node then refuses the upload with 409, and the vault sends it again, up to three times in all. A random
+test found this. Several queued requests about the same copy go to the node as one, so that they cannot use up those
+attempts together.
 
 ### Withdrawing while someone uploads the same file
 
@@ -325,9 +334,9 @@ Each step can be merged alone and leaves a working system. Vaults cannot run tog
 | Step | Contents | Finished when |
 | --- | --- | --- |
 | 1. Nodes (**built**) | Tags, `If-Match`, the "I have more" answer. `/health` lists what a node supports | Old vaults still work with new nodes |
-| 2. Safe deletion | A row per running vault, reservations, the new store and delete steps, sweeping late arrivals | All current tests pass with the `Gate` removed |
+| 2. Safe deletion (**built**) | Reservations, the new store and delete steps, sweeping late arrivals | All current tests pass with the `Gate` removed |
 | 3. Retries | `Idempotency-Key` in the API, the command line and the console | A vault killed after its commit yields one asset |
-| 4. Sharing | Write lock, membership, leadership, rebuild ownership, `NOTIFY`, a second look after "I have more", key check, `/readyz`, draining, `migrate` | The kill and freeze scenarios pass |
+| 4. Sharing | Write lock, membership with a row per running vault, the vault's ID on reservations, leadership, rebuild ownership, `NOTIFY`, a second look after "I have more", key check, `/readyz`, draining, `migrate` | The kill and freeze scenarios pass |
 | 5. Deployment | `compose.shared.yaml` with three vaults and a balancer, the random test in CI, published results | The rolling replacement scenario passes |
 | 6. Database failover | Synchronous standby, timeline check, read-only mode | The lost commits scenario passes |
 

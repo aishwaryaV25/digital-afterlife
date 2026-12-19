@@ -7,6 +7,7 @@ the object; plain copies are k = 1.
 from __future__ import annotations
 
 import hashlib
+import logging
 import math
 import shutil
 import tempfile
@@ -14,30 +15,53 @@ import threading
 import time
 from collections import Counter
 from collections.abc import Iterable, Iterator
-from contextlib import AbstractContextManager, contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Literal
 
 from sqlalchemy import and_, delete, exists, func, or_, select, update
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, selectinload
 
 from afterlife.core import erasure
 from afterlife.core.erasure import Policy
+from afterlife.only_one import AlreadyRunning
 
-from .db import Asset, Check, Database, Deletion, Fragment, NodeState, Object, Version, now, stamp
+from .db import (
+    Asset,
+    Check,
+    Database,
+    Deletion,
+    Fragment,
+    NodeState,
+    Object,
+    Reservation,
+    Version,
+    new_id,
+    now,
+    stamp,
+)
 from .ledger import Ledger, unrecovered
 from .nodes import NodeRefused, Nodes, Unreachable
 
-ABANDONED_AFTER = timedelta(hours=1)
+log = logging.getLogger("afterlife.objects")
+
 DELETIONS_AT_ONCE = 100
+PUT_ATTEMPTS = 3
+# An object that no version needs and that nobody is working on: what a failed upload leaves behind.
+ABANDONED = ~Object.committed, ~exists().where(Reservation.object_id == Object.id)
 
 Verdict = Literal["delete", "keep", "wait"]
 
 
 class NotEnoughNodes(Exception):
     """Too few nodes took a copy for the write to be worth acknowledging."""
+
+
+class Superseded(NotEnoughNodes):
+    """The copies are no longer promised to this job, so someone may have deleted them already."""
 
 
 class Unrecoverable(Exception):
@@ -73,32 +97,14 @@ class Repair:
     duration_ms: int
 
 
-class Gate:
-    """Many writers of copies, or one deleter, never both.
+@dataclass(frozen=True)
+class Stored:
+    """An object that is on its nodes, and whose copies are reserved until it is committed."""
 
-    A deletion checks that nothing refers to a copy and then removes it. A copy must not appear in between.
-    """
-
-    def __init__(self) -> None:
-        self._condition = threading.Condition()
-        self._storing = 0
-
-    @contextmanager
-    def storing(self) -> Iterator[None]:
-        with self._condition:
-            self._storing += 1
-        try:
-            yield
-        finally:
-            with self._condition:
-                self._storing -= 1
-                self._condition.notify_all()
-
-    @contextmanager
-    def deleting(self) -> Iterator[None]:
-        with self._condition:
-            self._condition.wait_for(lambda: self._storing == 0)
-            yield
+    object_id: str
+    nodes: list[str]
+    job: str
+    reserved: int
 
 
 class Objects:
@@ -110,7 +116,7 @@ class Objects:
         self._scratch = scratch
         shutil.rmtree(scratch, ignore_errors=True)
         scratch.mkdir(parents=True, exist_ok=True)
-        self._gate = Gate()
+        self._active: set[str] = set()
         self._locks: dict[str, tuple[threading.RLock, int]] = {}
         self._locks_guard = threading.Lock()
         self._draining = threading.Lock()
@@ -119,10 +125,6 @@ class Objects:
     def workspace(self) -> Iterator[Path]:
         with tempfile.TemporaryDirectory(dir=self._scratch, ignore_cleanup_errors=True) as folder:
             yield Path(folder)
-
-    def storing(self) -> AbstractContextManager[None]:
-        """Hold off deletions while something is being written to nodes."""
-        return self._gate.storing()
 
     @contextmanager
     def locked(self, sha256: str) -> Iterator[None]:
@@ -175,16 +177,87 @@ class Objects:
             chosen.append(best.name)
         return chosen
 
+    # --- reserving ----------------------------------------------------------------------------------
+    #
+    # A copy that is about to be written must not be deleted, although no record points to it yet. Holding
+    # deletions off meanwhile is not enough, because one may have been decided already and be slow to arrive.
+    #
+    #   1. A job reserves each node and file before it sends any bytes.
+    #   2. The node gives a file a new tag whenever it accepts one.
+    #   3. The job records its result only if its reservations are still there.
+    #   4. A deletion reads the tag first, and then looks for records and reservations in one statement. The
+    #      node carries it out only if the tag is still the same.
+    #
+    # docs/design/deletion_model.py tries every order of events, and shows what goes wrong without each rule.
+
+    @contextmanager
+    def _job(self) -> Iterator[str]:
+        job = new_id()
+        self._active.add(job)
+        try:
+            yield job
+        except BaseException:
+            self._active.discard(job)
+            # Best done now. If the catalogue cannot be reached, the monitor does it later.
+            with suppress(SQLAlchemyError, AlreadyRunning):
+                self._drop_dead_reservations()
+            raise
+        finally:
+            self._active.discard(job)
+
+    @staticmethod
+    def _reserve(session: Session, job: str, object_id: str, copies: Iterable[tuple[str, str]]) -> None:
+        session.add_all(
+            Reservation(job=job, node=node, sha256=sha256, object_id=object_id) for node, sha256 in copies
+        )
+
+    @staticmethod
+    def _confirm(session: Session, job: str, reserved: int) -> None:
+        held = session.scalar(select(func.count()).select_from(Reservation).where(Reservation.job == job))
+        if held != reserved:
+            raise Superseded("Storing this took too long and was given up. Please try again.")
+
+    @staticmethod
+    def _finish(session: Session, jobs: Iterable[str]) -> None:
+        """Give up what these jobs reserved. A copy that no record points to by now has to go."""
+        session.flush()
+        for held in session.scalars(select(Reservation).where(Reservation.job.in_(jobs))).all():
+            recorded = Fragment.node == held.node, Fragment.sha256 == held.sha256
+            if not session.scalar(select(exists().where(*recorded))):
+                session.add(Deletion(node=held.node, kind="blobs", sha256=held.sha256))
+            session.delete(held)
+
+    def _drop_dead_reservations(self) -> None:
+        """Only one vault can write to the catalogue, so a job this one does not know has died."""
+        with self._db.read() as session:
+            jobs = set(session.scalars(select(Reservation.job).distinct()))
+        if jobs - self._active:
+            with self._db.write() as session:
+                self._finish(session, jobs - self._active)
+
     # --- writing ------------------------------------------------------------------------------------
 
-    def store(self, source: Path, sha256: str, size: int, policy: Policy) -> tuple[str, list[str]]:
-        """Put an object on its nodes. Returns its ID and the nodes that confirmed a copy just now.
+    @contextmanager
+    def store(self, source: Path, sha256: str, size: int, policy: Policy) -> Iterator[Stored]:
+        """Put an object on its nodes, and keep its copies reserved while the caller commits it.
 
-        The caller must hold locked(sha256) and then commit.
+        The caller must hold locked(sha256). Without a commit the object is cleaned up again.
 
         The plan is saved before any bytes move. If the vault dies half way, the plan says what to clean up.
         """
-        with self.workspace() as folder, self._gate.storing():
+        with self._job() as job:
+            yield self._store(job, source, sha256, size, policy)
+
+    def commit(self, session: Session, stored: Stored) -> Object:
+        """Make sure that the copies are safe, in the transaction that adds whatever needs them."""
+        self._confirm(session, stored.job, stored.reserved)
+        held = session.get_one(Object, stored.object_id)
+        held.committed = True
+        self._finish(session, [stored.job])
+        return held
+
+    def _store(self, job: str, source: Path, sha256: str, size: int, policy: Policy) -> Stored:
+        with self.workspace() as folder:
             fragments = erasure.encode(source, policy, folder)
             up = self._up()
             with self._db.write() as session:
@@ -201,25 +274,28 @@ class Objects:
                 object_id = known.id
                 copies = [_copy(fragment) for fragment in known.fragments]
 
-            # Content that is already here may have homes that are away. New content would not be sent there,
-            # and nor is this, or a refusal would tell the uploader that someone else has the file.
-            targets = {copy: copy.node for copy in copies}
-            for copy in copies:
-                if copy.node not in up:
-                    spare = self.place(sha256, 1, up, targets.values())
-                    if spare and spare[0] in up:
-                        targets[copy] = spare[0]
+                # Content that is already here may have homes that are away. New content would not be sent
+                # there, and nor is this, or a refusal would tell the uploader that someone else has the file.
+                targets = {copy: copy.node for copy in copies}
+                for copy in copies:
+                    if copy.node not in up:
+                        spare = self.place(sha256, 1, up, targets.values())
+                        if spare and spare[0] in up:
+                            targets[copy] = spare[0]
+                reserved = [(node, copy.sha256) for copy, node in targets.items() if node in up]
+                self._reserve(session, job, object_id, reserved)
 
             # Always offer every fragment, even if we believe it is there. A node that has it intact says so,
             # one that lost it is healed, and the uploader cannot tell from timing that the content was known.
             def send(copy: Copy) -> None:
                 if targets[copy] not in up:
                     raise Unreachable(targets[copy])
-                self._nodes[targets[copy]].put("blobs", copy.sha256, fragments[copy.position].path)
+                self._put(targets[copy], copy.sha256, fragments[copy.position].path)
 
             results = self._nodes.each(send, copies)
             landed = [c for c, result in zip(copies, results, strict=True) if result is None]
             with self._db.write() as session:
+                self._confirm(session, job, len(reserved))
                 for copy in landed:
                     self._written(session, object_id, copy, targets[copy], ["upload"])
                 for copy in copies:
@@ -228,7 +304,22 @@ class Objects:
             needed = min(policy.n, policy.k + 1)
             if len(landed) < needed:
                 raise NotEnoughNodes(f"{len(landed)} of the {needed} nodes needed could store this")
-            return object_id, [targets[copy] for copy in landed]
+            return Stored(object_id, [targets[copy] for copy in landed], job, len(reserved))
+
+    def _put(self, node: str, sha256: str, source: Path) -> None:
+        """Send a copy that is reserved.
+
+        A deletion that was decided before the reservation may reach the node while it is still receiving
+        this. The node then follows the later request and refuses this one, so it has to be sent again. There
+        is at most one such deletion on its way from a vault, and no new one is decided after the reservation.
+        """
+        for attempt in range(PUT_ATTEMPTS):
+            try:
+                self._nodes[node].put("blobs", sha256, source)
+                return
+            except NodeRefused as refusal:
+                if refusal.status != 409 or attempt == PUT_ATTEMPTS - 1:
+                    raise
 
     def _written(
         self, session: Session, object_id: str, copy: Copy, node: str, sources: list[str], **more: Any
@@ -495,7 +586,7 @@ class Objects:
             sha256 = session.scalar(select(Object.sha256).where(Object.id == object_id))
         if sha256 is None:
             return Repair([], [], 0)
-        with self.locked(sha256), self._gate.storing(), self.workspace() as folder:
+        with self.locked(sha256), self._job() as job, self.workspace() as folder:
             found, copies = self._copies(object_id)
             policy = Policy(found.k, found.n)
             rebuilt = folder / "rebuilt"
@@ -521,6 +612,11 @@ class Objects:
                 else:
                     waiting.append(copy.position)
 
+            with self._db.write() as session:
+                if session.get(Object, object_id) is None:
+                    raise Unrecoverable("this object is no longer held")
+                self._reserve(session, job, object_id, [(node, copy.sha256) for copy, node in plan.items()])
+
             made = erasure.encode(rebuilt, policy, folder, only={copy.position for copy in plan})
             pieces = {fragment.index: fragment for fragment in made}
 
@@ -529,7 +625,7 @@ class Objects:
                 piece = pieces[copy.position]
                 if piece.sha256 != copy.sha256:
                     raise NodeRefused(0, "re-encoding did not reproduce the fragment", {})
-                self._nodes[target].put("blobs", piece.sha256, piece.path)
+                self._put(target, piece.sha256, piece.path)
 
             restored = []
             for (copy, target), result in zip(
@@ -540,10 +636,13 @@ class Objects:
                     continue
                 elapsed = round((time.perf_counter() - started) * 1000)
                 with self._db.write() as session:
+                    self._confirm(session, job, len(plan))
                     if not self._written(session, object_id, copy, target, sources, duration_ms=elapsed):
                         continue
                 moved_from = copy.node if target != copy.node else None
                 restored.append({"position": copy.position, "node": target, "moved_from": moved_from})
+            with self._db.write() as session:
+                self._finish(session, [job])
         return Repair(restored, sorted(waiting), round((time.perf_counter() - started) * 1000))
 
     # --- deleting -----------------------------------------------------------------------------------
@@ -551,9 +650,19 @@ class Objects:
     def release(self, session: Session, object_id: str, asset_id: str | None = None) -> bool:
         """Forget an object if no version needs it any more, and queue its copies for deletion."""
         session.flush()
-        if session.scalar(select(exists().where(Version.object_id == object_id))):
+        needed, reserved = session.execute(
+            select(
+                exists().where(Version.object_id == object_id),
+                exists().where(Reservation.object_id == object_id),
+            )
+        ).one()
+        if needed:
             return False
         doomed = session.get_one(Object, object_id)
+        if reserved:
+            # Someone is storing the same content. It is theirs if they succeed, and abandoned if they do not.
+            doomed.committed = False
+            return False
         self.forget(session, "blobs", {fragment.sha256 for fragment in doomed.fragments}, asset_id)
         session.delete(doomed)
         return True
@@ -571,24 +680,21 @@ class Objects:
 
     def discard_abandoned(self) -> int:
         """Clean up after uploads that never finished."""
-        cutoff = stamp(datetime.now(UTC) - ABANDONED_AFTER)
+        self._drop_dead_reservations()
         with self._db.read() as session:
-            stale = session.execute(
-                select(Object.id, Object.sha256).where(~Object.committed, Object.created_at < cutoff)
-            ).all()
+            stale = session.execute(select(Object.id, Object.sha256).where(*ABANDONED)).all()
         for object_id, sha256 in stale:
             with self.locked(sha256), self._db.write() as session:
-                current = session.get(Object, object_id)
-                if current is not None and not current.committed:
+                if session.scalar(select(Object.id).where(Object.id == object_id, *ABANDONED)):
                     self.release(session, object_id)
         return len(stale)
 
     def process_deletions(self, seconds: float = math.inf) -> int:
         """Carry out queued deletions on every node that can be reached. Returns how many remain.
 
-        Only one caller works at a time, because a finished request is removed by its ID and SQLite may give
-        that ID out again. Someone who is waiting for an answer can say for how long to wait for a turn and to
-        start new batches.
+        Only one caller works at a time. A request that nobody needs any more is removed by its ID, and SQLite
+        may give that ID out again. Someone who is waiting for an answer can say for how long to wait for a
+        turn and to start new batches.
         """
         until = time.monotonic() + seconds
         if self._draining.acquire(timeout=seconds if seconds < threading.TIMEOUT_MAX else -1):
@@ -597,7 +703,9 @@ class Objects:
                 with self._db.read() as session:
                     queue = [
                         item
-                        for item in session.scalars(select(Deletion).order_by(Deletion.id))
+                        for item in session.scalars(
+                            select(Deletion).where(Deletion.done_at.is_(None)).order_by(Deletion.id)
+                        )
                         if item.node in up and item.node in self._nodes
                     ]
                 for start in range(0, len(queue), DELETIONS_AT_ONCE):
@@ -607,24 +715,47 @@ class Objects:
             finally:
                 self._draining.release()
         with self._db.read() as session:
-            return session.scalar(select(func.count()).select_from(Deletion)) or 0
+            waiting = select(func.count()).select_from(Deletion).where(Deletion.done_at.is_(None))
+            return session.scalar(waiting) or 0
 
     def _delete_batch(self, batch: list[Deletion]) -> None:
         with self._db.write():
             pass  # Fails if another vault has taken over. What to delete is then no longer ours to decide.
-        with self._gate.deleting():
-            verdicts = self._verdicts(batch)
-            doomed = [item for item, verdict in verdicts if verdict == "delete"]
-            results = self._nodes.each(lambda i: self._nodes[i.node].delete(i.kind, i.sha256), doomed)
-        done = [item.id for item, verdict in verdicts if verdict == "keep"]
-        for item, result in zip(doomed, results, strict=True):
-            if not isinstance(result, (Unreachable, NodeRefused)):
-                done.append(item.id)
+        # Several requests can be about the same copy. The node hears of it once, because each time could
+        # overtake another attempt to store it. See _put.
+        same: dict[tuple[str, str, str], list[Deletion]] = {}
+        for item in batch:
+            same.setdefault((item.node, item.kind, item.sha256), []).append(item)
+        batch = [items[0] for items in same.values()]
+
+        # Before anything is decided. Whoever stores one of these files from now on changes its tag.
+        answers = self._nodes.each(lambda i: self._nodes[i.node].tag(i.kind, i.sha256), batch)
+        tags: dict[int, str] = {}
+        for item, answer in zip(batch, answers, strict=True):
+            if isinstance(answer, NodeRefused):
+                log.warning("%s cannot delete safely. Is it running an older version?", item.node)
+            elif not isinstance(answer, Unreachable):
+                tags[item.id] = answer
+        verdicts = self._verdicts([item for item in batch if item.id in tags])
+        doomed = [item for item, verdict in verdicts if verdict == "delete"]
+        results = self._nodes.each(lambda i: self._nodes[i.node].delete(i.kind, i.sha256, tags[i.id]), doomed)
+        # A node that refuses has been given the file again. The request stays, and is judged afresh.
+        gone = [
+            item
+            for item, result in zip(doomed, results, strict=True)
+            if not isinstance(result, (Unreachable, NodeRefused))
+        ]
+        needed = [item for item, verdict in verdicts if verdict == "keep"]
+
+        def all_like(items: list[Deletion]) -> list[int]:
+            return [twin.id for i in items for twin in same[(i.node, i.kind, i.sha256)]]
+
         with self._db.write() as session:
-            session.execute(delete(Deletion).where(Deletion.id.in_(done)))
+            session.execute(update(Deletion).where(Deletion.id.in_(all_like(gone))).values(done_at=now()))
+            session.execute(delete(Deletion).where(Deletion.id.in_(all_like(needed))))
 
     def _verdicts(self, batch: list[Deletion]) -> list[tuple[Deletion, Verdict]]:
-        """Decide about each copy while nothing new can be stored."""
+        """Decide about each copy. Its tag has to have been read already."""
         manifests = {item.sha256 for item in batch if item.kind == "manifests"}
         with self._db.read() as session:
             used = Version.manifest_sha256.in_(manifests), Version.object_id.is_not(None)
@@ -646,17 +777,25 @@ class Objects:
     def _may_delete(self, item: Deletion) -> Verdict:
         """Decide about one fragment.
 
-        "keep" means the copy is in use where it is. "wait" means live content has the same bytes elsewhere
-        but is not whole, so this copy might be the one that saves it.
+        "keep" means the copy is in use where it is. "wait" means that someone is storing it right now, or
+        that live content has the same bytes elsewhere but is not whole, so this copy might be the one that
+        saves it.
         """
         with self._db.read() as session:
+            # One statement. Between two, an upload could stop being reserved and start being recorded unseen.
+            recorded, reserved = session.execute(
+                select(
+                    exists().where(Fragment.node == item.node, Fragment.sha256 == item.sha256),
+                    exists().where(Reservation.node == item.node, Reservation.sha256 == item.sha256),
+                )
+            ).one()
+            if recorded or reserved:
+                return "keep" if recorded else "wait"
             users = session.scalars(
                 select(Object)
                 .where(Object.id.in_(select(Fragment.object_id).where(Fragment.sha256 == item.sha256)))
                 .options(selectinload(Object.fragments))
             ).all()
-        if any((f.node, f.sha256) == (item.node, item.sha256) for used in users for f in used.fragments):
-            return "keep"
         up = self._up()
         if any(f.state != "intact" or f.node not in up for used in users for f in used.fragments):
             return "wait"
@@ -674,6 +813,30 @@ class Objects:
                 whole = False
                 self._note(object_id, copy, "missing" if result is None else "corrupt", result, "vault")
         return "delete" if whole else "wait"
+
+    def reopen_returned(self) -> None:
+        """Queue fragments again that are back on a node which had confirmed deleting them.
+
+        A request from a vault that was frozen can arrive that late, and a node can be restored from a backup.
+        Files that were never deleted are not touched. One that nobody recognises may be the last trace of
+        something the catalogue has lost.
+        """
+
+        def look(name: str) -> None:
+            finished = Deletion.node == name, Deletion.kind == "blobs", Deletion.done_at.is_not(None)
+            with self._db.read() as session:
+                deleted = set(session.scalars(select(Deletion.sha256).where(*finished).distinct()))
+            for digest in sorted(deleted & self._nodes[name].inventory("blobs")) if deleted else []:
+                recorded = Fragment.node == name, Fragment.sha256 == digest
+                with self._db.write() as session:
+                    if session.scalar(select(exists().where(*recorded))):
+                        continue
+                    again = select(Deletion).where(*finished, Deletion.sha256 == digest)
+                    request = session.scalar(again.order_by(Deletion.id.desc()).limit(1))
+                    if request:
+                        request.done_at = None
+
+        self._nodes.each(look, sorted(self._up()))
 
 
 def _copy(fragment: Fragment) -> Copy:

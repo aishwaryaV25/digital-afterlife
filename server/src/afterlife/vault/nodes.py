@@ -88,6 +88,10 @@ class _Stored(BaseModel):
     stored: bool
 
 
+class _Tag(BaseModel):
+    tag: Annotated[str, Field(pattern=r"^[0-9a-f-]+$", max_length=100)]
+
+
 class _Inventory(BaseModel):
     sha256: set[Digest]
 
@@ -193,8 +197,13 @@ class NodeClient:
             raise Unreachable(f"{self.name}: contradicts itself")
         return result
 
-    def delete(self, kind: str, sha256: str) -> None:
-        self._call("DELETE", f"/store/{kind}/{sha256}", _Anything)
+    def tag(self, kind: str, sha256: str) -> str:
+        """Changes whenever this file is stored there, even if its bytes are the same."""
+        return self._call("GET", f"/store/{kind}/{sha256}/tag", _Tag).tag
+
+    def delete(self, kind: str, sha256: str, tag: str) -> None:
+        """Remove a file. Raises NodeRefused if somebody has stored it since the tag was read."""
+        self._call("DELETE", f"/store/{kind}/{sha256}", _Anything, headers={"If-Match": f'"{tag}"'})
 
     def inventory(self, kind: str) -> set[str]:
         return self._call("GET", f"/inventory/{kind}", _Inventory).sha256

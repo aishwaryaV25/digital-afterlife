@@ -16,7 +16,7 @@ from .config import Settings
 from .db import Check, Database, Fragment, NodeState, now, stamp
 from .ledger import Ledger
 from .nodes import Health, NodeRefused, Nodes, Unreachable
-from .objects import Objects, Unrecoverable
+from .objects import Objects, Superseded, Unrecoverable
 
 log = logging.getLogger("afterlife.monitor")
 
@@ -43,6 +43,7 @@ class Monitor:
         self._stopping = False
         self._working = threading.Lock()
         self._thread: threading.Thread | None = None
+        self._next_sweep = 0.0
         self.last_run: dict[str, Any] | None = None
 
     def start(self) -> None:
@@ -79,6 +80,9 @@ class Monitor:
             repaired = self._repair_all()
             self._objects.discard_abandoned()
             self._archive.spread_manifests(None if check_everything else self._per_round)
+            if check_everything or time.monotonic() >= self._next_sweep:
+                self._objects.reopen_returned()
+                self._next_sweep = time.monotonic() + self._settings.audit_every_seconds
             remaining = self._objects.process_deletions()
             self._forget_old_checks()
             self._ledger.publish()
@@ -114,7 +118,7 @@ class Monitor:
         for object_id in self._objects.damaged():
             try:
                 repaired += len(self._objects.repair(object_id).restored)
-            except Unrecoverable as reason:
+            except (Unrecoverable, Superseded) as reason:
                 log.warning("object %s cannot be repaired yet: %s", object_id, reason)
         return repaired
 

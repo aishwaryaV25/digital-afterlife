@@ -130,7 +130,10 @@ class Views:
     def detail(self, asset: Asset, user: User) -> dict[str, Any]:
         can_manage = user.role == "admin" or asset.owner_id == user.id
         waiting = self._session.scalars(
-            select(Deletion.node).where(Deletion.asset_id == asset.id).distinct().order_by(Deletion.node)
+            select(Deletion.node)
+            .where(Deletion.asset_id == asset.id, Deletion.done_at.is_(None))
+            .distinct()
+            .order_by(Deletion.node)
         )
         return {
             "id": asset.id,

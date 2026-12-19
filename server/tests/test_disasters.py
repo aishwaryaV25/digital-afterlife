@@ -32,7 +32,7 @@ from afterlife.vault.app import Topics, create_app
 from afterlife.vault.config import NodeAddress
 from afterlife.vault.db import Base, Database, Deletion, Event, Fragment, NodeState, Object, Version
 from afterlife.vault.nodes import AuditResult, NodeRefused, Testimony, Unreachable
-from afterlife.vault.objects import Unrecoverable
+from afterlife.vault.objects import NotEnoughNodes, Unrecoverable
 from afterlife.vault.people import BadName
 from afterlife.vault.resurrect import CannotResurrect, resurrect
 from afterlife.vault.service import Vault
@@ -189,7 +189,8 @@ def test_deletions_are_carried_out_one_queue_at_a_time(world, monkeypatch):
         list(pool.map(lambda asset: world.vault.archive.withdraw(ada, asset), assets))
     assert most == 1
     with world.vault.db.read() as session:
-        assert session.scalar(select(func.count()).select_from(Deletion)) == 0
+        waiting = select(func.count()).select_from(Deletion).where(Deletion.done_at.is_(None))
+        assert session.scalar(waiting) == 0
 
 
 # --- losing the catalogue at the worst moment -------------------------------------------------------
@@ -281,7 +282,8 @@ def recover_without_a_manifest(world, asset_id, number):
     with world.vault.db.read() as session:
         digest = session.get(Version, (asset_id, number)).manifest_sha256
     for name in world.names[:3]:
-        world.vault.nodes[name].delete("manifests", digest)
+        node = world.vault.nodes[name]
+        node.delete("manifests", digest, node.tag("manifests", digest))
     vault = lose_the_database(world)
     for name in world.names[3:]:
         world.fault(name, "offline")
@@ -307,6 +309,28 @@ def test_a_version_missing_from_a_recovery_keeps_its_number_and_returns_later(wo
     vault.monitor.tick()
     vault.monitor.tick()
     assert [world.read(owner, asset_id, number) for number in (1, 2, 3)] == [b"first", DATA, b"third"]
+
+
+def test_a_version_that_returns_is_looked_after_even_if_an_upload_of_it_had_failed(world):
+    """The failed upload left a record of the content that no version needed, until this one came back."""
+    asset_id, _ = world.add(world.person(), DATA)
+    vault, key, _ = recover_without_a_manifest(world, asset_id, 1)
+    owner = vault.people.by_key(key)
+    for name in world.names[1:3]:
+        world.fault(name, "offline")
+    vault.monitor.poll_nodes()
+    with pytest.raises(NotEnoughNodes):
+        world.add(owner, DATA)
+    for name in world.names[1:]:
+        world.fault(name, "online")
+    vault.monitor.poll_nodes()
+    vault._finish_recovery()
+    assert world.read(owner, asset_id) == DATA
+
+    _, node, sha256, _ = world.fragments(asset_id)[0]
+    world.fault(node, "corrupt", sha256)
+    vault.monitor.tick(check_everything=True)
+    assert world.states(asset_id) == {"intact"} and world.blob(node, sha256).read_bytes() == DATA
 
 
 @pytest.mark.parametrize("policy", ["copies-3", "coded-3-5"])
@@ -359,7 +383,8 @@ def test_pieces_are_deleted_even_if_no_manifest_is_left_to_name_them(world):
     _, away, piece, _ = world.fragments(asset_id)[0]
     with world.vault.db.read() as session:
         manifest = session.get(Version, (asset_id, 1)).manifest_sha256
-    world.vault.nodes[away].delete("manifests", manifest)
+    node = world.vault.nodes[away]
+    node.delete("manifests", manifest, node.tag("manifests", manifest))
     world.fault(away, "offline")
     world.vault.monitor.poll_nodes()
     world.vault.archive.withdraw(ada, asset_id)
@@ -681,9 +706,9 @@ def test_a_bad_signature_is_not_covered_for_by_an_older_good_one(world, monkeypa
     assert len(ledger.witnesses(ledger.witnessed_head())) == 5
 
 
-@pytest.mark.parametrize("start", [None, "0001"])
+@pytest.mark.parametrize("start", [None, "0001", "0002"])
 def test_the_tables_are_what_the_migrations_build(tmp_path, start):
-    """From nothing, and from the first release."""
+    """From nothing, and from every release before this one."""
     url = new_database() if POSTGRES else f"sqlite:///{(tmp_path / 'new.db').as_posix()}"
     database = Database(url)
     if start:
@@ -789,9 +814,8 @@ def test_the_ledger_names_only_nodes_that_took_this_upload(world):
 def test_an_abandoned_object_is_not_counted_as_lost(world):
     submission = world.submission(DATA)
     policy = world.vault.settings.option("").policy
-    with world.vault.objects.locked(submission.sha256):
-        world.vault.objects.store(submission.path, submission.sha256, submission.size, policy)
-    with world.vault.db.write() as session:
-        session.execute(update(Fragment).values(state="missing"))
-        assert session.scalar(select(func.count()).select_from(Object)) == 1
-    assert world.vault.objects.unreadable() == 0
+    with world.vault.objects.store(submission.path, submission.sha256, submission.size, policy):
+        with world.vault.db.write() as session:
+            session.execute(update(Fragment).values(state="missing"))
+            assert session.scalar(select(func.count()).select_from(Object)) == 1
+        assert world.vault.objects.unreadable() == 0

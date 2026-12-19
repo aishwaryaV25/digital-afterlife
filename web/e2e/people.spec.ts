@@ -52,7 +52,8 @@ test("a tab notices that someone else has signed in next to it", async ({ page, 
   // What another tab does when its user signs out and the next person signs in.
   await context.request.delete("/api/session", { headers });
   await context.request.post("/api/session", { headers, data: { key } });
-  await tab.evaluate(() => window.dispatchEvent(new Event("focus")));
+  // The page may have noticed by itself and be loading again, and then this fails. What it shows is what counts.
+  await tab.evaluate(() => window.dispatchEvent(new Event("focus"))).catch(() => undefined);
   await expect(tab.getByRole("button", { name: /Second tab/ })).toBeVisible();
   await expect(tab.getByRole("button", { name: /Demo curator/ })).toHaveCount(0);
   await context.close();

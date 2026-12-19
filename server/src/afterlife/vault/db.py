@@ -193,8 +193,29 @@ class Check(Base):
     sha256: Mapped[str | None] = mapped_column(Digest)
 
 
+class Reservation(Base):
+    """A copy that an upload or a repair is about to write, or has written and not yet recorded.
+
+    Saved before any bytes move, so that nobody deletes the copy in between. A job gives up its reservations
+    in the transaction that records its result.
+    """
+
+    __tablename__ = "reservations"
+
+    job: Mapped[str] = mapped_column(Id, primary_key=True)
+    node: Mapped[str] = mapped_column(String(63), primary_key=True)
+    sha256: Mapped[str] = mapped_column(Digest, primary_key=True)
+    object_id: Mapped[str] = mapped_column(Id, index=True)
+
+    __table_args__ = (Index("reservations_by_copy", "node", "sha256"),)
+
+
 class Deletion(Base):
-    """A copy that should no longer exist, remembered until its node has confirmed."""
+    """A copy that should not exist.
+
+    Kept after its node has confirmed. A request that was delayed, or a node restored from a backup, can bring
+    the file back, and this is what says that it has to go again.
+    """
 
     __tablename__ = "deletions"
 
@@ -204,6 +225,7 @@ class Deletion(Base):
     sha256: Mapped[str] = mapped_column(Digest)
     asset_id: Mapped[str | None] = mapped_column(Id, index=True)
     requested_at: Mapped[str] = mapped_column(Time, default=now)
+    done_at: Mapped[str | None] = mapped_column(Time, index=True)
 
 
 class Rebuild(Base):

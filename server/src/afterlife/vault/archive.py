@@ -38,7 +38,7 @@ from .db import (
 )
 from .ledger import Ledger
 from .nodes import Nodes
-from .objects import Objects, Unrecoverable
+from .objects import Objects, Superseded, Unrecoverable
 
 SCHEMA = "digital-afterlife/manifest/1"
 
@@ -154,6 +154,13 @@ class Archive:
 
     def ingest(self, user: User, submission: Submission, asset_id: str | None = None) -> Receipt:
         """Preserve a file as a new asset, or as the next version of an existing one."""
+        try:
+            return self._ingest(user, submission, asset_id)
+        except Superseded:
+            # Nothing was recorded, so this cannot add the file twice.
+            return self._ingest(user, submission, asset_id)
+
+    def _ingest(self, user: User, submission: Submission, asset_id: str | None) -> Receipt:
         filename = clean_filename(submission.filename)
         if submission.size == 0:
             raise Rejected("This file is empty, so there is nothing to preserve.")
@@ -182,11 +189,11 @@ class Archive:
             if asset_id:
                 locks.enter_context(self._objects.locked(asset_id))
             locks.enter_context(self._objects.locked(submission.sha256))
-            object_id, landed = self._objects.store(
-                submission.path, submission.sha256, submission.size, policy
+            stored = locks.enter_context(
+                self._objects.store(submission.path, submission.sha256, submission.size, policy)
             )
             with self._db.write() as session:
-                held = session.get_one(Object, object_id)
+                held = self._objects.commit(session, stored)
                 if asset_id:
                     asset = self.get(session, user, asset_id, manage=True)
                     if asset.withdrawn_at:
@@ -246,12 +253,11 @@ class Archive:
                     }
                 )
                 manifest_sha256 = hashlib.sha256(manifest).hexdigest()
-                held.committed = True
                 session.add(
                     Version(
                         asset_id=asset.id,
                         number=number,
-                        object_id=object_id,
+                        object_id=held.id,
                         filename=filename,
                         size=submission.size,
                         sha256=submission.sha256,
@@ -271,14 +277,14 @@ class Archive:
                     "version.added",
                     actor=user.id,
                     asset=asset.id,
-                    object_id=object_id,
+                    object_id=held.id,
                     version=number,
                     sha256=submission.sha256,
                     manifest_sha256=manifest_sha256,
                     # What to delete from a node that was away, even if no manifest is left to say so.
                     fragments=sorted({fragment.sha256 for fragment in held.fragments}),
                     # Only what this upload confirmed. Anything more would show the content was here before.
-                    nodes=landed,
+                    nodes=stored.nodes,
                 )
                 created = asset.id
         holders = self._send_manifest(manifest_sha256, manifest)
@@ -315,17 +321,21 @@ class Archive:
             return [name for name in up if name in self._nodes]
 
     def _send_manifest(self, digest: str, manifest: bytes) -> int:
-        """Give one new manifest to every reachable node. Returns how many have it."""
+        """Give one new manifest to every reachable node. Returns how many have it.
+
+        Manifests are not reserved. No two versions share one, so a withdrawal can make this one unwanted, and
+        nothing can make an unwanted one wanted again. If it is withdrawn meanwhile, spread_manifests clears
+        it out.
+        """
 
         def send(name: str) -> None:
             self._nodes[name].put("manifests", digest, manifest)
 
-        with self._objects.storing():
-            with self._db.read() as session:
-                current = Version.manifest_sha256 == digest, Version.object_id.is_not(None)
-                if not session.scalar(select(exists().where(*current))):
-                    return 0  # Withdrawn already.
-            return sum(result is None for result in self._nodes.each(send, self._reachable()))
+        with self._db.read() as session:
+            current = Version.manifest_sha256 == digest, Version.object_id.is_not(None)
+            if not session.scalar(select(exists().where(*current))):
+                return 0  # Withdrawn already.
+        return sum(result is None for result in self._nodes.each(send, self._reachable()))
 
     def spread_manifests(self, per_round: Callable[[int], int] | None = None) -> None:
         """Keep every manifest on every reachable node, so the catalogue can be rebuilt from any of them.
@@ -353,16 +363,15 @@ class Archive:
             for digest in live:
                 if digest in held and digest not in recheck:
                     continue
-                # Look again while deletions are held off: a withdrawal may have just removed this one.
-                with self._objects.storing():
-                    with self._db.read() as session:
-                        manifest = session.scalar(
-                            select(Version.manifest).where(
-                                Version.manifest_sha256 == digest, Version.object_id.is_not(None)
-                            )
+                # Look again, because this can take a while and the asset may have been withdrawn.
+                with self._db.read() as session:
+                    manifest = session.scalar(
+                        select(Version.manifest).where(
+                            Version.manifest_sha256 == digest, Version.object_id.is_not(None)
                         )
-                    if manifest and node.put("manifests", digest, manifest) and digest in held:
-                        healed.append((name, digest))
+                    )
+                if manifest and node.put("manifests", digest, manifest) and digest in held:
+                    healed.append((name, digest))
 
         self._nodes.each(tend, self._reachable())
         if healed:
@@ -384,7 +393,8 @@ class Archive:
                 .join(Asset)
                 .where(Asset.withdrawn_at.is_not(None))
             ).all()
-            queued = set(session.scalars(select(Deletion.sha256).where(Deletion.node == name)))
+            waiting = Deletion.node == name, Deletion.done_at.is_(None)
+            queued = set(session.scalars(select(Deletion.sha256).where(*waiting)))
         doomed = {digest: asset_id for digest, asset_id in withdrawn if digest in strangers - queued}
         for asset_id in sorted(set(doomed.values())):
             with self._db.write() as session:

@@ -332,6 +332,8 @@ def _object(
     storage, file = manifest["storage"], manifest["file"]
     known = session.scalar(select(Object).filter_by(sha256=file["sha256"], k=storage["k"], n=storage["n"]))
     if known is not None:
+        # An upload may have put it here and then failed. A version needs it now.
+        known.committed = True
         return known
     held = Object(
         id=object_id,
