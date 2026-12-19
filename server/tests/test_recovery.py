@@ -44,7 +44,7 @@ def recovery_key(world, actor="vault"):
 def lose_everything(world, secret, folder="fresh", **options):
     """A new computer: an empty folder, an empty database, and the key from the paper."""
     kit = find(world.vault.nodes, secret)
-    world.open(folder, signer=signer_from(kit, world.root / folder, NAME))
+    world.open(folder, signer=signer_from(kit, world.root / folder / "vault-key.pem", NAME))
     return recover(world.vault, kit, secret, **options)
 
 
@@ -561,13 +561,13 @@ def test_a_recovery_says_what_stands_in_its_way(world):
     secret = recovery_key(world)
     kit = find(world.vault.nodes, secret)
     with pytest.raises(CannotRecover, match="Set AFTERLIFE_NAME"):
-        signer_from(kit, world.root / "fresh", "another.name")
+        signer_from(kit, world.root / "fresh/vault-key.pem", "another.name")
     with pytest.raises(CannotResurrect, match="already has a history"):
         recover(world.vault, kit, secret)
     (world.root / "other").mkdir()
     (world.root / "other/vault-key.pem").write_text("someone else's")
     with pytest.raises(CannotRecover, match="key of another vault"):
-        signer_from(kit, world.root / "other", NAME)
+        signer_from(kit, world.root / "other/vault-key.pem", NAME)
     for name in world.names:
         world.fault(name, "offline")
     with pytest.raises(CannotRecover, match="No node answers"):
@@ -657,7 +657,7 @@ def test_the_nodes_hear_of_a_change_before_they_get_its_kit(world):
 def test_a_history_of_another_vault_is_not_mixed_in(world):
     secret = recovery_key(world)
     kit = find(world.vault.nodes, secret)
-    world.open("fresh", signer=signer_from(kit, world.root / "fresh", NAME))
+    world.open("fresh", signer=signer_from(kit, world.root / "fresh/vault-key.pem", NAME))
     with pytest.raises(CannotRecover, match="not the one that this kit belongs to"):
         recover(world.vault, kit | {"root": "0" * 64}, secret)
 
@@ -730,7 +730,7 @@ def test_an_old_kit_does_not_undo_a_new_beginning(world):
     asset, _ = world.add(ada, b"first")
     world.vault.archive.share(ada, asset, eve.id, allowed=True)
     world.vault.ledger.publish()
-    signer = signer_from(find(world.vault.nodes, secret), world.root / "second", NAME)
+    signer = signer_from(find(world.vault.nodes, secret), world.root / "second/vault-key.pem", NAME)
     world.open("second", signer=signer)
     _, heir_key = resurrect(world.vault, "Heir")
     report, key = lose_everything(world, secret, "third")

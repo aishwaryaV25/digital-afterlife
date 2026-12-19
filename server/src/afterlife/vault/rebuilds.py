@@ -17,7 +17,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, select
 
 from afterlife.core import canonical
 from afterlife.environments._recipe import recipe_for
@@ -28,6 +28,7 @@ from .archive import Archive, Rejected
 from .config import Settings
 from .db import Database, Event, Rebuild, User, Version, now
 from .ledger import Ledger
+from .members import Alone, Members
 from .objects import Objects, Unrecoverable
 
 log = logging.getLogger("afterlife.rebuilds")
@@ -87,7 +88,9 @@ class Rebuilds:
         objects: Objects,
         archive: Archive,
         changed: Callable[[str], None] = lambda _topic: None,
+        members: Members | None = None,
     ) -> None:
+        self._members = members or Alone()
         self._settings, self._db, self._ledger = settings, db, ledger
         self._objects, self._archive, self._changed = objects, archive, changed
         self._wake, self._stopping = threading.Event(), threading.Event()
@@ -139,6 +142,10 @@ class Rebuilds:
         if self._thread:
             self._thread.join(timeout=30)
 
+    def nudge(self) -> None:
+        """Something may be waiting, perhaps since another vault was asked for it."""
+        self._wake.set()
+
     def _run(self) -> None:
         while not self._stopping.is_set():
             self._wake.clear()
@@ -152,18 +159,18 @@ class Rebuilds:
 
     def work(self) -> bool:
         """Carry out the oldest waiting rebuild. False if there was none."""
-        # There is one worker, and it is here. One that is still marked as running could not be finished.
+        # Each vault has one worker. One that is still marked as running here could not be finished.
         self._close_interrupted("The vault could not save how this ended.")
         with self._db.write() as session:
             job = session.scalar(
                 select(Rebuild)
-                .where(Rebuild.state == "queued")
+                .where(Rebuild.state == "queued", *self._able())
                 .order_by(Rebuild.requested_at, Rebuild.id)
                 .limit(1)
             )
             if job is None:
                 return False
-            job.state, job.started_at = "running", now()
+            job.state, job.started_at, job.vault = "running", now(), self._members.id
         self._changed("rebuilds")
         steps: list[Step] = []
         result: RebuildResult | None = None
@@ -172,7 +179,7 @@ class Rebuilds:
         def note(step: Step) -> None:
             steps.append(step)
             with self._db.write() as session:
-                if current := session.get(Rebuild, job.id):
+                if (current := session.get(Rebuild, job.id)) and self._ours(current):
                     current.steps = json.dumps([asdict(step) for step in steps])
             self._changed("rebuilds")
 
@@ -198,6 +205,19 @@ class Rebuilds:
         self._finish(job, result, problem)
         return True
 
+    def _able(self) -> list[ColumnElement[bool]]:
+        """Leave a rebuild that this vault cannot run to one that can. A single vault says why it cannot."""
+        if not self._members.shared:
+            return []
+        can = ["docker"] if self._settings.rebuilds == "docker" else []
+        if self._settings.trusted_rebuilds:
+            can.append("venv")
+        return [Rebuild.runner.in_(can)]
+
+    def _ours(self, job: Rebuild) -> bool:
+        """Not if the others took this vault for gone, and closed what it was running."""
+        return job.state == "running" and job.vault == self._members.id
+
     def _retrieve(
         self, job: Rebuild, target: Path, note: Callable[[Step], None]
     ) -> tuple[Version, dict[str, Any]]:
@@ -222,7 +242,8 @@ class Rebuilds:
 
     def _still_wanted(self, job_id: str) -> bool:
         with self._db.read() as session:
-            return session.get(Rebuild, job_id) is not None
+            job = session.get(Rebuild, job_id)
+            return job is not None and self._ours(job)
 
     def _finish(self, job: Rebuild, result: RebuildResult | None, problem: str) -> None:
         outcome = result.outcome if result else "failed"
@@ -230,8 +251,8 @@ class Rebuilds:
             outcome = "interrupted"
         with self._db.write() as session:
             current = session.get(Rebuild, job.id)
-            if current is None:
-                # Withdrawn while it ran. Nothing it printed may be kept.
+            if current is None or not self._ours(current):
+                # Withdrawn while it ran, or given up on. Nothing it printed may be kept.
                 return
             current.state, current.finished_at = outcome, now()
             current.log = _storable(problem)
@@ -260,6 +281,10 @@ class Rebuilds:
     def _close_interrupted(self, reason: str) -> None:
         with self._db.read() as session:
             stranded = session.scalars(select(Rebuild).where(Rebuild.state == "running")).all()
+            living = self._members.living(session) if stranded else None
+        if living is not None:
+            others = living - {self._members.id}
+            stranded = [job for job in stranded if job.vault not in others]
         for job in stranded:
             if job.runner == "docker":
                 # Its container belongs to the Docker service, and does not stop with the vault.

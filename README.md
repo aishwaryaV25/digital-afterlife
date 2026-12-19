@@ -106,7 +106,7 @@ docs/      architecture, threat model, API, operations, review, credits
 | [API](docs/api.md) | Using it from scripts |
 | [Review findings](docs/review.md) | The defects that five independent reviews found, and what became of them |
 | [Sources and credits](docs/references.md) | Standards, libraries and projects it learned from |
-| [Several vaults](docs/design/multi-vault.md) | A design for running more than one. Not built |
+| [Several vaults](docs/design/multi-vault.md) | How three vaults share one archive, and why nothing depends on who leads |
 
 ## Tests
 
@@ -115,17 +115,20 @@ cd server && .venv/bin/pip install -e ".[dev]" && .venv/bin/python -m pytest -n 
 cd web && npm run check && npm test && npm run e2e
 python deploy/smoke.py           # starts the containers, stops a node, damages a disk, checks nothing is lost
 python deploy/smoke.py public    # HTTPS and monitoring, then loses the vault and recovers it with the paper key
+python deploy/smoke_shared.py    # kills, freezes and replaces three vaults while people store files
 python deploy/smoke_cluster.py   # installs the Helm chart in a throwaway Kubernetes cluster
 ```
 
 The server tests include property-based tests of the coding and the Merkle tree, nodes killed without warning, and
 nearly every defect the reviews found. With `AFTERLIFE_TEST_POSTGRES` set to the address of a PostgreSQL server, they
 run on that instead of SQLite. The browser tests drive every screen in light and dark, check each for accessibility, and
-fail on any error in the console.
+fail on any error in the console. `test_fleet.py` runs several vaults as real processes on PostgreSQL, and kills and
+freezes them at chosen moments and at random.
 
 ## Known limits
 
-- One vault process. If it stops, files are safe on the nodes but cannot be read through it until it is back.
+- One database. Several vaults can share an archive, so that one may stop, but all of them need the same PostgreSQL
+  server. If that is down, files are safe on the nodes but cannot be read until it is back.
 - Nodes hold plain originals. Anyone with access to a node's disk can read them.
 - Only Python projects can be rebuilt and run. Dependencies of other languages are recorded, not rebuilt.
 - Tested on one computer, with nodes as separate processes and as containers. Not yet across real machines.

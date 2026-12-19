@@ -22,9 +22,9 @@ curl -H "Authorization: Bearer $KEY" -OJ "$VAULT/api/assets/k3x9-.../versions/1/
 catalogue in the next few seconds could lose the record of it. Taking a right away answers with `recorded` too.
 
 **Retrying.** Send a header such as `Idempotency-Key: 5f1c...` with each upload, new for each file. If the connection
-breaks before the answer arrives, send the same request again with the same key, and you get the first answer. The
-vault remembers the last 1000 until it restarts. After a restart, look for the file first with `?sha256=`, because a
-second upload makes a second asset.
+breaks before the answer arrives, or the answer is 502, 503 or 504, send the same request again with the same key. If the
+first one had worked, you get its result and no second asset, even from another vault or after a restart. The key is
+remembered for 7 days. Using it for another file, or with other details, is refused with 422.
 
 ## Files
 
@@ -99,4 +99,6 @@ Only for admins, except where it says otherwise.
 | | |
 | --- | --- |
 | `GET /healthz` | `{"status": "ok"}` while the vault can read its catalogue. Needs no key |
+| `GET /readyz` | Whether a balancer should send people to this vault. 503 while it is stopping or cannot write. Needs no key |
+| `GET /api/vaults` | The vaults that share this archive, which of them leads, and which one answered. Empty if there is only one |
 | `GET /metrics` | Numbers for Prometheus. Needs `AFTERLIFE_METRICS_TOKEN` as the bearer token, not an access key |

@@ -7,12 +7,14 @@ import io
 import json
 import sys
 import tempfile
+import threading
 import webbrowser
 import zipfile
 from collections.abc import Iterator
 from contextlib import contextmanager, redirect_stdout
 from enum import StrEnum
 from pathlib import Path
+from types import FrameType
 from typing import Annotated, Literal
 
 import typer
@@ -28,6 +30,7 @@ from .only_one import AlreadyRunning
 from .vault import verify_capsule
 from .vault.app import Topics, create_app
 from .vault.config import Settings
+from .vault.db import FILLING, Unavailable
 from .vault.kit import CannotRecover, KitTooLarge, key_from
 from .vault.nodes import Nodes
 from .vault.people import BadName
@@ -57,12 +60,32 @@ def read_settings() -> Settings:
 
 
 @contextmanager
-def open_vault(signer: Signer | None = None) -> Iterator[Vault]:
+def open_vault(signer: Signer | None = None, *, alone: bool = False) -> Iterator[Vault]:
+    """Vaults that share an archive can go on while this runs, unless it needs the archive for itself."""
     settings = read_settings()
+    if settings.shared:
+        # The folder may belong to a vault that is running. Except for the key, all that matters is elsewhere.
+        with tempfile.TemporaryDirectory(prefix="afterlife-", ignore_cleanup_errors=True) as folder:
+            apart = {
+                "data": Path(folder),
+                "key_file": settings.key_path,
+                "instance": f"{settings.instance[:70]} (command)",
+            }
+            with _opened(settings.model_copy(update=apart), signer, alone) as vault:
+                yield vault
+    else:
+        with _opened(settings, signer, alone) as vault:
+            yield vault
+
+
+@contextmanager
+def _opened(settings: Settings, signer: Signer | None, alone: bool) -> Iterator[Vault]:
     try:
-        vault = Vault(settings, signer=signer)
+        vault = Vault(settings, signer=signer, alone=alone)
     except AlreadyRunning as error:
         raise fail(f"Stop the running vault first: {error}.") from error
+    except Unavailable as error:
+        raise fail(f"This cannot work: {error}.") from error
     try:
         yield vault
     finally:
@@ -79,11 +102,40 @@ def serve_app(settings: Settings, host: str, port: int) -> None:
     topics = Topics()
     vault = Vault(settings, changed=topics.announce)
     if settings.demo:
-        seed(vault, settings.samples)
-    # Open event streams would otherwise hold up a shutdown for ever.
-    uvicorn.run(
-        create_app(vault, topics), host=host, port=port, log_level="info", timeout_graceful_shutdown=3
+        # If several start together, the others wait here and then find it done.
+        with vault.db.one_at_a_time(FILLING):
+            seed(vault, settings.samples)
+    config = uvicorn.Config(
+        create_app(vault, topics),
+        host=host,
+        port=port,
+        log_level="info",
+        timeout_graceful_shutdown=settings.stop_seconds,
     )
+    _Server(config, vault, topics).run()
+
+
+class _Server(uvicorn.Server):
+    """Leaves politely: first it says that it is leaving, and only then does it stop taking requests."""
+
+    def __init__(self, config: uvicorn.Config, vault: Vault, topics: Topics) -> None:
+        super().__init__(config)
+        self._vault, self._topics = vault, topics
+
+    def handle_exit(self, sig: int, frame: FrameType | None) -> None:
+        if self._vault.leaving.is_set():
+            # Asked twice, so do not wait any longer.
+            super().handle_exit(sig, frame)
+            return
+        self._vault.leaving.set()
+        waiting = threading.Timer(self._vault.settings.drain_seconds, self._go, (sig, frame))
+        waiting.daemon = True
+        waiting.start()
+
+    def _go(self, sig: int, frame: FrameType | None) -> None:
+        # Open event streams would otherwise hold up a shutdown for as long as it may take.
+        self._topics.close()
+        super().handle_exit(sig, frame)
 
 
 @app.command()
@@ -112,7 +164,7 @@ def refuse_used_nodes(settings: Settings) -> None:
 def init(name: Annotated[str, typer.Argument(help="Name of the first admin")]) -> None:
     """Create a vault and its first admin, whose key is shown once."""
     settings = read_settings()
-    if not (settings.data / "vault-key.pem").exists():
+    if not settings.key_path.exists():
         refuse_used_nodes(settings)
     with open_vault() as vault:
         if vault.people.everyone():
@@ -173,6 +225,8 @@ def serve(
         serve_app(Settings(), host, port)  # type: ignore[call-arg]
     except AlreadyRunning as error:
         raise fail(f"Stop the running vault first: {error}.") from error
+    except Unavailable as error:
+        raise fail(f"This cannot work: {error}.") from error
 
 
 @app.command()
@@ -328,7 +382,8 @@ def recover(
             kit = recovery.find(nodes, secret)
         finally:
             nodes.close()
-        with open_vault(recovery.signer_from(kit, settings.data, settings.name)) as vault:
+        signer = recovery.signer_from(kit, settings.key_path, settings.name)
+        with open_vault(signer, alone=True) as vault:
             report, _ = recovery.recover(vault, kit, secret, accept_fewer=accept_fewer, tell=tell)
     except (CannotRecover, CannotResurrect) as error:
         raise fail(f"Nothing was recovered: {str(error).rstrip('.')}.") from error
@@ -362,7 +417,7 @@ def resurrect(
     def tell(key: str) -> None:
         typer.echo(f"Access key for {owner}, shown only now:\n\n  {key}\n")
 
-    with open_vault() as vault:
+    with open_vault(alone=True) as vault:
         try:
             report, _ = run(vault, owner, accept_fewer=accept_fewer, tell=tell)
         except (CannotResurrect, BadName) as error:

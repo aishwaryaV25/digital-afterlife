@@ -20,7 +20,7 @@
     { "id": "capsule", "type": "external", "label": "Capsule", "sublabel": "BagIt zip, verify.py" }
   ],
   "boundaries": [
-    { "kind": "region", "label": "One vault process", "wraps": ["vault", "monitor"] }
+    { "kind": "region", "label": "One or more vaults", "wraps": ["vault", "monitor"] }
   ],
   "connections": [
     { "id": "use", "from": "people", "to": "console", "label": "sign in" },

@@ -41,6 +41,10 @@ What the system defends against, what it does not, and where each defence is tes
 | What strangers wrote about themselves stays for ever | It is deleted with the answer, or after 14 days, and never enters the ledger | `test_what_a_visitor_wrote_goes_after_a_while_even_if_nobody_else_asks`, `test_the_vault_keeps_no_key_and_the_ledger_no_name` |
 | Another website uses a signed-in browser | Strict same-site cookies and an origin check | `test_another_website_cannot_use_a_signed_in_browser` |
 | A zip that unpacks to terabytes, or outside its folder | Limits on size, count and ratio, and no path may leave the folder | `test_environments.py` |
+| A vault dies in the middle of an upload | The sender repeats it at another vault, and it is there exactly once | `test_an_upload_survives_the_vault_that_was_storing_it`, [`smoke_shared.py`](../deploy/smoke_shared.py) |
+| A vault freezes, is taken for dead, and wakes up | What it had reserved is gone, so it cannot say that something is stored which is not | `test_an_upload_by_a_vault_that_is_taken_for_dead_is_never_falsely_acknowledged` |
+| A vault decides to delete a file, freezes, and wakes after someone has stored it again | The node has given the copy a new tag, and refuses | `test_a_deletion_from_a_vault_that_froze_does_not_undo_a_newer_upload` |
+| A vault with another signing key joins | It refuses to start | `test_all_sign_with_the_same_key_or_do_not_start` |
 | A withdrawn file comes back with an old node or an old backup | The withdrawal is in the ledger and is applied to whatever returns | `test_a_node_restored_from_an_old_backup_gives_up_what_was_withdrawn` |
 | A capsule is altered | Its contents list is signed, and every file must be on it | `test_the_capsule_verifier_notices_every_kind_of_tampering` |
 | An altered capsule is given to `afterlife rebuild` | It is checked before anything in it runs | `test_a_project_is_rebuilt_from_a_capsule` |
@@ -57,6 +61,8 @@ What the system defends against, what it does not, and where each defence is tes
 - **A vault that lies to your browser.** The console checks signatures itself, but the checking code came from the
   same vault. For evidence that does not depend on it, export a capsule and check it with a `verify.py` and a vault
   key obtained some other way. `afterlife rebuild --vault-key` checks against such a key too.
+- **One vault that was taken over, among several.** Each has the signing key and the secrets of all nodes, so more vaults
+  are more places to break into.
 - **Losing every copy at once.** Five containers on one computer share one disk and one power cable.
 - **Losing the recovery key, `vault-key.pem` and the database together.** Files stay on the nodes, but the vault will
   not adopt a history it cannot prove it signed.

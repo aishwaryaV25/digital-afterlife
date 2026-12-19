@@ -142,7 +142,7 @@ class Metrics:
         yield from gauge(
             "ledger_witnessed_entries", "Entries that enough nodes have signed for", head.size if head else 0
         )
-        done = vault.monitor.last_run
+        done = vault.monitor.last_round()
         yield from gauge(
             "round_timestamp_seconds",
             "When the last monitoring round ended",
@@ -151,6 +151,10 @@ class Metrics:
         yield from gauge(
             "round_duration_seconds", "How long it took", done["duration_ms"] / 1000 if done else None
         )
+        yield from gauge("leads", "Whether this vault does the background work", bool(vault.members.leads))
+        if vault.members.shared:
+            running = sum(member["answering"] for member in vault.members.listing())
+            yield from gauge("vaults", "Vaults that share this archive and are running", running)
         kit = vault.kits.status()
         yield from gauge("recovery_key", "Whether there is a recovery key", bool(kit["recipient"]))
         yield from gauge("recovery_kit_nodes", "Nodes that hold the newest recovery kit", len(kit["nodes"]))

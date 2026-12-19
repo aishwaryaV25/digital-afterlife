@@ -13,8 +13,8 @@ class Once:
     """Gives whoever asks again under the same name the first answer, and lets them wait for it if need be.
 
     A connection can break after a file has arrived and before its answer has. The browser then sends it
-    again, possibly while the vault is still storing the first one. In memory is enough. There is only one
-    vault, and when it stops, what it had not finished never happened.
+    again, possibly while the vault is still storing the first one. This only saves storing it twice. Another
+    vault, or this one after a restart, finds in the catalogue what was finished (see Archive.ingest).
     """
 
     def __init__(self, remembered: int = 1000) -> None:

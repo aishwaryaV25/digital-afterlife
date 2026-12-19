@@ -13,6 +13,7 @@ What to do with a kit when the day comes is in recover.py.
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import hmac
 import json
@@ -20,21 +21,25 @@ import logging
 import os
 import tempfile
 import threading
-from collections.abc import Callable
-from contextlib import suppress
-from dataclasses import dataclass, field, replace
+from collections.abc import Callable, Iterable
+from contextlib import nullcontext, suppress
+from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 import pyrage
+from cryptography.exceptions import InvalidTag
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from pyrage import x25519
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
+from sqlalchemy.orm import Session
 
 from afterlife.core import canonical
 
-from .db import Database, Event, NodeState, User, now, stamp
+from .db import Database, Event, KitFile, NodeState, User, fact, now, stamp, state_fact
 from .ledger import Ledger
+from .members import KITS, Alone, Members
 from .nodes import NodeClient, NodeRefused, Nodes
 
 log = logging.getLogger("afterlife.kit")
@@ -141,6 +146,9 @@ class Kits:
 
     A new recovery key replaces the old one in two steps. Until somebody confirms that they have it, there are
     kits for both. Otherwise an answer lost on its way would leave everyone with a useless piece of paper.
+
+    A vault on its own keeps all this in its folder. Where several share a catalogue it is in there, because
+    each may be asked for a new key, and whichever leads hands out the kits. The folder is then only a copy.
     """
 
     def __init__(
@@ -151,10 +159,13 @@ class Kits:
         nodes: Nodes,
         ledger: Ledger,
         changed: Callable[[str], None],
+        key_path: Path | None = None,
+        members: Members | None = None,
     ) -> None:
         self._data, self._folder, self._name = data, data / "kits", name
+        self._key_path, self._members = key_path or data / "vault-key.pem", members or Alone()
         self._db, self._nodes, self._ledger, self._changed = db, nodes, ledger, changed
-        self._working = threading.Lock()
+        self._working, self._copying = threading.Lock(), threading.Lock()
         self._wake = threading.Event()
         self._stopping = False
         self._thread: threading.Thread | None = None
@@ -163,6 +174,13 @@ class Kits:
 
     def _settle(self) -> None:
         """Finish what a crash may have cut in two: the history says that a key counts, the file not yet."""
+        if self._members.shared:
+            # There both are in one transaction. But this may be a vault that was alone until now.
+            file = self._data / "recovery.json"
+            with self._db.write() as session:
+                if fact(session, "recovery") is None and file.exists():
+                    self._remember(session, *self._read_keys(file.read_bytes()))
+            return
         _, waiting = self._keys()
         if waiting is None:
             return
@@ -187,7 +205,10 @@ class Kits:
 
     def nudge(self) -> None:
         """The people have changed, so the newest kit is out of date."""
-        self._wake.set()
+        if self._members.leads:
+            self._wake.set()
+        else:
+            self._members.tell(KITS)
 
     def _run(self) -> None:
         while True:
@@ -196,6 +217,9 @@ class Kits:
             if self._stopping:
                 return
             enough = False
+            if not self._members.leads:
+                self._wake.wait(60)
+                continue
             try:
                 enough = self.keep()["enough"]
             except Exception:
@@ -209,21 +233,57 @@ class Kits:
 
     # --- keys ---------------------------------------------------------------------------------------
 
-    def _keys(self) -> tuple[_Key | None, _Key | None]:
+    def _keys(self, session: Session | None = None) -> tuple[_Key | None, _Key | None]:
         """The key in use, and one that nobody has confirmed yet."""
-        path = self._data / "recovery.json"
+        if not self._members.shared:
+            path = self._data / "recovery.json"
+            return self._read_keys(path.read_bytes() if path.exists() else b"{}")
+        if session is None:
+            with self._db.read() as fresh:
+                return self._keys(fresh)
+        sealed = fact(session, "recovery")
+        return self._read_keys(self._unseal(sealed) if sealed else b"{}")
 
+    def _read_keys(self, content: bytes | None) -> tuple[_Key | None, _Key | None]:
         def read(which: str) -> _Key | None:
             found = kept.get(which)
             return _Key(found["recipient"], bytes.fromhex(found["code_key"])) if found else None
 
         try:
-            kept = json.loads(path.read_bytes()) if path.exists() else {}
+            kept = json.loads(content or b"?")
             return read("key"), read("next")
         except (ValueError, KeyError, TypeError, AttributeError):
             # Everything else still works without it, and the vault says that it needs a new recovery key.
-            log.error("%s is damaged. Make a new recovery key", path)
+            log.error("what is known of the recovery key is damaged. Make a new one")
             return None, None
+
+    def _seal_key(self) -> AESGCM:
+        """Whoever only has the database must not be able to make kits that a recovery would believe."""
+        return AESGCM(self._ledger.signer.secret_for(b"afterlife recovery key, kept in the catalogue"))
+
+    def _unseal(self, sealed: str) -> bytes | None:
+        """None if it was changed."""
+        try:
+            raw = base64.b64decode(sealed)
+            return self._seal_key().decrypt(raw[:12], raw[12:], self._name.encode())
+        except (ValueError, InvalidTag):
+            return None
+
+    def _remember(self, session: Session, key: _Key | None, waiting: _Key | None) -> None:
+        """In the transaction that puts it in the history, so that one cannot happen without the other."""
+        nonce, kept = os.urandom(12), _written_down(key, waiting)
+        sealed = nonce + self._seal_key().encrypt(nonce, kept, self._name.encode())
+        state_fact(session, "recovery", base64.b64encode(sealed).decode())
+
+    def adopt(self, key: _Key | None) -> None:
+        """After a recovery: go on with the key that opened the kit, or with none."""
+        if key is not None:
+            remember(self._data, key)
+        else:
+            (self._data / "recovery.json").unlink(missing_ok=True)
+        if self._members.shared:
+            with self._db.write() as session:
+                self._remember(session, key, None)
 
     def new_key(self, actor: str = "vault") -> str:
         """Make a recovery key and return it. The one before it works until confirm_key is called."""
@@ -235,7 +295,10 @@ class Kits:
             self._current(key)
             with self._db.write() as session:
                 self._ledger.append(session, KEY_MADE, actor=actor, recipient=key.recipient)
-            remember(self._data, self._keys()[0], key)
+                if self._members.shared:
+                    self._remember(session, self._keys(session)[0], key)
+            if not self._members.shared:
+                remember(self._data, self._keys()[0], key)
         self._keep_or_log()
         return str(identity)
 
@@ -243,12 +306,16 @@ class Kits:
         """Somebody has the new key, so the old one may go. False if this is not the newest key."""
         with self._working:
             self._refuse_when_closing()
-            key, waiting = self._keys()
-            if waiting is None or waiting.recipient != recipient:
-                return waiting is None and key is not None and key.recipient == recipient
             with self._db.write() as session:
+                # In here, because another vault may be making a newer one.
+                key, waiting = self._keys(session)
+                if waiting is None or waiting.recipient != recipient:
+                    return waiting is None and key is not None and key.recipient == recipient
                 self._ledger.append(session, KEY_CONFIRMED, actor=actor, recipient=recipient)
-            remember(self._data, waiting, None)
+                if self._members.shared:
+                    self._remember(session, waiting, None)
+            if not self._members.shared:
+                remember(self._data, waiting, None)
         self._keep_or_log()
         return True
 
@@ -267,6 +334,8 @@ class Kits:
         with self._working:
             if self._stopping:
                 return self.status()
+            self._catch_up()
+            self._kept = self._known_holders()
             key, waiting = self._keys()
             for one in (key, waiting):
                 if one is not None:
@@ -274,8 +343,34 @@ class Kits:
             # Older kits go once the nodes have the new one, and know that it counts.
             if key is not None and self._enough(self._kept[key.recipient]) and self._ledger.publish():
                 self._tidy({one.recipient for one in (key, waiting) if one is not None})
+            if self._members.shared:
+                with self._db.write() as session:
+                    state_fact(
+                        session, "kits_kept", json.dumps({to: asdict(one) for to, one in self._kept.items()})
+                    )
         self._changed("recovery")
         return self.status()
+
+    def _catch_up(self, session: Session | None = None) -> None:
+        """Bring the folder up to date with the kits in the catalogue, where several vaults keep them."""
+        if not self._members.shared:
+            return
+        with self._copying, nullcontext(session) if session else self._db.read() as session:
+            names = set(session.scalars(select(KitFile.name)))
+            here = {path.name for path in self._folder.glob("*.age")}
+            for name in here - names:
+                (self._folder / name).unlink(missing_ok=True)
+            for name in names - here:
+                if body := session.scalar(select(KitFile.body).where(KitFile.name == name)):
+                    write_secret(self._folder / name, body)
+
+    def _known_holders(self) -> dict[str, _Kept]:
+        """By key. Whichever vault handed the kits out last has written it down for the others."""
+        if not self._members.shared:
+            return self._kept
+        with self._db.read() as session:
+            kept = fact(session, "kits_kept")
+        return {to: _Kept(**one) for to, one in json.loads(kept).items()} if kept else {}
 
     def _hand_out(self, key: _Key) -> None:
         kit = self._current(key)
@@ -314,26 +409,32 @@ class Kits:
         return kept is not None and len(kept.holders) > len(self._nodes) // 2
 
     def _current(self, key: _Key) -> Path:
+        # Reads what is new in the history, which can take a while the first time.
+        self._ledger.head()
         # Inside a write, so that the people and the size of the history belong together.
         with self._db.write() as session:
-            people = [
-                {
-                    "id": person.id,
-                    "name": person.name,
-                    "role": person.role,
-                    "active": person.active,
-                    "created_at": person.created_at,
-                    "key_sha256": person.key_sha256,
-                }
-                for person in session.scalars(select(User).order_by(User.created_at, User.id))
-            ]
-            last = session.scalar(select(func.max(Event.seq)))
+            return self._current_in(session, key)
+
+    def _current_in(self, session: Session, key: _Key) -> Path:
+        self._catch_up(session)
+        people = [
+            {
+                "id": person.id,
+                "name": person.name,
+                "role": person.role,
+                "active": person.active,
+                "created_at": person.created_at,
+                "key_sha256": person.key_sha256,
+            }
+            for person in session.scalars(select(User).order_by(User.created_at, User.id))
+        ]
+        last = session.scalar(select(func.max(Event.seq)))
         content = {
             "format": FORMAT,
             "about": ABOUT,
             "vault": self._name,
             "recipient": key.recipient,
-            "vault_key": (self._data / "vault-key.pem").read_text(encoding="ascii"),
+            "vault_key": self._key_path.read_text(encoding="ascii"),
             "people": people,
         }
         entries = 0 if last is None else last + 1
@@ -347,6 +448,8 @@ class Kits:
             raise KitTooLarge(f"The recovery kit would be larger than {LIMIT >> 20} MB.")
         path = self._folder / f"{name}-{_short(sealed)}.age"
         write_secret(path, sealed)
+        if self._members.shared:
+            session.add(KitFile(name=path.name, body=sealed))
         return path
 
     def _ask(self, action: Callable[[NodeClient], bool], vouching: dict[str, str | None]) -> list[str]:
@@ -370,18 +473,26 @@ class Kits:
         was away, and what this vault left behind before it was recovered. That is why a node has to have
         signed something of this vault's history. On others it might be all that is left of another vault.
         """
-        keep: set[Path] = set()
-        for recipient in recipients:
-            keep.update(self._files(recipient)[-KEEP:])
-        for path in self._folder.glob("*.age"):
-            if path not in keep:
-                path.unlink()
-        wanted = {hashlib.sha256(path.read_bytes()).hexdigest() for path in keep}
+        if self._members.shared:
+            with self._db.write() as session:
+                # Not `recipients`, because another vault may have made a new key since.
+                current = [one.recipient for one in self._keys(session) if one is not None]
+                names = session.scalars(select(KitFile.name).order_by(KitFile.name)).all()
+                keep = {name for to in current for name in _for(to, names)[-KEEP:]}
+                session.execute(delete(KitFile).where(KitFile.name.not_in(keep)))
+            self._catch_up()
+        else:
+            files = {path for recipient in recipients for path in self._files(recipient)[-KEEP:]}
+            for path in self._folder.glob("*.age"):
+                if path not in files:
+                    path.unlink()
 
         def clear(node: NodeClient) -> bool:
-            tags = {digest: node.tag(KIND, digest) for digest in node.inventory(KIND) - wanted}
-            with self._db.write():
-                pass  # Fails if another vault has taken over. What was just listed may be its kits.
+            tags = {digest: node.tag(KIND, digest) for digest in node.inventory(KIND)}
+            # Only now. Every vault writes a kit down before any node gets it, so one that was listed above
+            # and is not among these is really of no use.
+            for digest in self._wanted():
+                tags.pop(digest, None)
             for digest, tag in sorted(tags.items()):
                 if self._stopping:
                     return False
@@ -390,6 +501,14 @@ class Kits:
 
         # Also the distrusted ones. A key that was replaced should open nothing anywhere.
         self._ask(clear, self._vouching(1, even_if_distrusted=True))
+
+    def _wanted(self) -> set[str]:
+        with self._db.write() as session:  # Fails if another vault has taken over.
+            if self._members.shared:
+                kits = session.scalars(select(KitFile.body)).all()
+            else:
+                kits = [path.read_bytes() for path in self._folder.glob("*.age")]
+        return {hashlib.sha256(kit).hexdigest() for kit in kits}
 
     def _files(self, recipient: str) -> list[Path]:
         return sorted(self._folder.glob(f"*-{recipient[-8:]}-*.age"))
@@ -403,6 +522,7 @@ class Kits:
 
         Or for one of the two, if the caller says which.
         """
+        self._catch_up()
         key, waiting = self._keys()
         if recipient is None:
             chosen = key or waiting
@@ -417,7 +537,7 @@ class Kits:
         if newest:
             with suppress(FileNotFoundError):  # A newer one may just have taken its place.
                 size = newest.stat().st_size
-        kept = self._kept.get(relied_on.recipient) if relied_on else None
+        kept = self._known_holders().get(relied_on.recipient) if relied_on else None
         if kept is None or newest is None or kept.kit != newest.name:
             kept = _Kept()
         return {
@@ -438,12 +558,16 @@ def fetch(node: NodeClient, digest: str) -> bytes | None:
 
 
 def remember(data: Path, key: _Key | None, waiting: _Key | None = None) -> None:
+    write_secret(data / "recovery.json", _written_down(key, waiting))
+
+
+def _written_down(key: _Key | None, waiting: _Key | None) -> bytes:
     kept = {
         which: {"recipient": one.recipient, "code_key": one.code_key.hex()}
         for which, one in (("key", key), ("next", waiting))
         if one is not None
     }
-    write_secret(data / "recovery.json", json.dumps(kept).encode())
+    return json.dumps(kept).encode()
 
 
 def key_from(secret: str) -> _Key:
@@ -460,6 +584,10 @@ def _name(kit: dict[str, Any]) -> str:
     made = datetime.fromisoformat(kit["made_at"])
     version = hashlib.sha256(canonical.encode(said)).hexdigest()[:16]
     return f"{made:%Y%m%dT%H%M%S%fZ}-{kit['entries']}-{kit['recipient'][-8:]}-{version}"
+
+
+def _for(recipient: str, names: Iterable[str]) -> list[str]:
+    return sorted(name for name in names if name.split("-")[2] == recipient[-8:])
 
 
 def _short(content: bytes) -> str:

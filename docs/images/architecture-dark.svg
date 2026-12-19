@@ -359,7 +359,7 @@ svg[data-node-ui][data-preset="editorial"] :is([data-graph-role="structural-fram
         <rect width="100%" height="100%" fill="url(#grid)" />
 
         <!-- Boundaries (behind everything) -->
-        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="0" data-composition-frame-label="One vault process" x="134.5" y="304" width="407.5" height="110" rx="12" class="c-region" stroke-width="1"/>
+        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="0" data-composition-frame-label="One or more vaults" x="134.5" y="304" width="407.5" height="110" rx="12" class="c-region" stroke-width="1"/>
 
         <!-- Connection paths (before components for correct z-order) -->
         <g data-graph-role="automatic-crossover" style="--step:0">
@@ -418,8 +418,8 @@ svg[data-node-ui][data-preset="editorial"] :is([data-graph-role="structural-fram
         <text data-detail="context" x="335" y="220" class="t-muted" font-size="10.5" text-anchor="middle">Checks proofs itself</text>
         </g>
 
-        <g id="node-vault" data-node-id="vault" data-node-label="Vault" tabindex="0" role="button" aria-label="Focus Vault, API, access, placement, One vault process" aria-pressed="false" data-node-kind="backend" data-node-sublabel="API, access, placement" data-node-context="One vault process">
-          <title>Vault · API, access, placement · One vault process</title>
+        <g id="node-vault" data-node-id="vault" data-node-label="Vault" tabindex="0" role="button" aria-label="Focus Vault, API, access, placement, One or more vaults" aria-pressed="false" data-node-kind="backend" data-node-sublabel="API, access, placement" data-node-context="One or more vaults">
+          <title>Vault · API, access, placement · One or more vaults</title>
           <rect x="352" y="334" width="160" height="60" rx="8" class="c-mask"/>
           <rect x="352" y="334" width="160" height="60" rx="8" class="c-backend" data-animate="node" style="--step:2" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(358 340) scale(0.6875)">
@@ -429,8 +429,8 @@ svg[data-node-ui][data-preset="editorial"] :is([data-graph-role="structural-fram
         <text data-detail="context" x="432" y="378" class="t-muted" font-size="10.5" text-anchor="middle">API, access, placement</text>
         </g>
 
-        <g id="node-monitor" data-node-id="monitor" data-node-label="Monitor" tabindex="0" role="button" aria-label="Focus Monitor, Checks and repairs, One vault process" aria-pressed="false" data-node-kind="backend" data-node-sublabel="Checks and repairs" data-node-context="One vault process">
-          <title>Monitor · Checks and repairs · One vault process</title>
+        <g id="node-monitor" data-node-id="monitor" data-node-label="Monitor" tabindex="0" role="button" aria-label="Focus Monitor, Checks and repairs, One or more vaults" aria-pressed="false" data-node-kind="backend" data-node-sublabel="Checks and repairs" data-node-context="One or more vaults">
+          <title>Monitor · Checks and repairs · One or more vaults</title>
           <rect x="164.5" y="334" width="122" height="60" rx="8" class="c-mask"/>
           <rect x="164.5" y="334" width="122" height="60" rx="8" class="c-backend" data-animate="node" style="--step:4" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(170.5 340) scale(0.6875)">
@@ -518,9 +518,9 @@ svg[data-node-ui][data-preset="editorial"] :is([data-graph-role="structural-fram
         </g>
 
         <!-- Boundary labels (foreground masks keep routes out of titles) -->
-        <g data-graph-role="structural-frame-label" data-composition-frame-id="0" data-composition-frame-kind="region" data-composition-frame-label="One vault process">
+        <g data-graph-role="structural-frame-label" data-composition-frame-id="0" data-composition-frame-kind="region" data-composition-frame-label="One or more vaults">
           <rect data-graph-role="structural-frame-label-mask" x="138.5" y="314" width="101.8" height="16" rx="3" class="c-mask"/>
-          <text data-boundary-label="" x="142.5" y="327" class="t-cloud" font-size="9" font-weight="600">One vault process</text>
+          <text data-boundary-label="" x="142.5" y="327" class="t-cloud" font-size="9" font-weight="600">One or more vaults</text>
         </g>
 
         <!-- Legend -->

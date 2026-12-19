@@ -6,6 +6,7 @@ import asyncio
 import hashlib
 import hmac
 import json
+import logging
 import tempfile
 import threading
 import time
@@ -21,6 +22,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Streamin
 from prometheus_client.exposition import choose_encoder
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select
+from sqlalchemy.exc import DBAPIError, OperationalError
 from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import UploadFile
@@ -31,6 +33,7 @@ from afterlife import __version__
 from afterlife.core import canonical, merkle
 from afterlife.environments.rebuild import plan
 from afterlife.environments.sbom import cyclonedx
+from afterlife.only_one import AlreadyRunning
 
 from . import capsule, rebuilds, report
 from .archive import NotFound, Rejected, Submission
@@ -39,6 +42,7 @@ from .config import Settings
 from .db import Asset, Rebuild, User, Version
 from .kit import KitTooLarge, key_from
 from .ledger import count_unrecovered
+from .members import PRIVATE
 from .metrics import Metrics
 from .nodes import NodeRefused, Unreachable
 from .objects import NotEnoughNodes, Unrecoverable
@@ -47,6 +51,8 @@ from .people import BadName, has_key
 from .requests import TooMany, code_of
 from .service import Vault
 from .views import Views, visible_events
+
+log = logging.getLogger("afterlife.api")
 
 COOKIE = "afterlife_session"
 SMALL_BODY = 64 << 10
@@ -96,9 +102,24 @@ class Topics:
         self._listeners: set[Listener] = set()
         self._lock = threading.Lock()
         self.also: Callable[[str], None] = lambda _topic: None
+        # Where several vaults share an archive, the others have browsers of their own.
+        self.beyond: Callable[[str], None] = lambda _topic: None
+        self._closed = False
 
     def announce(self, topic: str) -> None:
         self.also(topic)
+        self.deliver(topic)
+        self.beyond(topic)
+
+    def close(self) -> None:
+        """End every stream. Browsers then connect again, and by that time to another vault."""
+        self._closed = True
+        self.deliver("bye")
+
+    def deliver(self, topic: str) -> None:
+        """Tell the browsers that are connected here."""
+        if topic in PRIVATE:
+            return
         with self._lock:
             for listener in self._listeners:
                 listener.tell(topic)
@@ -110,11 +131,13 @@ class Topics:
             self._listeners.add(listener)
         try:
             yield ["hello"]
-            while True:
+            while not self._closed:
                 with suppress(TimeoutError):
                     await asyncio.wait_for(listener.ready.wait(), timeout=pause)
                 with self._lock:
                     changed = listener.take()
+                if self._closed:
+                    return
                 yield changed
         finally:
             with self._lock:
@@ -252,6 +275,8 @@ def create_app(vault: Vault, topics: Topics) -> FastAPI:
     # Anything that changed something probably added to the ledger, so have it witnessed soon.
     metrics = Metrics(vault)
     topics.also = metrics.heard
+    topics.beyond = vault.members.tell
+    vault.members.listeners.append(topics.deliver)
     app.add_middleware(
         Guard,
         max_upload=settings.max_upload,
@@ -311,12 +336,23 @@ def create_app(vault: Vault, topics: Topics) -> FastAPI:
         (KitTooLarge, 422, None),
         (BadName, 422, None),
         (TooMany, 429, None),
+        # Both pass by themselves, and another vault may be fine.
+        (AlreadyRunning, 503, "This vault has lost touch with its catalogue. Please try again."),
+        (DBAPIError, 503, "The catalogue does not answer. Please try again."),
     ):
 
         def respond(
             _request: Request, error: Exception, status: int = status, message: Any = message
         ) -> JSONResponse:
-            return JSONResponse({"detail": message or str(error)}, status_code=status)
+            # Not if the question was wrong. The database also cuts off a vault that froze while it wrote.
+            if isinstance(error, DBAPIError) and not (
+                isinstance(error, OperationalError) or error.connection_invalidated
+            ):
+                raise error
+            if status == 503 and message:
+                log.warning("%s: %s", type(error).__name__, str(error).splitlines()[0])
+            again = {"Retry-After": "2"} if status == 503 else None
+            return JSONResponse({"detail": message or str(error)}, status_code=status, headers=again)
 
         app.add_exception_handler(kind, respond)
 
@@ -558,11 +594,13 @@ def create_app(vault: Vault, topics: Topics) -> FastAPI:
     async def preserve(request: Request, user: User, asset_id: str | None) -> dict[str, Any]:
         with vault.objects.workspace() as folder:
             submission = await receive(request, folder)
-            # The same attempt, sent again because its answer got lost.
-            attempt = user.id, request.headers.get("idempotency-key"), asset_id, submission.sha256
-            store = partial(vault.archive.ingest, user, submission, asset_id)
+            # The same attempt, sent again because its answer got lost. The catalogue remembers the ones that
+            # succeeded. One that is still going on here is waited for.
+            key = request.headers.get("idempotency-key")
+            attempt = (user.id, key, submission.fingerprint(asset_id)) if key else None
+            store = partial(vault.archive.ingest, user, submission, asset_id, key)
             try:
-                receipt = await run_in_threadpool(once, attempt if attempt[1] else None, store)
+                receipt = await run_in_threadpool(once, attempt, store)
             except ValueError as error:
                 raise Rejected(str(error)) from error
         return {
@@ -810,7 +848,7 @@ def create_app(vault: Vault, topics: Topics) -> FastAPI:
                 "nodes": len(vault.nodes),
                 "ledger_size": vault.ledger.size(),
                 "witnessed_size": head.size if head else 0,
-                "last_round": vault.monitor.last_run,
+                "last_round": vault.monitor.last_round(),
                 "audit_every_seconds": settings.audit_every_seconds,
             }
 
@@ -849,6 +887,11 @@ def create_app(vault: Vault, topics: Topics) -> FastAPI:
         with vault.db.read() as session:
             views = Views(session, settings, vault.nodes)
             return [views.node(node.name) for node in vault.nodes]
+
+    @api.get("/vaults")
+    def vaults(_user: Anyone) -> list[dict[str, Any]]:
+        """The vaults that share this archive, and which of them answered this. Empty if there is only one."""
+        return vault.members.listing()
 
     @api.post("/nodes/check")
     def check_now(_user: Admin) -> dict[str, Any]:
@@ -979,6 +1022,15 @@ def create_app(vault: Vault, topics: Topics) -> FastAPI:
     def healthz() -> dict[str, str]:
         vault.ledger.size()
         return {"status": "ok"}
+
+    @app.get("/readyz", include_in_schema=False)
+    def readyz() -> JSONResponse:
+        """Whether a balancer should send people here. /healthz only says that this process works."""
+        if vault.leaving.is_set():
+            return JSONResponse({"status": "stopping"}, status_code=503)
+        if not vault.db.ready():
+            return JSONResponse({"status": "no hold on the catalogue"}, status_code=503)
+        return JSONResponse({"status": "ready"})
 
     app.include_router(api)
 

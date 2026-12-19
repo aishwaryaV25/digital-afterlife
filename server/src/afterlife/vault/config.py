@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import socket
 from functools import cached_property
 from pathlib import Path
 from typing import Any, Literal
@@ -60,6 +61,23 @@ class Settings(BaseSettings):
 
     data: Path = Path("data/vault")
     database_url: str = ""
+    shared: bool = Field(default=False, description="Whether other vaults use the same PostgreSQL database")
+    instance: str = Field(
+        default_factory=lambda: socket.gethostname()[:80],
+        min_length=1,
+        max_length=80,
+        description="What to call this vault among those that share a database",
+    )
+    key_file: Path | None = Field(
+        default=None, description="The signing key, if it is not in the data folder"
+    )
+    silent_after_seconds: float = Field(
+        default=30.0, ge=12, description="How long a vault may be silent before the others count it as gone"
+    )
+    drain_seconds: float = Field(
+        default=0.0, ge=0, description="How long to keep serving after being told to stop"
+    )
+    stop_seconds: int = Field(default=3, gt=0, description="How long requests may take to finish after that")
     nodes: list[NodeAddress]
     policies: list[PolicyOption] = DEFAULT_POLICIES
     name: str = Field(default="vault.afterlife.local", pattern=r"^[a-z0-9][a-z0-9.-]{0,62}$")
@@ -118,6 +136,16 @@ class Settings(BaseSettings):
             raise ValueError("no storage policy fits the number of nodes")
         self.policies = fitting
         return self
+
+    @model_validator(mode="after")
+    def _can_be_shared(self) -> Settings:
+        if self.shared and not self.database_url.startswith("postgresql"):
+            raise ValueError("only vaults that use PostgreSQL can share their database")
+        return self
+
+    @property
+    def key_path(self) -> Path:
+        return self.key_file or self.data / "vault-key.pem"
 
     @cached_property
     def url(self) -> str:

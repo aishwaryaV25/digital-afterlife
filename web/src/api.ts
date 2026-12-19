@@ -169,6 +169,17 @@ export interface NodeInfo {
   verifier: string | null;
 }
 
+/** One of the programs that share this archive. */
+export interface VaultInfo {
+  name: string;
+  started_at: string;
+  seen_at: string;
+  leads: boolean;
+  answering: boolean;
+  /** Whether it is the one that gave this answer. */
+  here: boolean;
+}
+
 export interface Placement {
   total: number;
   missing: number;
@@ -410,8 +421,26 @@ interface Attempt {
 
 export const newAttempt = (): string => crypto.getRandomValues(new Uint32Array(4)).join("-");
 
-/** Upload with progress, which fetch still cannot report. */
-export function upload(path: string, form: FormData, { person, attempt, onProgress, signal }: Attempt): Promise<Received> {
+/** From a balancer or a vault that is going away. Another one answers soon, and takes a file only once. */
+const PASSING = new Set([502, 503, 504]);
+const PAUSES = [1000, 3000, 6000];
+
+/** Upload, and try again if the vault stopped in the middle of it. */
+export async function upload(path: string, form: FormData, attempt: Attempt): Promise<Received> {
+  for (const pause of PAUSES) {
+    try {
+      return await send(path, form, attempt);
+    } catch (error) {
+      if (!(error instanceof ApiError && PASSING.has(error.status)) || attempt.signal?.aborted) throw error;
+    }
+    await new Promise((resolve) => setTimeout(resolve, pause));
+    if (attempt.signal?.aborted) throw new ApiError(0, "Cancelled.");
+  }
+  return send(path, form, attempt);
+}
+
+/** One try, with progress, which fetch still cannot report. */
+function send(path: string, form: FormData, { person, attempt, onProgress, signal }: Attempt): Promise<Received> {
   return new Promise((resolve, reject) => {
     const request = new XMLHttpRequest();
     request.open("POST", `/api${path}`);

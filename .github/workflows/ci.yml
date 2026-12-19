@@ -57,6 +57,7 @@ jobs:
           uv run --no-sync pytest -n auto tests/test_vault.py tests/test_disasters.py tests/test_api.py
           tests/test_rebuilds.py tests/test_recovery.py tests/test_metrics.py
           tests/test_storing_and_deleting.py tests/test_requests.py
+          tests/test_retries.py tests/test_sharing.py tests/test_fleet.py
         env:
           AFTERLIFE_TEST_POSTGRES: postgresql+psycopg://postgres:only-for-tests@localhost/postgres
 
@@ -92,6 +93,7 @@ jobs:
         include:
           - { what: with a node stopped for real, run: deploy/smoke.py }
           - { what: "with HTTPS, monitoring and a lost vault", run: deploy/smoke.py public }
+          - { what: with three vaults that come and go, run: deploy/smoke_shared.py }
           - { what: in a Kubernetes cluster, run: deploy/smoke_cluster.py }
     runs-on: ubuntu-latest
     timeout-minutes: 25

@@ -14,11 +14,11 @@ it survives. It does not claim that anything lasts for ever.
 | **Vault** (`server/src/afterlife/vault`) | Takes files in, decides who may read them, places copies, signs the ledger |
 | **Monitor** (a thread in the vault) | Checks copies, repairs damage, carries out deletions, has the ledger witnessed |
 | **Node** (`server/src/afterlife/node`) | Keeps files by SHA-256, refuses bytes that do not match, keeps its own copy of the ledger |
-| **Catalogue** | PostgreSQL in containers, SQLite on one computer. One vault process owns it, enforced by a lock |
+| **Catalogue** | PostgreSQL in containers, SQLite on one computer. One vault owns it, or several that share it, enforced by a lock |
 | **Console** (`web/`) | The website. Checks signatures and ledger proofs in the browser |
 
-There is exactly one vault process. Nodes are separate HTTP services, each with its own disk and its own key.
-[A proposal for several vaults](design/multi-vault.md) exists. It is not built.
+Nodes are separate HTTP services, each with its own disk and its own key. There is one vault, or
+[several that share an archive](#several-vaults-can-share-an-archive).
 
 ## The ideas that shape it
 
@@ -82,6 +82,24 @@ people it belonged to, with the keys they had.
   only on nodes that have signed for this vault. On others they may be all that is left of another one.
 - A recovery writes everything in one transaction, after all its checks. If it is refused or interrupted, nothing has
   changed, and it can be run again.
+
+### Several vaults can share an archive
+
+Any of them can do anything, and one leads, which means that it does the monitor's work. **Nothing is safe because of
+that.** A vault can freeze just after checking that it leads, and go on after another has taken over. So everything has to
+be harmless when two do it at once:
+
+- **Writing.** Each write to the catalogue waits for a lock in PostgreSQL, so there is one history. A vault that freezes
+  while it holds the lock loses it after 10 seconds, with all it had not finished.
+- **Storing and deleting.** Copies are reserved before they are written, and deleted only for the tag that was seen. See
+  [below](#what-happens-when).
+- **Uploading.** The sender's `Idempotency-Key` is stored in the same transaction as the version. Whoever dies, a retry at
+  another vault finds either the finished upload or nothing.
+- **Witnessing.** A node that has already signed more than it is offered says so. The vault then looks at the catalogue
+  again before it calls that tampering.
+
+Each vault keeps one connection open, which says that it is alive, carries what the others announce, and holds the lead.
+[The design](design/multi-vault.md) has the reasons and the measurements behind this.
 
 ### A capsule outlives the software
 
@@ -156,10 +174,11 @@ erDiagram
     }
 ```
 
-`events` is the ledger. Database triggers refuse to update, delete or replace a row in it. Five tables are not drawn:
+`events` is the ledger. Database triggers refuse to update, delete or replace a row in it. These tables are not drawn:
 `heads` (signed tree heads), `reservations` (copies that an upload or a repair is about to write), `deletions` (copies
-that should not exist), `node_state` (last contact and witnessed size) and `account_requests` (visitors waiting for an
-admin's answer).
+that should not exist), `node_state` (last contact and witnessed size), `account_requests` (visitors waiting for an
+admin's answer) and `attempts` (uploads that may be sent again). Vaults that share an archive also use `vaults` (who is
+running), `facts` (what they have to agree on) and `kits` (recovery kits, sealed).
 
 - Two assets with identical content share one `objects` row. Nobody can tell from the outside that they do.
 - A `generation` rises each time a copy is rewritten, so the verdict of a check that started earlier is ignored.
@@ -223,8 +242,8 @@ account, with no isolation. The demo trusts one, the sample it ships with. Only 
   raises privacy and moderation problems this prototype does not solve.
 - **No encryption at rest.** A lost key destroys an archive as surely as a lost disk. If you do not trust the people
   who run your nodes, encrypt files before adding them.
-- **No more than one vault.** If it stops, files wait safely on the nodes, but nobody can read them through it until
-  it is back.
+- **No second database.** Several vaults can share an archive, but not outlive its PostgreSQL server. If that stops,
+  files wait safely on the nodes, but nobody can read them through a vault until it is back.
 
 See also: [threat model](threat-model.md), [running it](operations.md), [API](api.md),
 [review findings](review.md), [sources and credits](references.md).

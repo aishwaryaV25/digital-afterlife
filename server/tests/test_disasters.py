@@ -706,7 +706,7 @@ def test_a_bad_signature_is_not_covered_for_by_an_older_good_one(world, monkeypa
     assert len(ledger.witnesses(ledger.witnessed_head())) == 5
 
 
-@pytest.mark.parametrize("start", [None, "0001", "0002", "0003"])
+@pytest.mark.parametrize("start", [None, "0001", "0002", "0003", "0004"])
 def test_the_tables_are_what_the_migrations_build(tmp_path, start):
     """From nothing, and from every release before this one."""
     url = new_database() if POSTGRES else f"sqlite:///{(tmp_path / 'new.db').as_posix()}"

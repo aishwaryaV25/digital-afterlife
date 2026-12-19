@@ -1,9 +1,9 @@
 import { ArrowsClockwiseIcon, PlugsConnectedIcon, PlugsIcon } from "@phosphor-icons/react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 
-import { type NodeInfo, type Overview, post, type Round } from "../api";
+import { type NodeInfo, type Overview, post, type Round, type VaultInfo } from "../api";
 import { bytes, count, list, many } from "../lib/format";
-import { about, nodes, overview, refresh, useMe } from "../live";
+import { about, nodes, overview, refresh, useMe, vaults } from "../live";
 import { Ago, Bones, Button, Failure, Heading, Notice, StateMark, Wide } from "../ui/kit";
 import { complain, tell } from "../ui/toast";
 import { RecoverySection } from "./Recovery";
@@ -80,8 +80,73 @@ export function NodesPage() {
       ) : (
         <Bones lines={6} />
       )}
+      <VaultSection />
       {person.role === "admin" && data && <RecoverySection nodes={data.length} />}
     </div>
+  );
+}
+
+/** Only where several vaults share the archive. With a single one there is nothing to choose between. */
+function VaultSection() {
+  const { data } = useQuery(vaults);
+  if (!data?.length) return null;
+  const silent = data.filter((vault) => !vault.answering).map((vault) => vault.name);
+  return (
+    <section className="stack" aria-labelledby="vaults">
+      <h2 id="vaults">
+        {silent.length ? `${list(silent)} ${silent.length === 1 ? "is" : "are"} silent` : "Who runs this archive"}
+      </h2>
+      <p className="quiet">
+        {data.length === 1
+          ? "One vault is running. Others can join it, and then take over if it stops."
+          : "These vaults share the archive. If one stops, the others go on. One at a time also leads, which means that it checks and repairs the copies."}
+      </p>
+      <Wide label="Vaults">
+        <table className="table stacks">
+          <thead>
+            <tr>
+              <th scope="col">Vault</th>
+              <th scope="col">State</th>
+              <th scope="col">Running</th>
+              <th scope="col">Part</th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.map((vault) => (
+              <VaultRow key={`${vault.name} ${vault.started_at}`} vault={vault} />
+            ))}
+          </tbody>
+        </table>
+      </Wide>
+    </section>
+  );
+}
+
+function part({ answering, leads }: VaultInfo): string {
+  if (!answering) return "None for now";
+  return leads ? "Leads" : "Ready to take over";
+}
+
+function VaultRow({ vault }: { vault: VaultInfo }) {
+  return (
+    <tr>
+      <th scope="row">
+        <span className="title">{vault.name}</span>
+        {vault.here && <span className="quiet small">Answered you just now</span>}
+      </th>
+      <td data-label="State">
+        <StateMark tone={vault.answering ? "good" : "warn"}>{vault.answering ? "Running" : "Silent"}</StateMark>
+        {!vault.answering && (
+          <span className="quiet small block">
+            Last heard from <Ago at={vault.seen_at} />
+          </span>
+        )}
+      </td>
+      <td data-label="Running">
+        Since <Ago at={vault.started_at} />
+      </td>
+      <td data-label="Part">{part(vault)}</td>
+    </tr>
   );
 }
 

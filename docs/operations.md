@@ -7,6 +7,7 @@ elsewhere.
 | --- | --- | --- |
 | [Demo](#the-demo) | Python 3.11 and Node 22, or Docker | Seeing what it does |
 | [Docker Compose](#docker-compose) | Docker | One computer. Add [HTTPS](#open-it-to-others) and [monitoring](#watch-over-it) for real use |
+| [Three vaults](#three-vaults-that-share-the-archive) | Docker | Going on while one vault is down or being replaced |
 | [Kubernetes](#kubernetes) | A cluster and Helm | A cluster you already have |
 | [Separate machines](#separate-machines) | Several computers | Surviving the loss of a computer |
 
@@ -84,6 +85,39 @@ If the whole computer stops, so does its monitoring. Have something elsewhere ch
 To use a Prometheus of your own, set `AFTERLIFE_METRICS_TOKEN` and let it read `/metrics` with that as the bearer token.
 The rules and the dashboard are in [`deploy/chart/files`](../deploy/chart/files).
 
+### Three vaults that share the archive
+
+```sh
+docker compose -f compose.yaml -f compose.shared.yaml up --build --detach --wait
+```
+
+This runs three vaults behind a balancer, at the same address as before. Any of them can do anything. One leads, which
+means that it checks and repairs the copies. If it stops, another takes over. *Nodes* in the console shows all three.
+
+If the archive had one vault until now, give the others its key first. Stop it, copy the key, then start all three:
+
+```sh
+docker compose stop vault
+docker compose -f compose.yaml -f compose.shared.yaml run --rm --no-deps vault cp /data/vault-key.pem /keys/
+```
+
+To bring in a new version, replace one at a time. Each says that it is leaving, finishes what it was doing, and then
+stops:
+
+```sh
+docker compose -f compose.yaml -f compose.shared.yaml up --detach --wait --no-deps vault      # then vault-2, vault-3
+```
+
+- **This is about the vaults only.** The PostgreSQL server is still one, and if it is down, so is the archive. Here
+  everything also still shares one computer.
+- **On separate machines**, give every vault the same `AFTERLIFE_DATABASE_URL`, `AFTERLIFE_NODES` and key file, a data
+  folder of its own, and a balancer that asks `/readyz`. They need a direct connection to PostgreSQL, because a pooler
+  in transaction mode would lose the locks they rely on.
+- **Commands** such as `afterlife new-key` work while the vaults run. `recover` and `resurrect` need all of them stopped.
+- **Going back to an older version** is refused once a newer one has changed the database.
+- It has not been tried together with `compose.public.yaml` or `compose.monitoring.yaml`, and the Helm chart still runs
+  one vault.
+
 ## Kubernetes
 
 The [Helm](https://helm.sh) chart in [`deploy/chart`](../deploy/chart) runs one vault and five nodes, each node with
@@ -109,7 +143,7 @@ All settings are explained in [`values.yaml`](../deploy/chart/values.yaml). What
 - **Secrets.** The chart makes them at the first install and never changes them. Keep a copy with your recovery key.
   Argo CD, and anything else that only renders the chart, would make new ones each time. Make them yourself there, and
   name them in `nodeSecrets` and, if you use metrics, `metrics.tokenSecret`.
-- **Several vaults** in one cluster work, each as a release with a name of its own. Alerts tell them apart. The node
+- **Several archives** in one cluster work, each as a release with a name of its own. Alerts tell them apart. The node
   `node-1` of the release `archive` is called `archive--node-1`.
 - **Network.** Nodes may answer the vault and nothing else. The vault may reach its nodes and nothing else. If you use
   PostgreSQL or have nodes elsewhere, allow the way there in `networkPolicy.egress`. Your cluster's network has to
@@ -244,6 +278,12 @@ Set as environment variables. A list or an object is written as JSON.
 | `AFTERLIFE_NODES` | required | Names, addresses, zones and secrets of the nodes, as under [Separate machines](#separate-machines) |
 | `AFTERLIFE_DATA` | `data/vault` | The vault's key and scratch space |
 | `AFTERLIFE_DATABASE_URL` | SQLite in the data folder | `postgresql+psycopg://user:password@host/name` |
+| `AFTERLIFE_SHARED` | false | Lets [several vaults](#three-vaults-that-share-the-archive) use the same PostgreSQL database |
+| `AFTERLIFE_INSTANCE` | the computer's name | What to call this vault among those that share |
+| `AFTERLIFE_KEY_FILE` | in the data folder | Where the signing key is. Vaults that share need the same one |
+| `AFTERLIFE_SILENT_AFTER_SECONDS` | 30 | How long a vault may be silent before the others clean up after it. At least 12 |
+| `AFTERLIFE_DRAIN_SECONDS` | 0 | How long to go on after being told to stop, so that a balancer can notice |
+| `AFTERLIFE_STOP_SECONDS` | 3 | How long requests may take to finish after that |
 | `AFTERLIFE_NAME` | `vault.afterlife.local` | Name in signatures. Do not change it later |
 | `AFTERLIFE_POLICIES` | three | Storage policies to offer: `[{"id", "label", "k", "n"}]` |
 | `AFTERLIFE_MAX_UPLOAD` | 512 MB | In bytes |

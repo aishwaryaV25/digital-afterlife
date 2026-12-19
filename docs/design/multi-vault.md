@@ -1,7 +1,7 @@
 # Design: several vaults, one archive
 
-**Status: steps 1 and 2 of 6 are built. The rest is a proposal.** Storing and deleting are now safe without assuming
-that there is one vault, but there still is exactly one, as [architecture.md](../architecture.md) says. Figures marked
+**Status: steps 1 to 5 of 6 are built. Step 6, surviving the loss of the database, is a proposal.** Where the result
+differs from the plan, [What turned out differently](#what-turned-out-differently) says so. Figures marked
 *measured* come from experiments described under [Evidence](#evidence). Figures marked *target* are goals nobody has
 tested.
 
@@ -37,9 +37,9 @@ irreversible act, get it from a check the storage node makes itself.
                               every vault also talks to nodes 1 to 5
 ```
 
-## What assumes one vault today
+## What assumed one vault
 
-| Today, inside one process | With several vaults |
+| Before, inside one process | With several vaults |
 | --- | --- |
 | `Database.claim` refuses a second vault | Membership: each vault holds the same lock in shared mode |
 | `Database._writer`, a thread lock | A PostgreSQL lock held for the length of each write transaction |
@@ -51,6 +51,8 @@ irreversible act, get it from a check the storage node makes itself.
 | `Ledger.publish` treats any refusal as tampering | A node can also answer "I already have more than that" |
 | `Signer.load_or_create` makes a key if there is none | Every vault is given the same key and checks it against the catalogue |
 | `Topics`, browser updates within the process | `LISTEN` / `NOTIFY` between vaults |
+| `Once`, the answers to repeated uploads in memory | The catalogue remembers them. `Once` stays, so that one vault does not store the same file twice at the same time |
+| `Kits`, with its files in the vault's folder and locks in one process | Kits are in the catalogue before any node gets them, and the leader hands them out |
 | `Monitor.last_run` and `nudge` in memory | A row in the catalogue, and a notification |
 | `db.migrate()` at every start | A separate command. A vault refuses to start on a schema it does not know |
 | `Objects` empties its scratch folder at start | Unchanged. Each vault has its own data folder, and `vault.lock` still protects it |
@@ -329,18 +331,32 @@ and change the targets in this document to those results.
 
 ## Order of work
 
-Each step can be merged alone and leaves a working system. Vaults cannot run together until step 4.
+Each step can be merged alone and leaves a working system.
 
 | Step | Contents | Finished when |
 | --- | --- | --- |
 | 1. Nodes (**built**) | Tags, `If-Match`, the "I have more" answer. `/health` lists what a node supports | Old vaults still work with new nodes |
 | 2. Safe deletion (**built**) | Reservations, the new store and delete steps, sweeping late arrivals | All current tests pass with the `Gate` removed |
-| 3. Retries | `Idempotency-Key` in the API, the command line and the console | A vault killed after its commit yields one asset |
-| 4. Sharing | Write lock, membership with a row per running vault, the vault's ID on reservations, leadership, rebuild ownership, `NOTIFY`, a second look after "I have more", key check, `/readyz`, draining, `migrate` | The kill and freeze scenarios pass |
-| 5. Deployment | `compose.shared.yaml` with three vaults and a balancer, the random test in CI, published results | The rolling replacement scenario passes |
+| 3. Retries (**built**) | `Idempotency-Key` in the API, the command line and the console | A vault killed after its commit yields one asset |
+| 4. Sharing (**built**) | Write lock, membership with a row per running vault, the vault's ID on reservations, leadership, rebuild ownership, `NOTIFY`, a second look after "I have more", key check, `/readyz`, draining, `migrate` | The kill and freeze scenarios pass |
+| 5. Deployment (**built**) | `compose.shared.yaml` with three vaults and a balancer, the random test in CI, published results | The rolling replacement scenario passes |
 | 6. Database failover | Synchronous standby, timeline check, read-only mode | The lost commits scenario passes |
 
 Steps 1 to 3 improve the single vault too, so stopping after any of them is not wasted work.
+
+## What turned out differently
+
+| Plan | Built | Why |
+| --- | --- | --- |
+| `afterlife migrate` runs once before a new version | Each vault migrates when it starts, one after the other under the write lock | Nothing to forget. A vault that finds a newer database refuses to start |
+| The table of retries is called `requests` | `attempts` | Visitors' requests for an account took the name |
+| A vault whose clock is 2 seconds off is not ready | Not checked | Nothing relies on it. Who is alive is judged by the database's clock |
+| Notifications are sent inside the transaction | Sent right after it | The code that announces changes already ran there. One that gets lost is made up for by the next look |
+| Recovery kits were not mentioned | Kept in the catalogue, with the recovery key sealed by a key made from the signing key | Any vault can be asked for a new recovery key, and the one that leads hands the kits out |
+| The balancer asks `/readyz`, which writes | It asks whether a write would be allowed, without waiting for a turn | One vault that froze while writing would have made all of them look unready for 10 seconds |
+| Commands run in the vault's folder | In a temporary one | The folder belongs to the running vault |
+
+Not done: cutting one vault off from the nodes only, a long nightly run of the random test, and the Helm chart.
 
 ## Other ways considered
 

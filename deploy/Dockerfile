@@ -27,7 +27,7 @@ RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --no-editable --e
 FROM python AS base
 # Security updates that are newer than the base image. Nothing here installs packages any more.
 RUN apt-get update && apt-get upgrade --yes && rm -rf /var/lib/apt/lists/* && python -m pip uninstall --yes wheel setuptools pip
-RUN useradd --system --uid 10001 --home-dir /data afterlife && install -d -o afterlife -g afterlife -m 0700 /data
+RUN useradd --system --uid 10001 --home-dir /data afterlife && install -d -o afterlife -g afterlife -m 0700 /data /keys
 COPY --from=packages /opt/afterlife /opt/afterlife
 ENV PATH=/opt/afterlife/bin:$PATH PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 USER 10001

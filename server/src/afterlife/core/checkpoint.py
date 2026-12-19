@@ -14,8 +14,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from cryptography.exceptions import InvalidSignature
-from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
 SIGNATURE, COSIGNATURE = 0x01, 0x04
 _DASH = "— "
@@ -172,6 +173,13 @@ class Signer:
         if not isinstance(private, Ed25519PrivateKey):
             raise ValueError("this is not an Ed25519 key")
         return cls(name, kind, private)
+
+    def secret_for(self, purpose: bytes) -> bytes:
+        """A key that only holders of this one can work out. It says nothing about this one."""
+        raw = self._private.private_bytes(
+            serialization.Encoding.Raw, serialization.PrivateFormat.Raw, serialization.NoEncryption()
+        )
+        return HKDF(algorithm=hashes.SHA256(), length=32, salt=None, info=purpose).derive(raw)
 
     def sign(self, checkpoint: Checkpoint) -> Checkpoint:
         return checkpoint.with_signatures(

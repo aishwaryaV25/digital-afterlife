@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import threading
 import time
@@ -13,8 +14,20 @@ from sqlalchemy import delete, func, select, update
 
 from .archive import Archive
 from .config import Settings
-from .db import AccountRequest, Check, Database, Fragment, NodeState, now, stamp
+from .db import (
+    AccountRequest,
+    Attempt,
+    Check,
+    Database,
+    Fragment,
+    NodeState,
+    fact,
+    now,
+    stamp,
+    state_fact,
+)
 from .ledger import Ledger
+from .members import NUDGE, Alone, Members
 from .nodes import Health, NodeRefused, Nodes, Unreachable
 from .objects import Objects, Superseded, Unrecoverable
 from .requests import oldest
@@ -22,6 +35,8 @@ from .requests import oldest
 log = logging.getLogger("afterlife.monitor")
 
 KEEP_CHECKS = timedelta(days=30)
+# Longer than any client goes on trying.
+KEEP_ATTEMPTS = timedelta(days=7)
 EPOCH = "0000"
 
 
@@ -36,10 +51,12 @@ class Monitor:
         archive: Archive,
         changed: Callable[[str], None] = lambda _topic: None,
         on_return: Callable[[], None] = lambda: None,
+        members: Members | None = None,
     ) -> None:
         self._settings, self._db, self._nodes = settings, db, nodes
         self._ledger, self._objects, self._archive, self._changed = ledger, objects, archive, changed
         self._on_return = on_return
+        self._members = members or Alone()
         self._wake = threading.Event()
         self._stopping = False
         self._working = threading.Lock()
@@ -59,13 +76,17 @@ class Monitor:
 
     def nudge(self) -> None:
         """Ask for a round soon, for example after a read came across a bad copy."""
-        self._wake.set()
+        if self._members.leads:
+            self._wake.set()
+        else:
+            self._members.tell(NUDGE)
 
     def _run(self) -> None:
         while not self._stopping:
             self._wake.clear()
             try:
-                self.tick()
+                if self._members.leads:
+                    self.tick()
             except Exception:
                 # One bad round must not end monitoring.
                 log.exception("monitoring round failed")
@@ -75,7 +96,10 @@ class Monitor:
         """One full round. Also what the Check now button runs."""
         with self._working:
             started = time.perf_counter()
-            self._db.renew_claim()
+            if self._members.shared:
+                self._members.bury()
+            else:
+                self._db.renew_claim()
             self.poll_nodes()
             checked = self._objects.audit(*self._due(check_everything))
             repaired = self._repair_all()
@@ -101,8 +125,19 @@ class Monitor:
                 "duration_ms": round((time.perf_counter() - started) * 1000),
             }
             self.last_run = result
+            if self._members.shared:
+                with self._db.write() as session:
+                    state_fact(session, "last_round", json.dumps(result))
         self._changed("monitor")
         return result
+
+    def last_round(self) -> dict[str, Any] | None:
+        """The newest round of any vault."""
+        if not self._members.shared:
+            return self.last_run
+        with self._db.read() as session:
+            kept = fact(session, "last_round")
+        return json.loads(kept) if kept else None
 
     def _due(self, everything: bool) -> tuple[int, str]:
         """How many fragments to check this round, and how old a check has to be to count as due."""
@@ -131,6 +166,7 @@ class Monitor:
         what a visitor wrote goes when their request has run out."""
         with self._db.write() as session:
             session.execute(delete(Check).where(Check.at < stamp(datetime.now(UTC) - KEEP_CHECKS)))
+            session.execute(delete(Attempt).where(Attempt.at < stamp(datetime.now(UTC) - KEEP_ATTEMPTS)))
             session.execute(delete(AccountRequest).where(AccountRequest.created_at <= oldest()))
 
     # --- nodes --------------------------------------------------------------------------------------
@@ -146,19 +182,27 @@ class Monitor:
                 .where(NodeState.name.not_in(names), NodeState.up)
                 .values(up=False, since=now())
             )
+        with self._db.read() as session:
+            before = {state.name: state.witnessed for state in session.scalars(select(NodeState))}
         results = self._nodes.each(lambda name: self._nodes[name].health(), names)
         returned = [
             name
             for name, result in zip(names, results, strict=True)
-            if self._record(name, None if isinstance(result, (Unreachable, NodeRefused)) else result)
+            if self._record(
+                name, None if isinstance(result, (Unreachable, NodeRefused)) else result, before.get(name)
+            )
         ]
         for name in returned:
             self._objects.audit(1_000_000, "9999", node=name)
         if returned:
             self._on_return()
 
-    def _record(self, name: str, health: Health | None) -> bool:
-        """Store what a node said. True if it has just come back."""
+    def _record(self, name: str, health: Health | None, witnessed: int | None = None) -> bool:
+        """Store what a node said. True if it has just come back.
+
+        `witnessed` is how far it was known to have come before it was asked. If it has signed more since,
+        what it said about its history is out of date.
+        """
         with self._db.write() as session:
             state = session.get(NodeState, name)
             first_contact = state is None or state.verifier is None
@@ -180,7 +224,8 @@ class Monitor:
             state.last_seen = now()
             state.blobs, state.bytes = health.blobs, health.bytes
             state.disk_free, state.disk_total = health.disk_free, health.disk_total
-            if health.ledger_size < state.witnessed:
+            moved_on = witnessed is not None and state.witnessed != witnessed
+            if health.ledger_size < state.witnessed and not moved_on:
                 # It lost part of its ledger. Offer it again from where it really is.
                 state.witnessed = health.ledger_size
             if first_contact:

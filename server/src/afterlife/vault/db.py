@@ -12,6 +12,7 @@ from typing import Any
 
 from alembic import command
 from alembic.config import Config
+from alembic.util import CommandError
 from sqlalchemy import (
     BigInteger,
     CheckConstraint,
@@ -24,6 +25,7 @@ from sqlalchemy import (
     UniqueConstraint,
     create_engine,
     event,
+    select,
     text,
 )
 from sqlalchemy.exc import DBAPIError
@@ -218,6 +220,8 @@ class Reservation(Base):
     node: Mapped[str] = mapped_column(String(63), primary_key=True)
     sha256: Mapped[str] = mapped_column(Digest, primary_key=True)
     object_id: Mapped[str] = mapped_column(Id, index=True)
+    # The vault that runs the job. Once that is gone, so is the job.
+    vault: Mapped[str | None] = mapped_column(Id)
 
     __table_args__ = (Index("reservations_by_copy", "node", "sha256"),)
 
@@ -260,6 +264,8 @@ class Rebuild(Base):
     expected_sha256: Mapped[str | None] = mapped_column(Digest)
     stdout_sha256: Mapped[str | None] = mapped_column(Digest)
     python_version: Mapped[str | None] = mapped_column(String(32))
+    # The vault that runs it.
+    vault: Mapped[str | None] = mapped_column(Id)
 
     __table_args__ = (
         CheckConstraint(
@@ -310,21 +316,98 @@ class Head(Base):
     at: Mapped[str] = mapped_column(Time, default=now)
 
 
+class Attempt(Base):
+    """What became of an upload, for a client that never got the answer and sends it again."""
+
+    __tablename__ = "attempts"
+
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    key_sha256: Mapped[str] = mapped_column(Digest, primary_key=True)
+    # Covers the file and everything that was said about it. The same key for something else is a mistake.
+    fingerprint: Mapped[str] = mapped_column(Digest)
+    asset_id: Mapped[str] = mapped_column(Id)
+    number: Mapped[int]
+    at: Mapped[str] = mapped_column(Time, default=now, index=True)
+
+
+class Member(Base):
+    """A vault that runs on this catalogue, while there can be several. See members.py."""
+
+    __tablename__ = "vaults"
+
+    id: Mapped[str] = mapped_column(Id, primary_key=True)
+    name: Mapped[str] = mapped_column(String(80))
+    started_at: Mapped[str] = mapped_column(Time)
+    seen_at: Mapped[str] = mapped_column(Time)
+    leads: Mapped[bool]
+
+
+class Fact(Base):
+    """Something that several vaults have to agree on, and a single one keeps in its folder or in memory."""
+
+    __tablename__ = "facts"
+
+    name: Mapped[str] = mapped_column(String(32), primary_key=True)
+    body: Mapped[str] = mapped_column(Text)
+
+
+class KitFile(Base):
+    """A recovery kit, sealed. Several vaults keep them here, so that all of them know which is the newest."""
+
+    __tablename__ = "kits"
+
+    name: Mapped[str] = mapped_column(String(120), primary_key=True)
+    body: Mapped[bytes] = mapped_column(LargeBinary)
+
+
+def fact(session: Session, name: str) -> str | None:
+    return session.scalar(select(Fact.body).where(Fact.name == name))
+
+
+def state_fact(session: Session, name: str, body: str) -> None:
+    session.merge(Fact(name=name, body=body))
+
+
 # Identify this program among the users of a PostgreSQL server's advisory locks. The vault that owns the
-# catalogue holds CLAIM. Every transaction that writes shares WRITING while it runs.
+# catalogue holds CLAIM, and several that share it all hold it in shared mode, so neither kind can join the
+# other. Every transaction that writes holds WRITING while it runs: in shared mode where there is one vault,
+# and alone where there are several, which puts all their writes in one order. Whoever has LEADER does the
+# background work, and whoever has FILLING puts the sample content in.
 CLAIM = int.from_bytes(b"dapvault", "big") >> 1
-WRITING = CLAIM + 1
+WRITING, LEADER, FILLING = CLAIM + 1, CLAIM + 2, CLAIM + 3
+
+# Of a vault that shares the catalogue. A process that froze keeps its connections, because the operating
+# system goes on answering for it, so it takes these to free what it holds.
+SILENT_HOLDER = "10s"
+SILENT_WRITER = "10s"
+LONGEST_QUEUE = "15s"
+
+
+class Unavailable(RuntimeError):
+    """The catalogue cannot be used in the way that was asked for."""
 
 
 class Database:
-    """One vault process owns the catalogue, so a lock is enough to order writers.
+    """Puts everything that writes in one order, which all the code here relies on.
+
+    While one vault process owns the catalogue, a lock inside it is enough. Several that share it also take a
+    lock in the database.
 
     Nothing slow happens inside a write: network calls are made before or after, never during.
     """
 
-    def __init__(self, url: str) -> None:
+    def __init__(self, url: str, *, shared: bool = False) -> None:
         sqlite = url.startswith("sqlite")
+        if shared and sqlite:
+            raise Unavailable("only PostgreSQL can be shared by several vaults")
+        self.shared = shared
         options: dict[str, Any] = {"connect_args": {"timeout": 15}} if sqlite else {"pool_pre_ping": True}
+        if shared:
+            # READ COMMITTED on purpose. With a stricter level a writer would look at the catalogue as it was
+            # before it waited for its turn.
+            options["isolation_level"] = "READ COMMITTED"
+            limits = f"-c idle_in_transaction_session_timeout={SILENT_WRITER} -c lock_timeout={LONGEST_QUEUE}"
+            options["connect_args"] = {"options": limits}
         self.engine = create_engine(url, **options)
         if sqlite:
             event.listen(self.engine, "connect", _prepare_sqlite)
@@ -334,6 +417,7 @@ class Database:
         self._claim: Connection | None = None
         self._holder: int | None = None
         self._disowned = False
+        self._alone = not shared
 
     @contextmanager
     def read(self) -> Iterator[Session]:
@@ -355,35 +439,63 @@ class Database:
 
         The connection that holds the claim can drop without anyone noticing at first. Another vault can then
         take it, but waits for WRITING before it starts, and so for every transaction that got past this.
+
+        Where several share the catalogue, this is also where each waits for its turn to write.
         """
-        session.execute(text("SELECT pg_advisory_xact_lock_shared(:key)"), {"key": WRITING})
-        held = session.scalar(
-            text(
-                "SELECT EXISTS (SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND granted "
-                "AND pid = :pid AND (classid::bigint << 32) | objid::bigint = :key)"
-            ),
-            {"pid": self._holder, "key": CLAIM},
-        )
-        if not held:
+        wait = "pg_advisory_xact_lock" if self.shared else "pg_advisory_xact_lock_shared"
+        session.execute(text(f"SELECT {wait}(:key)"), {"key": WRITING})
+        if not self._holds(session):
             raise AlreadyRunning("this vault lost its hold on the catalogue and has stopped writing")
 
-    def claim(self) -> None:
+    def _holds(self, session: Session) -> bool:
+        return bool(
+            session.scalar(
+                text(
+                    "SELECT EXISTS (SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND granted "
+                    "AND pid = :pid AND (classid::bigint << 32) | objid::bigint = :key)"
+                ),
+                {"pid": self._holder, "key": CLAIM},
+            )
+        )
+
+    def ready(self) -> bool:
+        """Whether a write could work now. Does not wait for a turn, so one slow writer stops nobody."""
+        if self._disowned:
+            return False
+        with self._sessions() as session:
+            if self._holder is None:
+                return session.scalar(text("SELECT 1")) == 1
+            # A server that only follows another would let this vault in, and then refuse what it writes.
+            return self._holds(session) and not session.scalar(text("SELECT pg_is_in_recovery()"))
+
+    def claim(self, *, alone: bool = False) -> None:
         """Refuse to share a catalogue with another vault, wherever that one keeps its other files.
 
         SQLite gets a lock file beside the database. PostgreSQL gets an advisory lock, which lasts as long as
-        the connection that took it.
+        the connection that took it. Vaults that are meant to share it only refuse those that are not. One
+        of them can still ask for it `alone`, if it has to be the only one for a while.
         """
         if self.engine.dialect.name == "sqlite":
             if self.engine.url.database:
                 self._file = OnlyOne(Path(self.engine.url.database).with_suffix(".lock"))
             return
         connection = self.engine.connect().execution_options(isolation_level="AUTOCOMMIT")
-        if not connection.scalar(text("SELECT pg_try_advisory_lock(:key)"), {"key": CLAIM}):
+        self._alone = alone or not self.shared
+        if self.shared:
+            connection.execute(text(f"SET idle_session_timeout = '{SILENT_HOLDER}'"))
+        attempt = "pg_try_advisory_lock" if self._alone else "pg_try_advisory_lock_shared"
+        if not connection.scalar(text(f"SELECT {attempt}(:key)"), {"key": CLAIM}):
+            connection.invalidate()
             connection.close()
-            raise AlreadyRunning("another vault is already using this database")
+            raise AlreadyRunning(
+                "another vault is already using this database"
+                if self._alone
+                else "a vault that does not share this database is already using it"
+            )
         # Whatever the previous owner was still writing has to be finished first.
-        connection.execute(text("SELECT pg_advisory_lock(:key)"), {"key": WRITING})
-        connection.execute(text("SELECT pg_advisory_unlock(:key)"), {"key": WRITING})
+        if not self.shared:
+            connection.execute(text("SELECT pg_advisory_lock(:key)"), {"key": WRITING})
+            connection.execute(text("SELECT pg_advisory_unlock(:key)"), {"key": WRITING})
         self._holder = connection.scalar(text("SELECT pg_backend_pid()"))
         self._claim = connection
 
@@ -401,13 +513,49 @@ class Database:
                 self._claim.close()
                 self._claim = None
         # If the server is still away this raises, and the next round tries again.
-        self.claim()
+        self.claim(alone=self._alone)
         self._disowned = False
 
+    @property
+    def held(self) -> Connection:
+        """The connection that holds the claim. For the thread that calls renew_claim, and nobody else."""
+        if self._claim is None:
+            raise AlreadyRunning("this vault has no hold on the catalogue")
+        return self._claim
+
+    def notify(self, channel: str, message: str) -> None:
+        with self.engine.connect().execution_options(isolation_level="AUTOCOMMIT") as connection:
+            connection.execute(
+                text("SELECT pg_notify(:channel, :message)"), {"channel": channel, "message": message}
+            )
+
+    @contextmanager
+    def one_at_a_time(self, key: int) -> Iterator[None]:
+        """For something that takes longer than a write may, and that only one vault should do."""
+        if not self.shared:
+            yield
+            return
+        with self.engine.connect().execution_options(isolation_level="AUTOCOMMIT") as connection:
+            connection.execute(text("SET lock_timeout = 0"))
+            connection.execute(text("SELECT pg_advisory_lock(:key)"), {"key": key})
+            try:
+                yield
+            finally:
+                connection.invalidate()  # Gives up the lock, and the setting with it.
+
     def migrate(self) -> None:
-        """Create the catalogue, or bring an older one up to date."""
+        """Create the catalogue, or bring an older one up to date.
+
+        Vaults that start together do this one after the other, and all but the first find it done.
+        """
         with self.engine.begin() as connection:
-            command.upgrade(self.migrations(connection), "head")
+            if self.shared:
+                connection.execute(text("SET LOCAL lock_timeout = 0"))
+                connection.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": WRITING})
+            try:
+                command.upgrade(self.migrations(connection), "head")
+            except CommandError as error:
+                raise Unavailable(f"a newer version has changed this database ({error})") from error
 
     @staticmethod
     def migrations(connection: Connection) -> Config:
@@ -419,7 +567,7 @@ class Database:
     def close(self) -> None:
         if self._claim is not None:
             with suppress(DBAPIError):
-                self._claim.execute(text("SELECT pg_advisory_unlock(:key)"), {"key": CLAIM})
+                self._claim.execute(text("SELECT pg_advisory_unlock_all()"))
             self._claim.close()
         self.engine.dispose()
         if self._file:

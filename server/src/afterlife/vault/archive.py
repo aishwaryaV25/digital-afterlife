@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 import unicodedata
 from collections.abc import Callable
@@ -23,6 +24,7 @@ from afterlife.formats.identify import identifier
 from .config import Settings
 from .db import (
     Asset,
+    Attempt,
     Database,
     Deletion,
     Event,
@@ -50,6 +52,14 @@ class Rejected(ValueError):
     """What was submitted cannot be accepted. The message is written for the person who submitted it."""
 
 
+class OtherAttempt(Rejected):
+    """The same key was used for a different upload."""
+
+
+class _Done(Exception):
+    """Another try of the same upload got there first."""
+
+
 class NotFound(Exception):
     """Missing, or not theirs to know about. Callers must not say which."""
 
@@ -69,6 +79,13 @@ class Submission:
     declared_sha256: str = ""
     policy_id: str = ""
     related: list[dict[str, str]] = field(default_factory=list)
+
+    def fingerprint(self, asset_id: str | None) -> str:
+        """The same for another try of the same upload, and for nothing else."""
+        said = [self.title, self.description, self.note, self.source, self.declared_sha256, self.policy_id]
+        links = [[link["asset"], link.get("relation", "")] for link in self.related]
+        whole = [asset_id, self.filename, self.sha256, self.size, said, links]
+        return hashlib.sha256(json.dumps(whole).encode()).hexdigest()
 
 
 class Receipt(NamedTuple):
@@ -152,15 +169,52 @@ class Archive:
 
     # --- taking in ----------------------------------------------------------------------------------
 
-    def ingest(self, user: User, submission: Submission, asset_id: str | None = None) -> Receipt:
-        """Preserve a file as a new asset, or as the next version of an existing one."""
-        try:
-            return self._ingest(user, submission, asset_id)
-        except Superseded:
-            # Nothing was recorded, so this cannot add the file twice.
-            return self._ingest(user, submission, asset_id)
+    def ingest(
+        self, user: User, submission: Submission, asset_id: str | None = None, attempt: str | None = None
+    ) -> Receipt:
+        """Preserve a file as a new asset, or as the next version of an existing one.
 
-    def _ingest(self, user: User, submission: Submission, asset_id: str | None) -> Receipt:
+        A client that may have to send it again gives the same `attempt` each time. Once one of them has been
+        recorded, the others only get its result. It does not matter which vault they reach, or whether the
+        first one was still there to answer.
+        """
+        key = hashlib.sha256(attempt.encode()).hexdigest() if attempt else None
+        again = False
+        while True:
+            if key and (done := self._earlier(user, key, submission, asset_id)):
+                return done
+            try:
+                return self._ingest(user, submission, asset_id, key)
+            except _Done:
+                continue
+            except Superseded:
+                # Nothing was recorded, so this cannot add the file twice.
+                if again:
+                    raise
+                again = True
+
+    def _earlier(self, user: User, key: str, submission: Submission, asset_id: str | None) -> Receipt | None:
+        with self._db.read() as session:
+            found = session.get(Attempt, (user.id, key))
+            if found is None:
+                return None
+            if found.fingerprint != submission.fingerprint(asset_id):
+                raise OtherAttempt("This Idempotency-Key was already used for a different upload.")
+            version = session.get(Version, (found.asset_id, found.number))
+            manifest = version.manifest if version and version.object_id else b""
+        # Whoever recorded it may not have got as far as this.
+        return self._hand_out(found.asset_id, found.number, manifest)
+
+    def _hand_out(self, asset_id: str, number: int, manifest: bytes) -> Receipt:
+        """Give the nodes what they need to bring a version back without the catalogue."""
+        holders = self._send_manifest(hashlib.sha256(manifest).hexdigest(), manifest) if manifest else 0
+        witnessed = self._ledger.publish()
+        self._changed("assets")
+        return Receipt(asset_id, number, witnessed and holders >= self._settings.quorum)
+
+    def _ingest(
+        self, user: User, submission: Submission, asset_id: str | None, key: str | None = None
+    ) -> Receipt:
         filename = clean_filename(submission.filename)
         if submission.size == 0:
             raise Rejected("This file is empty, so there is nothing to preserve.")
@@ -194,6 +248,8 @@ class Archive:
             )
             with self._db.write() as session:
                 held = self._objects.commit(session, stored)
+                if key and session.get(Attempt, (user.id, key)):
+                    raise _Done
                 if asset_id:
                     asset = self.get(session, user, asset_id, manage=True)
                     if asset.withdrawn_at:
@@ -285,11 +341,19 @@ class Archive:
                     # Only what this upload confirmed. Anything more would show the content was here before.
                     nodes=stored.nodes,
                 )
+                if key:
+                    fingerprint = submission.fingerprint(asset_id)
+                    session.add(
+                        Attempt(
+                            user_id=user.id,
+                            key_sha256=key,
+                            fingerprint=fingerprint,
+                            asset_id=asset.id,
+                            number=number,
+                        )
+                    )
                 created = asset.id
-        holders = self._send_manifest(manifest_sha256, manifest)
-        witnessed = self._ledger.publish()
-        self._changed("assets")
-        return Receipt(created, number, witnessed and holders >= self._settings.quorum)
+        return self._hand_out(created, number, manifest)
 
     @staticmethod
     def _next_version(session: Session, asset_id: str) -> tuple[int, dict[str, Any]]:

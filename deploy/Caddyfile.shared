@@ -1,0 +1,35 @@
+# Sends people to whichever vaults are ready.
+
+{
+	# Nobody can change this setup over the network.
+	admin off
+	auto_https off
+}
+
+:8400 {
+	header -Server
+
+	# For the monitoring only, which asks each vault directly.
+	respond /metrics 404
+
+	reverse_proxy vault:8400 vault-2:8400 vault-3:8400 {
+		lb_policy least_conn
+
+		# A vault says here when it is about to stop, or has lost its catalogue. One that is frozen says nothing.
+		health_uri /readyz
+		health_interval 2s
+		health_timeout 2s
+
+		# If one refuses a connection, try another. What was already sent to one is only sent again if it changes
+		# nothing. An upload that breaks off is for the sender to repeat, with the same Idempotency-Key.
+		lb_try_duration 10s
+		lb_try_interval 250ms
+		fail_duration 5s
+
+		transport http {
+			dial_timeout 2s
+			# Storing a large file takes a while before there is an answer.
+			response_header_timeout 2m
+		}
+	}
+}

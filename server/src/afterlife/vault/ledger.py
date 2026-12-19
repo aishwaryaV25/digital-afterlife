@@ -7,6 +7,7 @@ import secrets
 import threading
 from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -24,6 +25,8 @@ log = logging.getLogger("afterlife.ledger")
 GENESIS = "0" * 64
 BATCH = 2000
 WITNESSES = "witnesses.changed"
+CORRECTIONS = 20
+TURNS = 5
 
 
 def count_unrecovered(session: Session) -> int:
@@ -48,6 +51,13 @@ def unrecovered(session: Session) -> list[dict[str, Any]]:
     known = {(row.asset_id, row.number) for row in session.execute(select(Version.asset_id, Version.number))}
     entries = map(canonical.decode, session.scalars(select(Event.entry).where(added).order_by(Event.seq)))
     return [entry for entry in entries if (entry["asset"], entry["data"]["version"]) not in known]
+
+
+@dataclass(frozen=True)
+class Ahead:
+    """A node holds, or wants, more history than it was offered."""
+
+    size: int
 
 
 class Ledger:
@@ -269,28 +279,38 @@ class Ledger:
         """
         needed = self.size()
         with self._publishing:
-            witnessed = self.witnessed_head()
-            if witnessed and witnessed.size >= needed and not self._any_behind(witnessed.size):
-                return True
-            head = self.head()
-            if head.size == 0:
-                return True
-            with self._db.write() as session:
-                if session.get(Head, head.size) is None:
-                    session.add(Head(size=head.size, text=head.text()))
-                behind = {
-                    state.name: state.witnessed
-                    for state in session.scalars(select(NodeState).where(NodeState.up))
-                    if state.name in self._nodes and (state.witnessed < head.size or state.complaint)
-                }
-            names = list(behind)
-            results = self._nodes.each(
-                lambda name: self._offer(self._nodes[name], behind[name], head.size), names
-            )
-            for name, result in zip(names, results, strict=True):
-                self._record(name, head.size, result)
-            with self._db.read() as session:
-                return session.get_one(Head, head.size).witnesses >= self._quorum
+            for _ in range(TURNS):
+                results = self._publish_once(needed)
+                witnessed = self.witnessed_head()
+                if witnessed and witnessed.size >= needed:
+                    return True
+                # Another vault was publishing as well, and the nodes signed some of each. Offer the newest.
+                if not any(isinstance(result, Ahead) for result in results):
+                    break
+            return self.size() == 0
+
+    def _publish_once(self, needed: int) -> list[Any]:
+        witnessed = self.witnessed_head()
+        if witnessed and witnessed.size >= needed and not self._any_behind(witnessed.size):
+            return []
+        head = self.head()
+        if head.size == 0:
+            return []
+        with self._db.write() as session:
+            if session.get(Head, head.size) is None:
+                session.add(Head(size=head.size, text=head.text()))
+            behind = {
+                state.name: state.witnessed
+                for state in session.scalars(select(NodeState).where(NodeState.up))
+                if state.name in self._nodes and (state.witnessed < head.size or state.complaint)
+            }
+        names = list(behind)
+        results = self._nodes.each(
+            lambda name: self._offer(self._nodes[name], behind[name], head.size), names
+        )
+        for name, result in zip(names, results, strict=True):
+            self._record(name, head.size, result)
+        return results
 
     def publish_soon(self, patience: float = 10.0) -> bool:
         """The same for someone whose answer must not get lost, such as a key that is shown only once.
@@ -317,12 +337,15 @@ class Ledger:
             )
             return [row.decode("utf-8") for row in rows]
 
-    def _offer(self, node: NodeClient, start: int, size: int) -> str | None:
+    def _offer(self, node: NodeClient, start: int, size: int) -> str | Ahead | None:
         """Bring one node up to date, in batches, letting it say where it really is.
 
-        Returns its cosignature, or None if it holds or wants more history than there is.
+        Returns its cosignature, or Ahead if it holds more than this, or None if it wants more.
+
+        It may correct the starting point again, because another vault can be bringing it up to date as well.
+        Each time it has to be further along.
         """
-        corrected = False
+        corrected, corrections = -1, 0
         while True:
             end = min(size, start + BATCH)
             try:
@@ -336,17 +359,20 @@ class Ledger:
                 )
             except NodeRefused as refusal:
                 held = refusal.body.get("size")
-                if refusal.status != 409 or corrected or type(held) is not int or held < 0:
+                corrections += 1
+                if refusal.status != 409 or type(held) is not int or held <= corrected:
                     raise
+                if corrections > CORRECTIONS:
+                    raise Unreachable(f"{node.name}: keeps changing its mind") from refusal
                 if held > size:
-                    return None
-                start, corrected = held, True
+                    return Ahead(held)
+                start = corrected = held
                 continue
             if end == size:
                 return answer.cosignature
             start = end
 
-    def _record(self, name: str, size: int, result: str | Unreachable | NodeRefused | None) -> None:
+    def _record(self, name: str, size: int, result: str | Ahead | Unreachable | NodeRefused | None) -> None:
         if isinstance(result, Unreachable):
             return
         with self._db.write() as session:
@@ -354,7 +380,13 @@ class Ledger:
             if isinstance(result, NodeRefused):
                 state.complaint = str(result)
                 return
-            if result is None:
+            if isinstance(result, Ahead):
+                # Look again. Another vault may have added to the history since, and published it already.
+                # That vault also records what this node signed.
+                newest = session.scalar(select(func.max(Event.seq)))
+                if newest is not None and newest + 1 >= result.size:
+                    return
+            if result is None or isinstance(result, Ahead):
                 state.complaint = "this node signed a longer history than this vault now has"
                 return
             head = session.get_one(Head, size)
@@ -368,7 +400,8 @@ class Ledger:
                 return
             others = tuple(signature for signature in checkpoint.signatures if signature[0] != key.name)
             checkpoint = Checkpoint(checkpoint.origin, checkpoint.size, checkpoint.root, (*others, offered))
-            state.witnessed, state.complaint = size, None
+            # Another vault may have got further with this node while the answer was on its way.
+            state.witnessed, state.complaint = max(state.witnessed, size), None
             session.flush()
             # A node that has been retired may have signed this too, but no longer counts towards the quorum.
             states = [state for state in session.scalars(select(NodeState)) if state.name in self._nodes]

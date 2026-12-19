@@ -19,6 +19,7 @@ import type {
   Recovery,
   SealedEvent,
   Trust,
+  VaultInfo,
 } from "./api";
 import { ApiError, get } from "./api";
 import { fromText } from "./lib/events";
@@ -51,6 +52,12 @@ export const me = queryOptions({
 
 export const overview = queryOptions({ queryKey: ["overview"], queryFn: () => get<Overview>("/overview") });
 export const nodes = queryOptions({ queryKey: ["nodes"], queryFn: () => get<NodeInfo[]>("/nodes") });
+/** Empty if there is only one. A vault that froze says nothing, so this has to be asked for again and again. */
+export const vaults = queryOptions({
+  queryKey: ["vaults"],
+  queryFn: () => get<VaultInfo[]>("/vaults"),
+  refetchInterval: ({ state }) => (state.data?.length ? 10_000 : false),
+});
 export const placement = queryOptions({ queryKey: ["placement"], queryFn: () => get<Placement>("/placement") });
 export const recovery = queryOptions({ queryKey: ["recovery"], queryFn: () => get<Recovery>("/recovery") });
 export const people = queryOptions({ queryKey: ["people"], queryFn: () => get<Person[]>("/people") });
@@ -112,7 +119,7 @@ export function useMe(): Me {
 
 const ABOUT_ASSETS = ["assets", "asset", "history", "overview", "ledger", "placement"];
 const STALE: Record<string, string[]> = {
-  hello: [...ABOUT_ASSETS, "nodes", "rebuilds", "recovery", "people", "requests"],
+  hello: [...ABOUT_ASSETS, "nodes", "rebuilds", "recovery", "people", "requests", "vaults"],
   people: ["people"],
   requests: ["requests"],
   rebuilds: ["rebuilds", "history", "ledger"],
@@ -120,6 +127,7 @@ const STALE: Record<string, string[]> = {
   nodes: ["nodes", "overview", "assets", "asset", "ledger", "placement"],
   monitor: [...ABOUT_ASSETS, "nodes"],
   recovery: ["recovery", "ledger"],
+  vaults: ["vaults"],
 };
 
 export function refresh(...topics: string[]): void {

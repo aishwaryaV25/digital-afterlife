@@ -1,0 +1,64 @@
+# Three vaults that share one archive, behind a balancer. People go on working while one of them is gone, frozen or
+# being replaced.
+#
+#   docker compose -f compose.yaml -f compose.shared.yaml up --build --detach --wait
+#
+# The catalogue is still one PostgreSQL server, and everything here still runs on one computer. This is about the
+# vaults only. An archive that was run by one vault needs its key moved first: see docs/operations.md.
+
+x-shared: &shared
+  AFTERLIFE_SHARED: "true"
+  # They sign with the same key, because the nodes follow only one.
+  AFTERLIFE_KEY_FILE: /keys/vault-key.pem
+  # Longer than the balancer needs to notice that one is leaving.
+  AFTERLIFE_DRAIN_SECONDS: "6"
+  AFTERLIFE_STOP_SECONDS: "15"
+
+services:
+  vault:
+    # Only the balancer can reach them.
+    ports: !reset []
+    stop_grace_period: 30s
+    volumes: ["keys:/keys"]
+    environment: { <<: *shared, AFTERLIFE_INSTANCE: vault-1 }
+
+  vault-2:
+    extends: { file: compose.yaml, service: vault }
+    build: !reset null
+    ports: !reset []
+    stop_grace_period: 30s
+    volumes: !override ["vault-2:/data", "keys:/keys"]
+    environment: { <<: *shared, AFTERLIFE_INSTANCE: vault-2 }
+
+  vault-3:
+    extends: { file: compose.yaml, service: vault }
+    build: !reset null
+    ports: !reset []
+    stop_grace_period: 30s
+    volumes: !override ["vault-3:/data", "keys:/keys"]
+    environment: { <<: *shared, AFTERLIFE_INSTANCE: vault-3 }
+
+  balancer:
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    # The program in this image is marked as needing it, and does not start without.
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    networks: [front]
+    ports: ["127.0.0.1:${AFTERLIFE_PORT:-8400}:8400"]
+    volumes: ["./deploy/Caddyfile.shared:/etc/caddy/Caddyfile:ro"]
+    tmpfs: [/data, /config]
+    depends_on:
+      vault: { condition: service_healthy }
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, "http://127.0.0.1:8400/healthz"]
+      interval: 10s
+      start_period: 30s
+      start_interval: 1s
+
+volumes:
+  keys:
+  vault-2:
+  vault-3:

@@ -44,12 +44,13 @@ from .db import (
     stamp,
 )
 from .ledger import Ledger, unrecovered
+from .members import Alone, Members
 from .nodes import NodeRefused, Nodes, Unreachable
 
 log = logging.getLogger("afterlife.objects")
 
 DELETIONS_AT_ONCE = 100
-PUT_ATTEMPTS = 3
+PUT_ATTEMPTS = 5
 # An object that no version needs and that nobody is working on: what a failed upload leaves behind.
 ABANDONED = ~Object.committed, ~exists().where(Reservation.object_id == Object.id)
 
@@ -109,9 +110,16 @@ class Stored:
 
 class Objects:
     def __init__(
-        self, db: Database, nodes: Nodes, ledger: Ledger, scratch: Path, relocate_after: float
+        self,
+        db: Database,
+        nodes: Nodes,
+        ledger: Ledger,
+        scratch: Path,
+        relocate_after: float,
+        members: Members | None = None,
     ) -> None:
         self._db, self._nodes, self._ledger = db, nodes, ledger
+        self._members = members or Alone()
         self._relocate_after = timedelta(seconds=relocate_after)
         self._scratch = scratch
         shutil.rmtree(scratch, ignore_errors=True)
@@ -129,6 +137,8 @@ class Objects:
     @contextmanager
     def locked(self, sha256: str) -> Iterator[None]:
         """Serialise everything that changes where one piece of content lives.
+
+        This only saves doing things twice. It does not reach other vaults, and nothing is safe because of it.
 
         Archive also locks asset IDs here. Take an asset before any content, and content in sorted order.
         """
@@ -205,11 +215,9 @@ class Objects:
         finally:
             self._active.discard(job)
 
-    @staticmethod
-    def _reserve(session: Session, job: str, object_id: str, copies: Iterable[tuple[str, str]]) -> None:
-        session.add_all(
-            Reservation(job=job, node=node, sha256=sha256, object_id=object_id) for node, sha256 in copies
-        )
+    def _reserve(self, session: Session, job: str, object_id: str, copies: Iterable[tuple[str, str]]) -> None:
+        mine = {"job": job, "object_id": object_id, "vault": self._members.id}
+        session.add_all(Reservation(node=node, sha256=sha256, **mine) for node, sha256 in copies)
 
     @staticmethod
     def _confirm(session: Session, job: str, reserved: int) -> None:
@@ -228,12 +236,23 @@ class Objects:
             session.delete(held)
 
     def _drop_dead_reservations(self) -> None:
-        """Only one vault can write to the catalogue, so a job this one does not know has died."""
+        """A vault knows its own jobs. Those of another have died if that vault is gone.
+
+        That can be a mistake, if the vault was only slow. It then finds its reservations gone, and starts
+        again without having recorded anything.
+        """
         with self._db.read() as session:
-            jobs = set(session.scalars(select(Reservation.job).distinct()))
-        if jobs - self._active:
+            jobs = session.execute(select(Reservation.job, Reservation.vault).distinct()).all()
+            living = self._members.living(session) if jobs else None
+        dead = {
+            job
+            for job, vault in jobs
+            if job not in self._active
+            and (living is None or vault == self._members.id or vault not in living)
+        }
+        if dead:
             with self._db.write() as session:
-                self._finish(session, jobs - self._active)
+                self._finish(session, dead)
 
     # --- writing ------------------------------------------------------------------------------------
 
@@ -311,7 +330,8 @@ class Objects:
 
         A deletion that was decided before the reservation may reach the node while it is still receiving
         this. The node then follows the later request and refuses this one, so it has to be sent again. There
-        is at most one such deletion on its way from a vault, and no new one is decided after the reservation.
+        is at most one such deletion on its way from each vault, and no new one is decided after the
+        reservation.
         """
         for attempt in range(PUT_ATTEMPTS):
             try:

@@ -31,7 +31,6 @@ from .kit import (
     key_from,
     open_kit,
     read_key,
-    remember,
     write_secret,
 )
 from .nodes import NodeClient, Nodes
@@ -97,11 +96,10 @@ def _offered(node: NodeClient, secret: str) -> tuple[int, dict[str, Any] | None]
     return seen, best
 
 
-def signer_from(kit: dict[str, Any], data: Path, name: str) -> Signer:
+def signer_from(kit: dict[str, Any], path: Path, name: str) -> Signer:
     """The lost vault's signing key, to open the new one with. Writes nothing."""
     if kit["vault"] != name:
         raise CannotRecover(f"This kit belongs to the vault {kit['vault']}. Set AFTERLIFE_NAME to that first")
-    path = data / "vault-key.pem"
     if path.exists() and path.read_text(encoding="ascii") != kit["vault_key"]:
         raise CannotRecover(f"{path} is the key of another vault. Start from an empty data folder")
     return Signer.from_pem(kit["vault_key"].encode("ascii"), name, SIGNATURE)
@@ -135,12 +133,9 @@ def recover(
     findings = Findings.about(vault, history)
 
     # First, because a catalogue without its signing key is of no use. A second try writes the same again.
-    write_secret(vault.settings.data / "vault-key.pem", kit["vault_key"].encode("ascii"))
-    if still_good:
-        remember(vault.settings.data, key_from(secret))
-    else:
-        # A folder that was not quite empty must not bring it back into use.
-        (vault.settings.data / "recovery.json").unlink(missing_ok=True)
+    write_secret(vault.settings.key_path, kit["vault_key"].encode("ascii"))
+    # A folder that was not quite empty must not bring a key back into use that was replaced.
+    vault.kits.adopt(key_from(secret) if still_good else None)
     with vault.db.write() as session:
         stand_in, key = rebuild(
             vault,
