@@ -19,16 +19,18 @@ curl -H "Authorization: Bearer $KEY" -OJ "$VAULT/api/assets/k3x9-.../versions/1/
 ```
 
 `recorded` is false if too few nodes have the manifest and the ledger entry yet. The file is stored, but losing the
-catalogue in the next few seconds could lose the record of it.
+catalogue in the next few seconds could lose the record of it. Taking a right away answers with `recorded` too.
 
-**Retrying is not safe yet.** If the connection breaks before the answer arrives, look for the file before sending it
-again. A second upload of a new file makes a second asset.
+**Retrying.** Send a header such as `Idempotency-Key: 5f1c...` with each upload, new for each file. If the connection
+breaks before the answer arrives, send the same request again with the same key, and you get the first answer. The
+vault remembers the last 1000 until it restarts. After a restart, look for the file first with `?sha256=`, because a
+second upload makes a second asset.
 
 ## Files
 
 | | |
 | --- | --- |
-| `GET /api/assets?q=&withdrawn=&limit=&offset=` | Search titles, descriptions, filenames and formats |
+| `GET /api/assets?q=&sha256=&withdrawn=&limit=&offset=` | Search titles, descriptions, filenames and formats, or find exactly one content |
 | `POST /api/assets` | Add a file |
 | `POST /api/assets/{id}/versions` | Add a version. Earlier ones stay as they were |
 | `GET /api/assets/{id}` | Everything about an asset: versions, formats, where each copy is |
@@ -47,9 +49,30 @@ again. A second upload of a new file makes a second asset.
 | --- | --- |
 | `POST /api/assets/{id}/versions/{n}/verify` | Fetch and hash every copy now |
 | `POST /api/assets/{id}/versions/{n}/repair` | Repair now |
-| `GET /api/overview`, `GET /api/nodes` | State of the vault and of each node |
+| `GET /api/overview`, `GET /api/nodes` | State of the vault and of each node. `missing` counts versions that a recovery has not found yet |
 | `POST /api/nodes/check` | Run a whole round of checks and repairs (admin). `unanswered` counts copies that could not be asked about |
+| `GET /api/placement` | Which node holds which piece, for the newest 1000 assets you can read |
+| `GET /api/recovery` | Whether there is a recovery key, whether a new one waits to be confirmed, and which nodes hold the newest kit (admin) |
+| `POST /api/recovery/key` | Make a recovery key. `key` in the answer is the only time it is shown, and `issued` is its public half. An earlier one works until this one is confirmed (admin) |
+| `POST /api/recovery/key/confirm` | `{"recipient": "age1..."}` says that the key with this public half is safely kept, and retires the earlier one (admin). Work the public half out from the key itself, not from `waiting`, which may belong to a newer one |
+| `GET /api/recovery/kit` | The newest kit, encrypted to the recovery key (admin). With `?recipient=age1...`, the one for a key that is not confirmed yet |
 | `POST /api/nodes/{name}/drill` | Break something on purpose (admin, only if drills are allowed) |
+
+## People
+
+Only for admins, except where it says otherwise.
+
+| | |
+| --- | --- |
+| `GET /api/me` | Who you are (everyone) |
+| `GET /api/people` | Everyone. Archivists get names only. `locked_out` means that a recovery left this person without an access key |
+| `POST /api/people` | Add a person. Their access key is in the answer, and nowhere else |
+| `PATCH /api/people/{id}` | `{"active": false}` suspends, `true` lets back in |
+| `POST /api/people/{id}/key` | Give them a new access key |
+| `POST /api/requests` | Ask for an account with a `name` and a `note` (anyone, if the vault allows it). Returns a `key` that opens nothing yet, and a `code` to tell the request by |
+| `GET /api/requests` | Who is waiting for an answer, each with their `code`. Anyone can give any name, so check the code with them |
+| `POST /api/requests/{id}/approve` | Make the account, with a `role` and, if needed, another `name`. The key starts to work |
+| `DELETE /api/requests/{id}` | Decline, and delete what they wrote |
 
 ## Software
 
@@ -59,17 +82,6 @@ again. A second upload of a new file makes a second asset.
 | `GET /api/assets/{id}/versions/{n}/containerfile` | A recipe to rebuild the environment |
 | `POST /api/assets/{id}/versions/{n}/rebuilds` | Ask for a rebuild |
 | `GET /api/rebuilds/{id}` | Follow it, stage by stage |
-
-## Accounts
-
-| | |
-| --- | --- |
-| `GET /api/people`, `POST /api/people` | Everyone with an account, add someone (admin) |
-| `POST /api/people/{id}/key`, `PATCH /api/people/{id}` | Replace a key, suspend or restore (admin) |
-| `POST /api/requests` | Ask for an account with a `name` and a `note`. No sign-in needed, if the vault allows it. Returns a key that opens nothing yet |
-| `GET /api/requests` | Who is waiting (admin) |
-| `POST /api/requests/{id}/approve` | Make the account, with a `role` and, if needed, another `name`. The key starts to work (admin) |
-| `DELETE /api/requests/{id}` | Decline, and delete what they wrote (admin) |
 
 ## Ledger
 
@@ -81,3 +93,10 @@ again. A second upload of a new file makes a second asset.
 | `GET /api/ledger/consistency?since=` | Proof that an earlier tree is the beginning of this one |
 | `POST /api/ledger/recheck` | Compare the whole history with what the nodes hold (admin) |
 | `GET /api/stream` | Server-sent events that say which lists changed |
+
+## Monitoring
+
+| | |
+| --- | --- |
+| `GET /healthz` | `{"status": "ok"}` while the vault can read its catalogue. Needs no key |
+| `GET /metrics` | Numbers for Prometheus. Needs `AFTERLIFE_METRICS_TOKEN` as the bearer token, not an access key |

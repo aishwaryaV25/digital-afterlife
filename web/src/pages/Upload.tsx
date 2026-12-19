@@ -1,20 +1,23 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { FileArrowUpIcon, FileIcon } from "@phosphor-icons/react";
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { type DragEvent, type SyntheticEvent, useRef, useState } from "react";
 
-import { type Asset, type Policy, upload } from "../api";
-import { bytes } from "../lib/format";
+import { type Asset, newAttempt, type Policy, upload } from "../api";
+import { bytes, many } from "../lib/format";
 import { fingerprint } from "../lib/proof";
 import { refresh, useMe } from "../live";
 import { Button, Notice } from "../ui/kit";
 import { tell } from "../ui/toast";
+import { enqueue, holding } from "../uploads";
 
 interface UploadProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Given when adding a version to an asset that exists. */
   asset?: Asset;
+  /** What was dropped on the page. */
+  dropped?: File[];
 }
 
 type Stage = { name: "fingerprint" | "send"; share: number } | { name: "store" };
@@ -25,7 +28,7 @@ function cost({ k, n, tolerates }: Policy): string {
   return `Survives losing any ${tolerates} nodes. Takes ${times} times the space of the file.`;
 }
 
-export function Upload({ open, onOpenChange, asset }: UploadProps) {
+export function Upload({ open, onOpenChange, asset, dropped = [] }: UploadProps) {
   const [busy, setBusy] = useState(false);
   return (
     <Dialog.Root
@@ -37,8 +40,8 @@ export function Upload({ open, onOpenChange, asset }: UploadProps) {
       <Dialog.Portal>
         <Dialog.Backdrop className="scrim" />
         <Dialog.Popup className="dialog">
-          <Dialog.Title>{asset ? `New version of ${asset.title}` : "Preserve a file"}</Dialog.Title>
-          <Form asset={asset} busy={busy} setBusy={setBusy} done={() => onOpenChange(false)} />
+          <Dialog.Title>{asset ? `New version of ${asset.title}` : "Preserve files"}</Dialog.Title>
+          <Form asset={asset} dropped={dropped} busy={busy} setBusy={setBusy} done={() => onOpenChange(false)} />
         </Dialog.Popup>
       </Dialog.Portal>
     </Dialog.Root>
@@ -47,35 +50,54 @@ export function Upload({ open, onOpenChange, asset }: UploadProps) {
 
 interface FormProps {
   asset: Asset | undefined;
+  dropped: File[];
   busy: boolean;
   setBusy: (busy: boolean) => void;
   done: () => void;
 }
 
-function Form({ asset, busy, setBusy, done }: FormProps) {
+/** Why these files cannot be taken, or null. */
+function objection(files: File[], limit: number): string | null {
+  const large = files.filter((file) => file.size > limit);
+  const empty = files.filter((file) => file.size === 0);
+  if (files.length === 1) {
+    if (large[0]) return `This file is ${bytes(large[0].size)}. The limit is ${bytes(limit)}.`;
+    return empty.length ? "This file is empty, so there is nothing to preserve." : null;
+  }
+  if (large[0]) return `${large[0].name} is ${bytes(large[0].size)}. The limit is ${bytes(limit)} for each file.`;
+  return empty[0] ? `${empty[0].name} is empty or a folder. Zip a folder first, or choose the files in it.` : null;
+}
+
+function Form({ asset, dropped, busy, setBusy, done }: FormProps) {
   const person = useMe();
   const navigate = useNavigate();
   const picker = useRef<HTMLInputElement>(null);
-  const [file, setFile] = useState<File | null>(null);
+  const [attempt, setAttempt] = useState(newAttempt);
+  const [first] = useState(() => objection(dropped, person.max_upload));
+  const [files, setFiles] = useState<File[]>(first ? [] : dropped);
   const [over, setOver] = useState(false);
   const [stage, setStage] = useState<Stage | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problem, setProblem] = useState(first);
+  /** An asset that already holds this very file. Sending it again is allowed, but should be meant. */
+  const [known, setKnown] = useState<{ id: string; title: string } | null>(null);
+  const file = files[0];
+  const several = files.length > 1;
 
-  function choose(chosen: File | undefined) {
-    if (!chosen) return;
-    setProblem(null);
-    if (chosen.size > person.max_upload) {
-      setProblem(`This file is ${bytes(chosen.size)}. The limit is ${bytes(person.max_upload)}.`);
-    } else if (chosen.size === 0) setProblem("This file is empty, so there is nothing to preserve.");
-    else setFile(chosen);
+  function choose(chosen: File[]) {
+    if (chosen.length === 0) return;
+    const reason =
+      asset && chosen.length > 1 ? "A version is one file. Choose just one." : objection(chosen, person.max_upload);
+    setProblem(reason);
+    setKnown(null);
+    setAttempt(newAttempt());
+    if (!reason) setFiles(chosen);
   }
 
   function drop(event: DragEvent) {
     event.preventDefault();
+    event.stopPropagation();
     setOver(false);
-    if (busy) return;
-    if (event.dataTransfer.files.length > 1) setProblem("Add one file at a time. For a folder, zip it first.");
-    else choose(event.dataTransfer.files[0]);
+    if (!busy) choose([...event.dataTransfer.files]);
   }
 
   async function submit(event: SyntheticEvent<HTMLFormElement>) {
@@ -87,15 +109,30 @@ function Form({ asset, busy, setBusy, done }: FormProps) {
       return;
     }
     const form = new FormData(event.currentTarget);
+    if (several) {
+      enqueue(files, Object.fromEntries([...form].filter((field): field is [string, string] => typeof field[1] === "string")));
+      done();
+      return;
+    }
     setBusy(true);
     setProblem(null);
+    setKnown(null);
     try {
       setStage({ name: "fingerprint", share: 0 });
-      form.set("sha256", await fingerprint(file, (share) => setStage({ name: "fingerprint", share })));
+      const sha256 = await fingerprint(file, (share) => setStage({ name: "fingerprint", share }));
+      const here = asset || known ? null : await holding(sha256, person.id);
+      if (here) {
+        setKnown(here);
+        setAttempt(newAttempt());
+        return;
+      }
+      form.set("sha256", sha256);
       form.set("file", file);
       setStage({ name: "send", share: 0 });
-      const received = await upload(asset ? `/assets/${asset.id}/versions` : "/assets", form, (share) => {
-        setStage(share < 1 ? { name: "send", share } : { name: "store" });
+      const received = await upload(asset ? `/assets/${asset.id}/versions` : "/assets", form, {
+        person: person.id,
+        attempt,
+        onProgress: (share) => setStage(share < 1 ? { name: "send", share } : { name: "store" }),
       });
       refresh("assets");
       done();
@@ -128,24 +165,26 @@ function Form({ asset, busy, setBusy, done }: FormProps) {
         <input
           ref={picker}
           type="file"
+          multiple={!asset}
           className="hidden"
           disabled={busy}
           aria-describedby={problem ? "upload-problem" : undefined}
-          onChange={(event) => choose(event.target.files?.[0])}
+          onChange={(event) => choose([...(event.target.files ?? [])])}
         />
         {file ? <FileIcon size={28} aria-hidden /> : <FileArrowUpIcon size={28} aria-hidden />}
         <span>
-          <strong>{file ? file.name : "Choose a file or drop one here"}</strong>
+          <strong>{several ? many(files.length, "file") : file ? file.name : asset ? "Choose a file or drop one here" : "Choose files or drop them here"}</strong>
           <span className="quiet small">
             {file
-              ? `${bytes(file.size)}. Choose again to replace it.`
+              ? `${bytes(files.reduce((sum, item) => sum + item.size, 0))}${several ? " in all" : ""}. Choose again to replace ${several ? "them" : "it"}.`
               : `Up to ${bytes(person.max_upload)}. Zip a software project to record what it needs to run.`}
           </span>
         </span>
       </label>
 
       <fieldset disabled={busy}>
-        {!asset && (
+        {several && <p className="quiet">Each file becomes an asset named after it. What you enter here goes with all of them.</p>}
+        {!asset && !several && (
           <>
             <div className="field">
               <label htmlFor="title">Title</label>
@@ -187,6 +226,15 @@ function Form({ asset, busy, setBusy, done }: FormProps) {
       </fieldset>
 
       {stage && <Progress stage={stage} />}
+      {known && (
+        <Notice tone="warn">
+          This exact file is already kept as{" "}
+          <Link to="/asset/$id" params={{ id: known.id }} search={{}} onClick={done}>
+            {known.title}
+          </Link>
+          . Add it again only if you want a second asset.
+        </Notice>
+      )}
       {problem && (
         <div id="upload-problem">
           <Notice tone="bad">{problem}</Notice>
@@ -195,7 +243,7 @@ function Form({ asset, busy, setBusy, done }: FormProps) {
       <div className="dialog-end">
         <Dialog.Close render={<Button disabled={busy}>Cancel</Button>} />
         <Button type="submit" look="primary" busy={busy}>
-          {asset ? "Preserve this version" : "Preserve"}
+          {asset ? "Preserve this version" : known ? "Add it again" : several ? `Preserve ${many(files.length, "file")}` : "Preserve"}
         </Button>
       </div>
     </form>

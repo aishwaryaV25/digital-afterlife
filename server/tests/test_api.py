@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import time
 import zipfile
 from pathlib import Path
 
@@ -21,7 +22,10 @@ from afterlife.core import canonical, merkle
 from afterlife.core.checkpoint import Checkpoint, Verifier
 from afterlife.vault import verify_capsule
 from afterlife.vault.app import COOKIE, SMALL_BODY, Guard, Topics, create_app
+from afterlife.vault.archive import Rejected
 from afterlife.vault.capsule import build
+from afterlife.vault.db import User
+from afterlife.vault.kit import key_from, open_kit
 
 HOST = "http://vault.test"
 
@@ -296,7 +300,7 @@ def test_private_means_indistinguishable_from_absent(api):
     assert rae.get(f"/api/assets/{asset}/versions/1/content").content == b"secret"
     assert rae.post(f"/api/assets/{asset}/versions/1/verify").status_code == 200
     assert rae.post(f"/api/assets/{asset}/withdraw").status_code == 403
-    assert ada.delete(f"/api/assets/{asset}/readers/{api.ids['Rae']}").status_code == 204
+    assert ada.delete(f"/api/assets/{asset}/readers/{api.ids['Rae']}").status_code == 200
     assert rae.get(f"/api/assets/{asset}").status_code == 404
 
 
@@ -331,6 +335,27 @@ def test_sharing_one_asset_reveals_nothing_about_others(api):
     sealed = [entry for entry in ben.get("/api/ledger").json()["entries"] if entry["entry"] is None]
     assert sealed, "their hashes stay, so that Ben can still check the history"
     assert "given to another person" not in ben.get(f"/api/assets/{shared}/report").text
+
+
+def test_the_map_shows_every_piece_of_what_a_person_may_see_and_nothing_else(api):
+    ada, eve = api.person("Ada"), api.person("Eve")
+    asset = add(ada, b"one", "one.txt", title="Plans", policy="coded-3-5")
+    add(ada, b"two", "two.txt", path=f"/api/assets/{asset}/versions")
+    gone = add(ada, b"gone", "gone.txt")
+    ada.post(f"/api/assets/{gone}/withdraw")
+    damaged = ada.get(f"/api/assets/{asset}").json()["versions"][0]["copies"][0]
+    api.world.fault(damaged["node"], "corrupt", damaged["sha256"])
+    ada.post(f"/api/assets/{asset}/versions/2/verify")
+
+    answer = ada.get("/api/placement").json()
+    (item,) = answer["items"]
+    assert (answer["total"], item["id"], item["title"]) == (1, asset, "Plans")
+    assert [(version["number"], version["k"]) for version in item["versions"]] == [(2, 3), (1, 3)]
+    for version in item["versions"]:
+        assert sorted(piece["node"] for piece in version["pieces"]) == sorted(api.world.names)
+    broken = [piece["node"] for piece in item["versions"][0]["pieces"] if not piece["intact"]]
+    assert broken == [damaged["node"]]
+    assert eve.get("/api/placement").json() == {"total": 0, "missing": 0, "items": []}
 
 
 def test_a_second_owner_cannot_tell_that_the_file_was_here_before(api):
@@ -701,3 +726,189 @@ def test_the_console_never_looks_outside_its_folder(api, tmp_path, monkeypatch):
     ):
         assert browser.get(f"{HOST}{rest}").text == "console", rest
     assert not any("server" in path or "win.ini" in path or "x:y" in path for path in looked_up), looked_up
+
+
+def test_only_admins_see_the_recovery_kit_and_its_key_is_shown_once(api):
+    root, ada = api.person("Root", "admin"), api.person("Ada")
+    for method, path, body in (
+        ("get", "/api/recovery", {}),
+        ("post", "/api/recovery/key", {}),
+        ("post", "/api/recovery/key/confirm", {"json": {"recipient": "age1"}}),
+        ("get", "/api/recovery/kit", {}),
+    ):
+        assert getattr(ada, method)(path, **body).status_code == 403
+    assert root.get("/api/recovery").json()["recipient"] is None
+    assert root.get("/api/recovery/kit").status_code == 404
+    made = root.post("/api/recovery/key").json()
+    assert made["enough"] and made["key"].startswith("AGE-SECRET-KEY-1")
+    assert made["key"] not in root.get("/api/recovery").text
+    download = root.get("/api/recovery/kit")
+    assert download.content.startswith(b"age-encryption.org/v1\n")
+    assert "attachment" in download.headers["content-disposition"]
+    kit = open_kit(download.content, made["key"])
+    assert [person["name"] for person in kit["people"]] == ["Root", "Ada"]
+
+
+def test_a_recovery_key_counts_once_somebody_has_it(api):
+    root = api.person("Root", "admin")
+    first = root.post("/api/recovery/key").json()
+    assert first["recipient"] is None and first["waiting"] == key_from(first["key"]).recipient
+    newer = root.post("/api/recovery/key").json()["key"]
+    # Whoever wants to confirm it can try it first.
+    waiting = root.get("/api/recovery/kit", params={"recipient": key_from(newer).recipient})
+    assert open_kit(waiting.content, newer)
+    assert root.get("/api/recovery/kit", params={"recipient": first["waiting"]}).status_code == 404
+    late = root.post("/api/recovery/key/confirm", json={"recipient": first["waiting"]})
+    assert late.status_code == 409 and "Throw this one away" in late.json()["detail"]
+    now = root.post("/api/recovery/key/confirm", json={"recipient": key_from(newer).recipient}).json()
+    assert now["recipient"] == key_from(newer).recipient and now["waiting"] is None
+
+
+def test_taking_something_away_is_on_record_at_once(api):
+    """Otherwise a recovery would give it back."""
+    root, ada = api.person("Root", "admin"), api.person("Ada")
+    api.person("Eve", "reader")
+    api.witness()
+    asset, ledger = add(ada), api.world.vault.ledger
+    ada.put(f"/api/assets/{asset}/readers/{api.ids['Eve']}")
+    for act in (
+        lambda: ada.delete(f"/api/assets/{asset}/readers/{api.ids['Eve']}"),
+        lambda: root.post(f"/api/people/{api.ids['Eve']}/key"),
+        lambda: root.patch(f"/api/people/{api.ids['Eve']}", json={"active": False}),
+    ):
+        assert act().json()["recorded"] is True
+        assert ledger.witnessed_head().size == ledger.size()
+    for name in api.world.names[:3]:
+        api.world.fault(name, "offline")
+    assert root.patch(f"/api/people/{api.ids['Ada']}", json={"active": False}).json()["recorded"] is False
+
+
+def test_a_slow_node_does_not_cost_anyone_their_new_key(api, monkeypatch):
+    """It is shown once, and the old one has stopped working already."""
+    root = api.person("Root", "admin")
+    api.person("Ada")
+    go_on, ledger = threading.Event(), api.world.vault.ledger
+    monkeypatch.setattr(type(ledger).publish_soon, "__defaults__", (0.2,))
+
+    def stuck():
+        go_on.wait(30)
+        raise OSError("gone")
+
+    monkeypatch.setattr(ledger, "publish", stuck)
+    for _ in range(2):
+        started = time.monotonic()
+        answer = root.post(f"/api/people/{api.ids['Ada']}/key").json()
+        assert time.monotonic() - started < 10
+        assert answer["recorded"] is False
+        assert api.world.vault.people.by_key(answer["key"]).name == "Ada"
+        go_on.set()
+
+
+def test_a_new_key_comes_with_its_own_name(api, monkeypatch):
+    """Someone else makes another one before the answer is written."""
+    root, kits = api.person("Root", "admin"), api.world.vault.kits
+    real = kits.new_key
+
+    def and_another(actor):
+        key = real(actor)
+        real(actor)
+        return key
+
+    monkeypatch.setattr(kits, "new_key", and_another)
+    made = root.post("/api/recovery/key").json()
+    assert made["issued"] == key_from(made["key"]).recipient != made["waiting"]
+    assert root.post("/api/recovery/key/confirm", json={"recipient": made["issued"]}).status_code == 409
+
+
+def test_an_upload_is_only_taken_from_the_person_who_began_it(api):
+    ada, bob = api.person("Ada"), api.person("Bob")
+    for client, status in ((ada, 201), (bob, 409)):
+        answer = client.post(
+            "/api/assets", files={"file": ("a.txt", b"Ada's")}, headers={"x-afterlife-user": api.ids["Ada"]}
+        )
+        assert answer.status_code == status
+    assert bob.get("/api/assets").json()["total"] == 0
+    assert bob.get("/api/assets", headers={"x-afterlife-user": api.ids["Ada"]}).status_code == 409
+
+
+def test_an_upload_sent_twice_arrives_once(api, monkeypatch):
+    """The second time while the first is still being stored."""
+    ada = api.person("Ada")
+    archive, inside, go_on = api.world.vault.archive, threading.Event(), threading.Event()
+    real, answers = archive.ingest, []
+
+    def slow(*args):
+        inside.set()
+        go_on.wait(10)
+        return real(*args)
+
+    monkeypatch.setattr(archive, "ingest", slow)
+
+    def send(attempt, data=b"once"):
+        response = ada.post(
+            "/api/assets", files={"file": ("a.txt", data)}, headers={"idempotency-key": attempt}
+        )
+        answers.append(response.json())
+
+    senders = [threading.Thread(target=send, args=("one",)) for _ in range(2)]
+    senders[0].start()
+    assert inside.wait(10)
+    senders[1].start()
+    time.sleep(0.3)
+    go_on.set()
+    for sender in senders:
+        sender.join(10)
+    send("one")
+    assert len({answer["id"] for answer in answers}) == 1
+    assert ada.get("/api/assets").json()["total"] == 1
+    # Another attempt, or other content, is meant.
+    send("two")
+    send("one", b"something else")
+    assert ada.get("/api/assets").json()["total"] == 3
+
+
+def test_an_upload_that_failed_can_be_sent_again(api, monkeypatch):
+    ada, archive = api.person("Ada"), api.world.vault.archive
+    again = {"files": {"file": ("a.txt", b"x")}, "headers": {"idempotency-key": "one"}}
+    with monkeypatch.context() as patch:
+        patch.setattr(archive, "ingest", lambda *_args: (_ for _ in ()).throw(Rejected("Not now.")))
+        assert ada.post("/api/assets", **again).status_code == 422
+    assert ada.post("/api/assets", **again).status_code == 201
+
+
+def test_only_the_same_content_is_found_by_its_fingerprint(api):
+    """A description may mention the fingerprint of a file that is not here."""
+    ada, bob = api.person("Ada"), api.person("Bob")
+    wanted = hashlib.sha256(b"older").hexdigest()
+    add(ada, b"another", description=f"See {wanted}")
+    assert ada.get(f"/api/assets?q={wanted}").json()["total"] == 1
+    assert ada.get(f"/api/assets?sha256={wanted}").json()["total"] == 0
+    asset = add(ada, b"older")
+    add(ada, b"newer", path=f"/api/assets/{asset}/versions")
+    assert [found["id"] for found in ada.get(f"/api/assets?sha256={wanted}").json()["items"]] == [asset]
+    assert bob.get(f"/api/assets?sha256={wanted}").json()["total"] == 0
+    assert ada.get("/api/assets?sha256=abc").status_code == 422
+
+
+def test_a_node_that_was_removed_has_nothing_to_offer(api):
+    ada = api.person("Ada")
+    asset = add(ada, b"coded " * 100, policy="coded-3-5")
+    world = api.world
+    world.open("vault", names=world.names[:4])
+    with world.vault.db.read() as session:
+        person = session.get(User, api.ids["Ada"])
+    client = Api(world).client(authorization=f"Bearer {world.vault.people.replace_key(person.id, 'vault')}")
+    (item,) = client.get("/api/placement").json()["items"]
+    assert item["id"] == asset
+    intact = {piece["node"]: piece["intact"] for piece in item["versions"][0]["pieces"]}
+    assert intact == {name: name != "node-5" for name in world.names}
+
+
+def test_versions_that_a_recovery_did_not_find_are_not_passed_over(api):
+    ada = api.person("Ada")
+    add(ada)
+    assert ada.get("/api/overview").json()["missing"] == 0
+    with api.world.vault.db.write() as session:
+        api.world.vault.ledger.append(session, "version.added", asset="lost", version=1)
+    assert ada.get("/api/overview").json()["missing"] == 1
+    assert ada.get("/api/placement").json()["missing"] == 1

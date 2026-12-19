@@ -1,13 +1,14 @@
 import { Dialog } from "@base-ui/react/dialog";
-import { CheckIcon, CopyIcon, PlusIcon } from "@phosphor-icons/react";
+import { PlusIcon } from "@phosphor-icons/react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { type SyntheticEvent, useState } from "react";
 
-import { patch, type Person, post, type Role } from "../api";
+import { patch, type Person, post, type Recorded, type Role } from "../api";
 import { date, many } from "../lib/format";
 import { people, queries, useMe } from "../live";
 import { Bones, Button, Confirm, Failure, Heading, Notice, StateMark, Wide } from "../ui/kit";
-import { complain, tell } from "../ui/toast";
+import { SecretDialog } from "../ui/SecretDialog";
+import { complain, tellChange } from "../ui/toast";
 import { Requests } from "./people/Requests";
 
 const ROLES: { id: Role; name: string; can: string }[] = [
@@ -26,23 +27,29 @@ export function PeoplePage() {
   const [replacing, setReplacing] = useState<Person | null>(null);
 
   const replace = useMutation({
-    mutationFn: (person: Person) => post<{ key: string }>(`/people/${person.id}/key`),
-    onSuccess: ({ key }, person) => {
-      setReplacing(null);
+    // What this returns is kept for a while, so the key is not in it.
+    mutationFn: async (person: Person) => {
+      const { key, recorded } = await post<Recorded & { key: string }>(`/people/${person.id}/key`);
       setIssued({ name: person.name, key });
+      return { recorded };
+    },
+    onSuccess: (done, person) => {
+      setReplacing(null);
+      void reload();
+      if (!done.recorded) tellChange(`The old key of ${person.name} no longer works`, done);
     },
     onError: complain,
   });
   const change = useMutation({
-    mutationFn: (person: Person) => patch(`/people/${person.id}`, { active: !person.active }),
-    onSuccess: (_, person) => {
+    mutationFn: (person: Person) => patch<Recorded>(`/people/${person.id}`, { active: !person.active }),
+    onSuccess: (done, person) => {
       void reload();
-      tell(person.active ? `${person.name} is suspended` : `${person.name} can sign in again`);
+      tellChange(person.active ? `${person.name} is suspended` : `${person.name} can sign in again`, done);
     },
     onError: complain,
   });
 
-  const active = data?.filter((person) => person.active).length ?? 0;
+  const active = data?.filter((person) => person.active && !person.locked_out).length ?? 0;
   return (
     <div className="page">
       <div className="page-head">
@@ -90,7 +97,11 @@ export function PeoplePage() {
                     <span>{ROLES.find((role) => role.id === person.role)?.name}</span>
                   </td>
                   <td data-label="State">
-                    <StateMark tone={person.active ? "good" : "off"}>{person.active ? "Active" : "Suspended"}</StateMark>
+                    {person.active && person.locked_out ? (
+                      <StateMark tone="warn">Needs a new key</StateMark>
+                    ) : (
+                      <StateMark tone={person.active ? "good" : "off"}>{person.active ? "Active" : "Suspended"}</StateMark>
+                    )}
                   </td>
                   <td data-label="Added">
                     <span>{person.created_at && date(person.created_at)}</span>
@@ -122,7 +133,14 @@ export function PeoplePage() {
       )}
 
       <AddDialog open={adding} onOpenChange={setAdding} onAdded={setIssued} />
-      <KeyDialog issued={issued} onClose={() => setIssued(null)} />
+      <SecretDialog
+        secret={issued?.key ?? null}
+        label="Access key"
+        title={`A new key for ${issued?.name}`}
+        onClose={() => setIssued(null)}
+      >
+        Pass it on somewhere private. It is shown only now, and anyone who has it can sign in as {issued?.name}.
+      </SecretDialog>
       <Confirm
         open={replacing !== null}
         onOpenChange={(open) => !open && setReplacing(null)}
@@ -149,11 +167,13 @@ interface AddProps {
 
 function AddDialog({ open, onOpenChange, onAdded }: AddProps) {
   const add = useMutation({
-    mutationFn: (body: { name: string; role: string }) => post<Person & { key: string }>("/people", body),
-    onSuccess: ({ name, key }) => {
+    mutationFn: async (body: { name: string; role: string }) => {
+      const { name, key } = await post<Person & { key: string }>("/people", body);
+      onAdded({ name, key });
+    },
+    onSuccess: () => {
       void reload();
       onOpenChange(false);
-      onAdded({ name, key });
     },
   });
 
@@ -198,58 +218,6 @@ function AddDialog({ open, onOpenChange, onAdded }: AddProps) {
               </Button>
             </div>
           </form>
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>
-  );
-}
-
-function KeyDialog({ issued, onClose }: { issued: { name: string; key: string } | null; onClose: () => void }) {
-  const [copied, setCopied] = useState(false);
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(issued?.key ?? "");
-      setCopied(true);
-    } catch {
-      complain("The browser did not allow copying. Select the key and copy it yourself.");
-    }
-  }
-
-  return (
-    <Dialog.Root
-      open={issued !== null}
-      // A stray click must not throw the key away.
-      disablePointerDismissal
-      onOpenChange={(open) => {
-        if (open) return;
-        setCopied(false);
-        onClose();
-      }}
-    >
-      <Dialog.Portal>
-        <Dialog.Backdrop className="scrim" />
-        <Dialog.Popup className="dialog">
-          <Dialog.Title>A new key for {issued?.name}</Dialog.Title>
-          <Dialog.Description>
-            Pass it on somewhere private. It is shown only now, and anyone who has it can sign in as {issued?.name}.
-          </Dialog.Description>
-          <div className="key-row">
-            <input
-              className="input mono"
-              aria-label="Access key"
-              readOnly
-              value={issued?.key ?? ""}
-              onFocus={(event) => event.target.select()}
-            />
-            <Button onClick={() => void copy()}>
-              {copied ? <CheckIcon size={18} aria-hidden /> : <CopyIcon size={18} aria-hidden />}
-              {copied ? "Copied" : "Copy"}
-            </Button>
-          </div>
-          <div className="dialog-end">
-            <Dialog.Close render={<Button look="primary">I have saved it</Button>} />
-          </div>
         </Dialog.Popup>
       </Dialog.Portal>
     </Dialog.Root>

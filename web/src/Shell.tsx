@@ -1,10 +1,14 @@
 import { Menu } from "@base-ui/react/menu";
 import {
   ArchiveIcon,
+  ArrowsClockwiseIcon,
   ChartBarHorizontalIcon,
   DesktopIcon,
+  GridNineIcon,
   HardDrivesIcon,
+  MagnifyingGlassIcon,
   MoonIcon,
+  PlusIcon,
   ScrollIcon,
   SignOutIcon,
   SunIcon,
@@ -13,15 +17,21 @@ import {
 } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { type ErrorComponentProps, Link, Outlet, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 
-import { remove } from "./api";
-import { about, me, nodes, queries, useLive, useMe } from "./live";
+import { post, remove, type Round } from "./api";
+import { many } from "./lib/format";
+import { about, me, nodes, queries, refresh, useLive, useMe } from "./live";
+import { Upload } from "./pages/Upload";
 import { Failure, Heading } from "./ui/kit";
-import { complain } from "./ui/toast";
+import { type Command, Palette, SHORTCUT, useShortcut } from "./ui/Palette";
+import { complain, tell } from "./ui/toast";
+import { Tray } from "./ui/Tray";
+import { ask, belongTo, useAsking } from "./uploads";
 
 const PAGES = [
   { to: "/", label: "Vault", Icon: ArchiveIcon },
+  { to: "/map", label: "Map", Icon: GridNineIcon },
   { to: "/nodes", label: "Nodes", Icon: HardDrivesIcon },
   { to: "/ledger", label: "Ledger", Icon: ScrollIcon },
   { to: "/measurements", label: "Measurements", Icon: ChartBarHorizontalIcon },
@@ -31,6 +41,11 @@ export function Shell() {
   useLive();
   const person = useMe();
   const vault = useQuery(about).data;
+  const asking = useAsking();
+  // Before anything is painted, because the names of files can say a lot.
+  useLayoutEffect(() => belongTo(person.id), [person.id]);
+  const [finding, setFinding] = useState(false);
+  useShortcut(useCallback(() => setFinding(true), []));
   return (
     <div className="shell">
       <a className="skip button primary" href="#main">
@@ -41,6 +56,11 @@ export function Shell() {
           <strong>Digital Afterlife</strong>
           <span>{vault?.name ?? "\u00a0"}</span>
         </div>
+        <button type="button" className="find" onClick={() => setFinding(true)}>
+          <MagnifyingGlassIcon size={18} aria-hidden />
+          <span>Find</span>
+          <kbd aria-hidden>{SHORTCUT}</kbd>
+        </button>
         <nav aria-label="Main">
           {PAGES.map(({ to, label, Icon }) => (
             <Link key={to} to={to} activeOptions={{ exact: to === "/", includeSearch: false }}>
@@ -61,8 +81,95 @@ export function Shell() {
       <main id="main" tabIndex={-1}>
         <Outlet />
       </main>
+      <Tray />
+      <Finder open={finding} onOpenChange={setFinding} />
+      {person.role !== "reader" && (
+        <>
+          <DropAnywhere />
+          <Upload open={asking.open} onOpenChange={(open) => ask(open)} dropped={asking.files} />
+        </>
+      )}
     </div>
   );
+}
+
+function Finder({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  const person = useMe();
+  const navigate = useNavigate();
+  const signOut = useSignOut();
+  const pages: Command[] = PAGES.map(({ to, label, Icon }) => ({ id: to, label, Icon, run: () => void navigate({ to }) }));
+  const actions: Command[] = [];
+  if (person.role !== "reader") {
+    actions.push({ id: "add", label: "Preserve files", Icon: PlusIcon, run: () => ask(true) });
+  }
+  if (person.role === "admin") {
+    pages.push({ id: "/people", label: "People", Icon: UsersIcon, run: () => void navigate({ to: "/people" }) });
+    actions.push({ id: "check", label: "Check every copy now", Icon: ArrowsClockwiseIcon, run: () => void checkAll() });
+  }
+  for (const [theme, label, Icon] of THEMES) {
+    actions.push({ id: theme, label: `Colours: ${label.toLowerCase()}`, Icon, run: () => applyTheme(theme) });
+  }
+  actions.push({ id: "out", label: "Sign out", Icon: SignOutIcon, run: () => void signOut() });
+  const groups = [
+    { label: "Pages", items: pages },
+    { label: "Actions", items: actions },
+  ];
+  return <Palette open={open} onOpenChange={onOpenChange} groups={groups} />;
+}
+
+async function checkAll(): Promise<void> {
+  tell("Checking every copy", "This reads all of them back, and can take a while.");
+  try {
+    const { checked, damaged, repaired } = await post<Round>("/nodes/check");
+    refresh("monitor");
+    tell(
+      "Check finished",
+      damaged
+        ? `Read back ${many(checked, "copy", "copies")}, found ${damaged} damaged and repaired ${repaired}.`
+        : `Read back ${many(checked, "copy", "copies")}. No damage was found.`,
+    );
+  } catch (error) {
+    complain(error);
+  }
+}
+
+/** Files can be dropped on any page. The dialog that opens says what will happen to them. */
+function DropAnywhere() {
+  const [over, setOver] = useState(false);
+  useEffect(() => {
+    const carries = (event: DragEvent) => event.dataTransfer?.types.includes("Files") ?? false;
+    // A dialog has a place of its own to drop things.
+    const busy = () => document.querySelector("[role=dialog], [role=alertdialog]") !== null;
+    const move = (event: DragEvent) => {
+      if (!carries(event)) return;
+      event.preventDefault();
+      setOver(!busy());
+    };
+    const leave = (event: DragEvent) => {
+      if (event.relatedTarget === null) setOver(false);
+    };
+    const drop = (event: DragEvent) => {
+      setOver(false);
+      if (!carries(event)) return;
+      // Without this the browser would open the file in place of the page.
+      event.preventDefault();
+      const files = [...(event.dataTransfer?.files ?? [])];
+      if (!busy() && files.length) ask(true, files);
+    };
+    addEventListener("dragover", move);
+    addEventListener("dragleave", leave);
+    addEventListener("drop", drop);
+    return () => {
+      removeEventListener("dragover", move);
+      removeEventListener("dragleave", leave);
+      removeEventListener("drop", drop);
+    };
+  }, []);
+  return over ? (
+    <div className="drop-anywhere" aria-hidden>
+      <strong>Drop to preserve</strong>
+    </div>
+  ) : null;
 }
 
 function NodeSummary() {
@@ -88,6 +195,12 @@ function readTheme(): Theme {
   return chosen === "light" || chosen === "dark" ? chosen : "system";
 }
 
+const THEMES = [
+  ["light", "Light", SunIcon],
+  ["dark", "Dark", MoonIcon],
+  ["system", "Same as this device", DesktopIcon],
+] as const;
+
 function applyTheme(theme: Theme): void {
   if (theme === "system") delete document.documentElement.dataset.theme;
   else document.documentElement.dataset.theme = theme;
@@ -99,24 +212,28 @@ function applyTheme(theme: Theme): void {
   }
 }
 
-function Account({ name, role }: { name: string; role: string }) {
+function useSignOut(): () => Promise<void> {
   const navigate = useNavigate();
-  const [theme, setTheme] = useState(readTheme);
-
-  async function signOut() {
+  return async () => {
     try {
       await remove("/session");
     } catch (error) {
       complain(error);
       return;
     }
+    belongTo(null);
     queries.clear();
     queries.setQueryData(me.queryKey, null);
     await navigate({ to: "/sign-in" });
-  }
+  };
+}
 
+function Account({ name, role }: { name: string; role: string }) {
+  const [theme, setTheme] = useState(readTheme);
+  const signOut = useSignOut();
   return (
-    <Menu.Root>
+    // The colours may have been changed elsewhere since.
+    <Menu.Root onOpenChange={() => setTheme(readTheme())}>
       <Menu.Trigger className="account">
         <UserCircleIcon size={24} aria-hidden />
         <span>
@@ -134,13 +251,7 @@ function Account({ name, role }: { name: string; role: string }) {
                 setTheme(value);
               }}
             >
-              {(
-                [
-                  ["light", "Light", SunIcon],
-                  ["dark", "Dark", MoonIcon],
-                  ["system", "Same as this device", DesktopIcon],
-                ] as const
-              ).map(([value, label, Icon]) => (
+              {THEMES.map(([value, label, Icon]) => (
                 <Menu.RadioItem key={value} value={value} className="item" closeOnClick={false}>
                   <Icon size={18} weight={theme === value ? "fill" : "regular"} aria-hidden />
                   {label}

@@ -211,10 +211,9 @@ class Archive:
                     self._ledger.append(
                         session, "asset.created", actor=user.id, asset=asset.id, k=policy.k, n=policy.n
                     )
-                previous = asset.versions[-1] if asset_id else None
-                if previous and previous.sha256 == submission.sha256:
+                number, previous = self._next_version(session, asset.id)
+                if previous.get("sha256") == submission.sha256:
                     raise Rejected("This file is identical to the current version, so nothing was added.")
-                number, before = self._next_version(session, asset.id)
                 note = clean_text(submission.note, 2000)
                 created_at = now()
                 manifest = canonical.encode(
@@ -231,7 +230,7 @@ class Archive:
                             "number": number,
                             "note": note,
                             "created_at": created_at,
-                            "previous_manifest_sha256": before,
+                            "previous_manifest_sha256": previous.get("manifest_sha256"),
                         },
                         "file": {"name": filename, "size": submission.size, "sha256": submission.sha256},
                         "format": found_format.as_manifest(),
@@ -293,8 +292,8 @@ class Archive:
         return Receipt(created, number, witnessed and holders >= self._settings.quorum)
 
     @staticmethod
-    def _next_version(session: Session, asset_id: str) -> tuple[int, str | None]:
-        """The next version number and the digest of the manifest before it, according to the ledger.
+    def _next_version(session: Session, asset_id: str) -> tuple[int, dict[str, Any]]:
+        """The next version number and what is on record about the one before it, if there is one.
 
         Not according to the catalogue: after a recovery it may still be missing a version.
         """
@@ -303,7 +302,7 @@ class Archive:
         )
         known = {data["version"]: data for entry in added if (data := canonical.decode(entry)["data"])}
         latest = max(known, default=0)
-        return latest + 1, known[latest]["manifest_sha256"] if latest else None
+        return latest + 1, known.get(latest, {})
 
     def _related(self, session: Session, user: User, links: list[dict[str, str]]) -> list[dict[str, str]]:
         result = []
@@ -411,10 +410,20 @@ class Archive:
     # --- finding ------------------------------------------------------------------------------------
 
     def search(
-        self, user: User, text: str = "", *, withdrawn: bool = False, limit: int = 50, offset: int = 0
+        self,
+        user: User,
+        text: str = "",
+        *,
+        sha256: str | None = None,
+        withdrawn: bool = False,
+        limit: int = 50,
+        offset: int = 0,
     ) -> tuple[list[Asset], int]:
+        """Assets with all of these words somewhere, or with a version of exactly this content."""
         with self._db.read() as session:
             query = self.visible_to(user, select(Asset))
+            if sha256:
+                query = query.where(Asset.id.in_(select(Version.asset_id).where(Version.sha256 == sha256)))
             query = query.where(
                 Asset.withdrawn_at.is_not(None) if withdrawn else Asset.withdrawn_at.is_(None)
             )

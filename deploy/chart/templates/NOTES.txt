@@ -1,0 +1,29 @@
+{{- $name := include "afterlife.name" . -}}
+{{- $at := printf "-n %s" .Release.Namespace -}}
+{{- if .Values.paused -}}
+The vault is paused. Run what you need:
+
+  kubectl {{ $at }} rollout status statefulset/{{ $name }}
+  kubectl {{ $at }} exec -it {{ $name }}-0 -- afterlife init "Your name"    # a new vault
+  kubectl {{ $at }} exec -it {{ $name }}-0 -- afterlife recover             # a lost one
+
+Then start it by installing again with paused=false.
+{{- else -}}
+{{- if .Release.IsInstall -}}
+Nobody can sign in yet. Install again with paused=true to create the first admin.
+
+{{ end -}}
+{{- if .Values.ingress.enabled -}}
+The console is at https://{{ .Values.ingress.host }}
+{{- else -}}
+The console is at http://localhost:8400 while this runs:
+
+  kubectl {{ $at }} port-forward service/{{ $name }} 8400:80
+{{- end }}
+{{- end }}
+{{- if not .Values.nodeSecrets }}
+
+Keep a copy of the nodes' secrets with your recovery key. The nodes answer to nothing else:
+
+  kubectl {{ $at }} get secret {{ include "afterlife.nodeSecrets" . }} -o yaml
+{{- end }}

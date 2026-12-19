@@ -1,0 +1,112 @@
+# Watches the vault and raises the alarm. The dashboard is at http://localhost:3000, on this computer only.
+#
+#   docker compose -f compose.yaml -f compose.monitoring.yaml up --detach --wait
+#
+# If the whole computer fails, so does this. Have something elsewhere check that https://your-domain/healthz answers.
+
+x-hardened: &hardened
+  restart: unless-stopped
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+services:
+  vault:
+    networks: [watching]
+    environment:
+      AFTERLIFE_METRICS_TOKEN: ${AFTERLIFE_METRICS_TOKEN:?Fill in the part about monitoring in .env first}
+
+  prometheus:
+    <<: *hardened
+    image: prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
+    command:
+      - --config.file=/etc/prometheus/prometheus.yaml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=90d
+    networks: [watching]
+    volumes:
+      - ./deploy/monitoring/prometheus.yaml:/etc/prometheus/prometheus.yaml:ro
+      - ./deploy/chart/files/alerts.yaml:/etc/prometheus/alerts.yaml:ro
+      - prometheus:/prometheus
+    secrets: [metrics-token]
+    healthcheck:
+      test: [CMD, wget, -q, --spider, "http://127.0.0.1:9090/-/ready"]
+      interval: 10s
+      start_period: 30s
+      start_interval: 1s
+
+  alertmanager:
+    <<: *hardened
+    image: prom/alertmanager:v0.35.1@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36
+    command: [--config.file=/etc/alertmanager/settings.yaml, --storage.path=/alertmanager, --cluster.listen-address=]
+    # It has to reach whoever should hear about it.
+    networks: [watching, outside]
+    # Also if that is a program on this computer.
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    configs: [{ source: alertmanager, target: /etc/alertmanager/settings.yaml }]
+    volumes: ["alertmanager:/alertmanager"]
+    healthcheck:
+      test: [CMD, wget, -q, --spider, "http://127.0.0.1:9093/-/ready"]
+      interval: 10s
+      start_period: 30s
+      start_interval: 1s
+
+  grafana:
+    <<: *hardened
+    image: grafana/grafana:13.4.0@sha256:0dcf4655bb133fe9f477dadc16c89b28d3da234b4598221ea693c391ac0d68b2
+    networks: [watching, outside]
+    ports: ["127.0.0.1:${AFTERLIFE_GRAFANA_PORT:-3000}:3000"]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${AFTERLIFE_GRAFANA_PASSWORD:?Fill in the part about monitoring in .env first}
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/vault.json
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      # It has no business with anyone but Prometheus.
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+    volumes:
+      - ./deploy/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./deploy/chart/files/dashboard.json:/var/lib/grafana/dashboards/vault.json:ro
+      - grafana:/var/lib/grafana
+    depends_on:
+      prometheus: { condition: service_healthy }
+    healthcheck:
+      test: [CMD, wget, -q, --spider, "http://127.0.0.1:3000/api/health"]
+      interval: 10s
+      start_period: 60s
+      start_interval: 1s
+
+configs:
+  alertmanager:
+    content: |
+      route:
+        receiver: people
+        group_by: [alertname]
+        group_wait: 30s
+        repeat_interval: 12h
+        routes:
+          - matchers: ['severity="critical"']
+            receiver: people
+            repeat_interval: 1h
+      inhibit_rules:
+        # Without the vault there is no news about anything else.
+        - source_matchers: ['alertname="VaultDown"']
+          target_matchers: ['alertname!="VaultDown"']
+      receivers:
+        - name: people
+          # Expands to an empty list, or to a list with one address.
+          webhook_configs: ${AFTERLIFE_ALERT_WEBHOOK:+[url: }${AFTERLIFE_ALERT_WEBHOOK:-[]}${AFTERLIFE_ALERT_WEBHOOK:+]}
+
+secrets:
+  metrics-token:
+    environment: AFTERLIFE_METRICS_TOKEN
+
+networks:
+  watching: { internal: true }
+  outside:
+
+volumes:
+  prometheus:
+  alertmanager:
+  grafana:

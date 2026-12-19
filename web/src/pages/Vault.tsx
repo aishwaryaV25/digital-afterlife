@@ -7,7 +7,8 @@ import type { Listed, Overview } from "../api";
 import { count, date, every, bytes as inBytes, many, sentence } from "../lib/format";
 import { assets, overview, PAGE, useMe } from "../live";
 import { Ago, Bones, Button, Copies, Failure, Heading } from "../ui/kit";
-import { Upload } from "./Upload";
+import { Missing } from "../ui/Missing";
+import { ask } from "../uploads";
 
 function headline({ assets: total, states }: Overview): string {
   if (total === 0) return "Nothing is kept here yet";
@@ -42,7 +43,6 @@ export function VaultPage() {
   const summary = useQuery(overview);
   const { data, error, refetch, isPlaceholderData } = useQuery(assets(q, withdrawn, page));
   const [text, setText] = useState(q);
-  const [adding, setAdding] = useState(false);
 
   useEffect(() => setText(q), [q]);
   useEffect(() => {
@@ -62,13 +62,14 @@ export function VaultPage() {
           {summary.data && <LastRound data={summary.data} />}
         </div>
         {person.role !== "reader" && (
-          <Button look="primary" onClick={() => setAdding(true)}>
+          <Button look="primary" onClick={() => ask(true)}>
             <PlusIcon weight="bold" aria-hidden />
-            Preserve a file
+            Preserve files
           </Button>
         )}
       </div>
 
+      {summary.data && summary.data.missing > 0 && <Missing versions={summary.data.missing} />}
       <search className="toolbar">
         <label className="search">
           <span className="hidden">Search the vault</span>
@@ -123,7 +124,6 @@ export function VaultPage() {
           )}
         </>
       )}
-      <Upload open={adding} onOpenChange={setAdding} />
     </div>
   );
 }
@@ -178,7 +178,7 @@ function Nothing({ searching, withdrawn, canAdd }: { searching: boolean; withdra
   return (
     <p className="empty">
       {canAdd
-        ? "Choose Preserve a file to add the first one. You will see where each copy lands."
+        ? "Choose Preserve files, or drop some anywhere on this page. You will see where each copy lands."
         : "When someone shares an asset with you, it will appear here."}
     </p>
   );

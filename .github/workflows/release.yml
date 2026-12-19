@@ -1,0 +1,123 @@
+name: Release
+
+# Push a tag such as v1.2.0 whose number is already in the code. Everything is checked again, then both images and the
+# chart go to this repository's packages, each with a signed statement of which commit and workflow made it.
+# See "Releases" in docs/operations.md for how to check one.
+
+on:
+  push: { tags: ["v[0-9]+.[0-9]+.[0-9]+"] }
+
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  version:
+    name: The tag is the version in the code
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: { contents: read }
+    outputs:
+      version: ${{ steps.read.outputs.version }}
+      registry: ${{ steps.read.outputs.registry }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - id: read
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          grep -qx "version = \"$version\"" server/pyproject.toml
+          grep -qx "version: $version" deploy/chart/Chart.yaml
+          grep -qx "appVersion: $version" deploy/chart/Chart.yaml
+          test "$(jq -r .version web/package.json)" = "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          # Names of images have no capital letters.
+          echo "registry=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+
+  checks:
+    name: Checks
+    needs: version
+    permissions: { contents: read }
+    uses: ./.github/workflows/ci.yml
+
+  images:
+    name: Image of the ${{ matrix.target }}
+    needs: [version, checks]
+    strategy:
+      matrix: { target: [node, vault] }
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions: { contents: read, packages: write, id-token: write, attestations: write }
+    env:
+      IMAGE: ${{ needs.version.outputs.registry }}/${{ matrix.target }}
+      GRYPE: anchore/grype:v0.124.0@sha256:4a04a5aa499cf7b31034a7a64adc098d642ab35b76535db878503dfacf8e9a77
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
+      # It gets no name yet, so nobody comes across it before it has been looked at.
+      - name: Build it for both kinds of processor
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: deploy/Dockerfile
+          target: ${{ matrix.target }}
+          platforms: linux/amd64,linux/arm64
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          provenance: mode=max
+          sbom: true
+      - name: Stop if either has a serious hole that an update would close
+        run: |
+          for platform in linux/amd64 linux/arm64; do
+            docker run --rm -v "$HOME/.docker/config.json:/login/config.json:ro" -e DOCKER_CONFIG=/login \
+              "$GRYPE" "registry:$IMAGE@$DIGEST" --platform "$platform" --only-fixed --fail-on high
+          done
+        env: { DIGEST: "${{ steps.build.outputs.digest }}" }
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with: { subject-name: "${{ env.IMAGE }}", subject-digest: "${{ steps.build.outputs.digest }}", push-to-registry: true }
+      - name: Give this very image its name
+        run: |
+          docker buildx imagetools create --tag "$IMAGE:$VERSION" "$IMAGE@$DIGEST"
+          test "$(docker buildx imagetools inspect "$IMAGE:$VERSION" --format '{{.Manifest.Digest}}')" = "$DIGEST"
+        env: { DIGEST: "${{ steps.build.outputs.digest }}", VERSION: "${{ needs.version.outputs.version }}" }
+
+  chart:
+    name: Chart and release
+    needs: [version, images]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: { contents: write, packages: write, id-token: write, attestations: write }
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      REGISTRY: ${{ needs.version.outputs.registry }}
+      HELM: alpine/helm:4.3.3@sha256:7a67b35df96f2ebc295072d4748a82853224c8ea70eed5aaddc107482d0589ba
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
+      - name: Package the chart with the addresses of these images
+        id: publish
+        run: |
+          sed -i "s|^  vault: afterlife-vault$|  vault: $REGISTRY/vault|; s|^  node: afterlife-node$|  node: $REGISTRY/node|" \
+            deploy/chart/values.yaml
+          test "$(grep -c "$REGISTRY/" deploy/chart/values.yaml)" = 2
+          helm() {
+            docker run --rm --user "$(id -u)" -v "$PWD:/here" -v "$HOME/.docker/config.json:/login/config.json:ro" \
+              -e HELM_REGISTRY_CONFIG=/login/config.json -e HOME=/tmp -w /here "$HELM" "$@"
+          }
+          helm package deploy/chart
+          helm push "afterlife-$VERSION.tgz" "oci://$REGISTRY/charts" 2>&1 | tee pushed.txt
+          echo "digest=$(grep -oE 'sha256:[0-9a-f]{64}' pushed.txt)" >> "$GITHUB_OUTPUT"
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with: { subject-name: "${{ env.REGISTRY }}/charts/afterlife", subject-digest: "${{ steps.publish.outputs.digest }}", push-to-registry: true }
+      - name: Write the release, for a person to read and publish
+        run: gh release create "$GITHUB_REF_NAME" --draft --verify-tag --generate-notes "afterlife-$VERSION.tgz"
+        env: { GH_TOKEN: "${{ github.token }}" }

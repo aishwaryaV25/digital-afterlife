@@ -13,10 +13,11 @@ from sqlalchemy import delete, func, select, update
 
 from .archive import Archive
 from .config import Settings
-from .db import Check, Database, Fragment, NodeState, now, stamp
+from .db import AccountRequest, Check, Database, Fragment, NodeState, now, stamp
 from .ledger import Ledger
 from .nodes import Health, NodeRefused, Nodes, Unreachable
 from .objects import Objects, Superseded, Unrecoverable
+from .requests import oldest
 
 log = logging.getLogger("afterlife.monitor")
 
@@ -81,10 +82,13 @@ class Monitor:
             self._objects.discard_abandoned()
             self._archive.spread_manifests(None if check_everything else self._per_round)
             if check_everything or time.monotonic() >= self._next_sweep:
+                # Not only when a node returns, because the first try may have failed, and because an asset
+                # can be withdrawn while some of its versions are still missing.
+                self._on_return()
                 self._objects.reopen_returned()
                 self._next_sweep = time.monotonic() + self._settings.audit_every_seconds
             remaining = self._objects.process_deletions()
-            self._forget_old_checks()
+            self._forget()
             self._ledger.publish()
             result = {
                 "at": now(),
@@ -122,10 +126,12 @@ class Monitor:
                 log.warning("object %s cannot be repaired yet: %s", object_id, reason)
         return repaired
 
-    def _forget_old_checks(self) -> None:
-        """Damage stays on record in the ledger. Routine good results do not need to be kept for ever."""
+    def _forget(self) -> None:
+        """Damage stays on record in the ledger. Routine good results do not need to be kept for ever, and
+        what a visitor wrote goes when their request has run out."""
         with self._db.write() as session:
             session.execute(delete(Check).where(Check.at < stamp(datetime.now(UTC) - KEEP_CHECKS)))
+            session.execute(delete(AccountRequest).where(AccountRequest.created_at <= oldest()))
 
     # --- nodes --------------------------------------------------------------------------------------
 

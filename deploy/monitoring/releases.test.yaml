@@ -1,0 +1,15 @@
+# For the alerts as the chart renders them for a release "one" in the namespace "default", in rendered.yaml.
+# A second vault that is doing well must not hide that the first one is gone.
+
+rule_files: [rendered.yaml]
+evaluation_interval: 1m
+
+tests:
+  - name: One of two vaults disappears altogether
+    interval: 1m
+    input_series:
+      - { series: 'up{job="default/one", instance="a"}', values: "1x5" }
+      - { series: 'up{job="default/two", instance="b"}', values: "1x30" }
+    promql_expr_test:
+      - { expr: 'count(ALERTS{alertname="VaultDown"}) or vector(0)', eval_time: 5m, exp_samples: [{ labels: "{}", value: 0 }] }
+      - { expr: 'ALERTS{alertname="VaultDown", alertstate="firing"}', eval_time: 20m, exp_samples: [{ labels: 'ALERTS{alertname="VaultDown", alertstate="firing", job="default/one", severity="critical"}', value: 1 }] }

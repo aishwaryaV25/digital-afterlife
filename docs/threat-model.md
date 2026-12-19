@@ -17,6 +17,17 @@ What the system defends against, what it does not, and where each defence is tes
 | A node lies about a file it lost | The vault can fetch the bytes and hash them itself, and always does before serving | `test_the_vault_checks_bytes_itself_when_asked` |
 | As many nodes disappear as the policy allows | Any `k` pieces rebuild the file | `test_reads_survive_exactly_the_losses_the_policy_promises` |
 | The database is lost | It is rebuilt from the nodes and a backup of the vault's key | `test_a_vault_from_its_first_day_to_its_worst` |
+| The vault and its key are lost | A recovery kit on every node, encrypted to a key on paper | `test_one_key_and_the_nodes_bring_back_everything`, [`smoke.py`](../deploy/smoke.py) |
+| A node plants a recovery kit of its own making | A kit ends in a code that takes the recovery key or the vault's own files to compute | `test_a_node_cannot_plant_a_kit` |
+| A recovery key was replaced, perhaps because someone saw it | Every older kit is deleted from the nodes, and a vault that was recovered with the old key asks for a new one | `test_a_key_that_was_replaced_stays_replaced`, `test_a_replaced_key_does_not_come_back_into_use` |
+| A new recovery key is lost before anyone wrote it down | The old one works until somebody confirms having the new one | `test_the_old_key_works_until_someone_has_the_new_one` |
+| Two people replace the recovery key at the same moment | Each answer names the key it carries, and only the newest can be confirmed | `test_a_new_key_comes_with_its_own_name` |
+| Someone begins a new vault on the nodes of a lost one | `afterlife init` refuses, and a vault deletes kits only where its own history is vouched for | `test_a_new_vault_does_not_begin_on_the_nodes_of_a_lost_one`, `test_the_kits_of_another_vault_are_left_alone` |
+| A node claims to have the recovery kit | The vault reads it back before it counts | `test_a_node_that_only_says_it_has_the_kit_does_not_count` |
+| A right is taken away, and the vault is lost a moment later | It is on the nodes before the answer is sent, and the answer says if it is not | `test_taking_something_away_is_on_record_at_once` |
+| Nodes offer a recovery an older history than there was | The kit says how long it was at least | `test_a_history_older_than_the_kit_is_not_believed` |
+| Someone else signs in while files are being uploaded in the same browser | Uploads belong to the person who began them, and the vault refuses them from anyone else | `test_an_upload_is_only_taken_from_the_person_who_began_it`, [`console.spec.ts`](../web/e2e/console.spec.ts) |
+| A stranger reads the metrics | They need a token of their own, and name no files or people | `test_metrics_need_their_own_token`, `test_metrics_give_nothing_away` |
 | Someone edits the database, with the signing key in hand | The nodes hold signatures over the earlier history | `test_a_flawless_rewrite_of_history_is_still_caught` |
 | Nodes were exchanged before the database was lost | The ledger records who the witnesses are, and recovery needs enough of those too | `test_recovery_asks_the_nodes_that_were_witnesses_not_only_those_it_is_given` |
 | A faulty node says that it holds a good copy, so that the last one is deleted | The vault fetches and hashes what remains before it deletes | `test_a_node_cannot_have_the_last_good_copy_deleted_by_claiming_to_have_one` |
@@ -26,6 +37,8 @@ What the system defends against, what it does not, and where each defence is tes
 | An uploaded web page tries to act as the console | Files are always sent as downloads, with a policy that allows no scripts | `test_stored_files_can_never_act_as_part_of_the_site` |
 | A stranger who asked for an account uses the key before anyone approved it | Until an admin approves, the key belongs to no account and opens nothing | `test_a_key_opens_nothing_until_an_admin_approves_it` |
 | A stranger asks for accounts to learn who has one | A name that is taken is not refused. Only the admin sees the clash | `test_asking_does_not_tell_who_has_an_account` |
+| A stranger asks for an account under the name of someone the admin expects | Each request has a code. The visitor sees it, and the admin is asked to check it before approving | `test_two_visitors_with_the_same_name_can_be_told_apart` |
+| What strangers wrote about themselves stays for ever | It is deleted with the answer, or after 14 days, and never enters the ledger | `test_what_a_visitor_wrote_goes_after_a_while_even_if_nobody_else_asks`, `test_the_vault_keeps_no_key_and_the_ledger_no_name` |
 | Another website uses a signed-in browser | Strict same-site cookies and an origin check | `test_another_website_cannot_use_a_signed_in_browser` |
 | A zip that unpacks to terabytes, or outside its folder | Limits on size, count and ratio, and no path may leave the folder | `test_environments.py` |
 | A withdrawn file comes back with an old node or an old backup | The withdrawal is in the ledger and is applied to whatever returns | `test_a_node_restored_from_an_old_backup_gives_up_what_was_withdrawn` |
@@ -45,8 +58,11 @@ What the system defends against, what it does not, and where each defence is tes
   same vault. For evidence that does not depend on it, export a capsule and check it with a `verify.py` and a vault
   key obtained some other way. `afterlife rebuild --vault-key` checks against such a key too.
 - **Losing every copy at once.** Five containers on one computer share one disk and one power cable.
-- **Losing `vault-key.pem` and the database together.** Files stay on the nodes, but the vault will not adopt a
-  history it cannot prove it signed.
+- **Losing the recovery key, `vault-key.pem` and the database together.** Files stay on the nodes, but the vault will
+  not adopt a history it cannot prove it signed.
+- **Someone with the recovery key and a kit.** Together they give the vault's signing key and the hashes of the access
+  keys. Any node can keep an old kit that it was told to delete, so a key that was replaced is still worth guarding.
+  Reading files also takes the secrets of the nodes.
 - **Copies someone already downloaded.** Withdrawal cannot reach them.
 - **A busy attacker.** There is no rate limit on sign-in or uploads. Access keys are long and random, so guessing is
   hopeless, but flooding is not prevented. Put a reverse proxy in front. If account requests are on, one visitor can
@@ -56,6 +72,7 @@ What the system defends against, what it does not, and where each defence is tes
 
 - Everyone who can sign in sees how many ledger entries there are and when each was added. Entries about assets they
   cannot read show only a hash.
+- After a recovery, everyone sees how many versions have not been found yet, but not whose they are.
 - A manifest goes whole to everyone who may read the asset. Related assets are listed in it by ID. The console
   hides links to assets a reader cannot open, but the downloaded manifest still contains the IDs.
 - Archivists see the names of everyone who can be shared with. Only admins see roles.

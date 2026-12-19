@@ -1,11 +1,15 @@
 # Independent review
 
 Two AI models worked on this project. Claude Opus 5.5 wrote most of it. GPT Astra 6.2 wrote the part that reads and
-rebuilds software environments, then reviewed the rest, twice, and was told to break it. No person has reviewed the
-code yet.
+rebuilds software environments, then reviewed the rest, five times, and was told to break it. No person has reviewed
+the code yet.
 
 The first review found 34 defects. The second checked those repairs, called 19 of them incomplete, and found 30 more.
-Each review had three that were critical. The fixes to the second have been tested, but not reviewed a third time.
+Each of the two had three that were critical. The third looked only at what was added since: recovery kits, the new
+parts of the console, monitoring, and the setups for HTTPS, Kubernetes and releases. It found 31. The fourth checked
+those repairs, called 17 of them incomplete, and found 21 more, among them three that were critical. A last look at only
+those fixes led to the six at the end of the fourth table. The fifth looked at the public website and found ten. Neither
+those six nor the repairs after the fifth have been reviewed again, only tested.
 
 ## First review
 
@@ -87,10 +91,104 @@ stayed, because they are what the measurements and the claims about outliving th
 | 29 | A tab went on under the old name after someone else had signed in | It notices, and starts afresh | `people.spec.ts` |
 | 30 | Recovery could succeed and not show the new access key | The key is always shown | `test_an_owner_gets_their_key_even_if_the_first_check_fails` |
 
+## Third review
+
+| | Found | Now | Guarded by |
+| --- | --- | --- | --- |
+| 1 | Replacing the recovery key could leave nobody with a working one, if the answer got lost | The old one works until somebody confirms having the new one | `test_the_old_key_works_until_someone_has_the_new_one` |
+| 2 | A right that was taken away could come back with a recovery | The nodes have the entry before the answer is sent, or the answer says so | `test_taking_something_away_is_on_record_at_once` |
+| 3 | A replaced recovery key could come into use again after a recovery | It is recognised, and the vault asks for a new one | `test_a_replaced_key_does_not_come_back_into_use` |
+| 4 | Recovery accepted a history that the kit proved was too short | The kit says how long it was, and it must match | `test_a_history_older_than_the_kit_is_not_believed` |
+| 5 | An old kit could undo a deliberate new beginning | The ledger says that there was one | `test_an_old_kit_does_not_undo_a_new_beginning` |
+| 6 | A recovery that was refused had already changed files | Everything is checked first | `test_a_recovery_that_is_refused_changes_nothing` |
+| 7 | With very many people, the vault could rely on a kit that recovery would refuse to read | Both have the same limit, and it is checked before anything else | `test_a_kit_that_a_recovery_would_refuse_is_never_relied_on` |
+| 8 | A node's word was enough to delete older kits | Kits are read back first, and nodes under suspicion do not count | `test_a_node_that_only_says_it_has_the_kit_does_not_count`, `test_old_kits_are_not_deleted_before_the_new_one_is_safe` |
+| 9 | Files that one person was uploading could end up with the next to sign in | Uploads belong to a person, in the console and in the vault | `console.spec.ts`, `test_an_upload_is_only_taken_from_the_person_who_began_it` |
+| 10 | The images that were published were not the ones that had been searched for holes | Both kinds are built once, searched, and only then named | |
+| 11 | Made-up HTTP methods could fill the vault's memory | They are counted as one | `test_made_up_methods_do_not_fill_the_memory` |
+| 12 | A second recovery that was interrupted could not be repeated | One transaction | `test_an_interrupted_recovery_can_be_run_again` |
+| 13 | Files found after a recovery could stay with the wrong person | They go to their owners in the same step | `test_files_found_later_go_to_their_owners_too` |
+| 14 | Recovery could report a working admin where there was none | People without a key are marked, and not counted | `test_an_admin_without_a_working_key_is_not_counted_on` |
+| 15 | The recovery key showed on the screen while typing, and the console kept it after closing | Hidden, and forgotten | |
+| 16 | One slow node held up the search for kits | All are asked at once, for a limited time | `test_one_slow_node_does_not_hold_up_the_others` |
+| 17 | Closing the vault could pull the ground from under a kit on its way | It waits | `test_closing_the_vault_waits_for_the_kits` |
+| 18 | Versions that a recovery had not found were mentioned nowhere | On the pages *Vault* and *Map*, on the dashboard, and in an alert | `test_versions_that_a_recovery_did_not_find_are_not_passed_over`, `alerts.test.yaml` |
+| 19 | Crashes in the vault were not counted as errors | They are | `test_a_crash_counts_as_an_error` |
+| 20 | A new kit inherited the good name of the one before | Each is confirmed for itself | `test_what_is_known_of_one_kit_is_not_said_of_the_next` |
+| 21 | With two vaults in a cluster, nobody heard when one disappeared | Each has its own name in the alerts | `releases.test.yaml` |
+| 22 | With Argo CD the metrics token changed at every rendering | It can come from a Secret of your own | `smoke_cluster.py` |
+| 23 | A quotation mark in a node's secret kept the vault in Kubernetes from starting | Secrets no longer pass through JSON | `test_a_secret_can_come_from_its_own_variable` |
+| 24 | Two releases could claim the same disks | Their names cannot meet any more | |
+| 25 | *Already here* could be said of a file that was not | Found by fingerprint, not by words | `test_only_the_same_content_is_found_by_its_fingerprint` |
+| 26 | An upload sent again after a broken connection could be stored twice | The same attempt gets the same answer | `test_an_upload_sent_twice_arrives_once` |
+| 27 | The map counted pieces on nodes that had been removed | Not any more | `test_a_node_that_was_removed_has_nothing_to_offer` |
+| 28 | With an unusual port, plain HTTP led nowhere | The port is in the address | `smoke.py` |
+| 29 | The cluster test would not have noticed open nodes or a wrong certificate | It tries both, with a pod that may reach everything and a certificate of its own | `smoke_cluster.py` |
+| 30 | A PDF page that failed left the one before under its number | It is cleared, and the failure shown | `console.spec.ts` |
+| 31 | The demo wrote its recovery key where others on the computer could read it | Readable only by its owner | |
+
+## Fourth review
+
+Most of these were the rest of something in the third table, or came from two changes that met: recovery kits on one
+side, and a new way of reserving and deleting files on the other.
+
+| | Found | Now | Guarded by |
+| --- | --- | --- | --- |
+| 1 | **Critical.** On PostgreSQL, an upload at the wrong moment could hide that a version was missing, and let its last pieces be deleted | Counted in one statement, so nothing can come between | `test_what_is_missing_is_counted_in_one_statement` |
+| 2 | **Critical.** If two people replaced the recovery key at once, the console could confirm a key that nobody had | The answer names the key it carries. Later, only typing the key confirms it | `test_a_new_key_comes_with_its_own_name`, `console.spec.ts` |
+| 3 | **Critical.** A new vault on the nodes of a lost one deleted the lost one's recovery kits | It deletes them only where its own history is vouched for, and `init` refuses such nodes | `test_the_kits_of_another_vault_are_left_alone`, `test_a_new_vault_does_not_begin_on_the_nodes_of_a_lost_one` |
+| 4 | *Enough nodes* could count nodes that had the kit but not the history that goes with it | Both are needed | `test_a_kit_without_its_history_is_not_relied_on` |
+| 5 | A crash while a key was being confirmed could leave the old one in use | Finished at the next start. Old kits stay until the nodes know of the new key | `test_a_crash_while_confirming_loses_nothing`, `test_a_confirmation_is_on_the_nodes_before_the_old_kits_go` |
+| 6 | A script that replaced the key counted as someone who had it | The new key waits for `--confirm` | `test_a_recovery_key_counts_once_it_was_typed` |
+| 7 | A key that was replaced before anyone had it could come into use through a recovery | Only the last confirmed key and the newest one count | `test_a_key_that_was_superseded_before_anyone_had_it_does_not_count` |
+| 8 | A slow node could cost someone their new access key, because the answer waited for it | It waits ten seconds at most, then says that the change is not on record yet | `test_a_slow_node_does_not_cost_anyone_their_new_key` |
+| 9 | An interrupted recovery could keep the stand-in admin's key to itself | It is printed as soon as it is valid | `test_whoever_recovers_gets_the_key_before_anything_else_can_go_wrong` |
+| 10 | After one failed attempt, missing versions were not looked for again | Tried again with every round | `test_bringing_back_what_is_missing_is_tried_again` |
+| 11 | Withdrawing a file left the bytes of its missing versions on the nodes | They go as soon as they are found | `test_withdrawing_reaches_versions_that_are_still_missing` |
+| 12 | With the newest version missing, an upload was compared with the wrong one | Compared with the history | `test_what_is_identical_is_judged_by_the_history` |
+| 13 | The map said that every file survives while versions were missing | It says what is missing first | |
+| 14 | Looking for a file that is already here could answer for the next person to sign in | The question says who is asking | `test_an_upload_is_only_taken_from_the_person_who_began_it` |
+| 15 | Opening many large kits at once could fill the memory | Only the newest of each node is kept | |
+| 16 | The vault could wait an hour before closing | It notices at once | `test_closing_is_noticed_at_any_moment` |
+| 17 | A vault and a node of another release could still get the same name, and so the same disk | Nodes have `--` in their names, and releases never do | `ci.yml` |
+| 18 | **Critical.** A kit that was damaged on the vault's disk was handed out again, and intact ones were deleted for it | Its name says what it should look like. A damaged one is made anew | `test_a_damaged_kit_is_not_handed_out_again` |
+| 19 | The console confirmed a key before it had opened a kit with it, and told people to throw the old one away too early | It opens the kit first, and says whether enough nodes have it | `console.spec.ts` |
+| 20 | A kit could reach nodes that did not have its history, and stand in the way of an older one that worked | It goes only where its history is | `test_a_kit_without_its_history_is_not_relied_on` |
+| 21 | A node that no longer took part in the history kept the kits of a replaced key | They are deleted there too | `test_a_node_that_fell_out_still_loses_the_kits_of_an_old_key` |
+| 22 | If another disk answered under a node's name, what was known of the first one was believed of it | Each node says who it is before it is given or told anything | `test_whoever_answers_under_a_name_has_to_be_the_same_node` |
+| 23 | A damaged `recovery.json` kept the vault from starting | It starts, and asks for a new recovery key | `test_a_damaged_recovery_file_does_not_stop_the_vault` |
+
+Four more were accepted, and are listed below. That everyone sees how many versions are missing is in the
+[threat model](threat-model.md). Kits of an earlier format, which recovery no longer reads, never left this project.
+
+## Fifth review
+
+| | Found | Now | Guarded by |
+| --- | --- | --- | --- |
+| 1 | Two requests with the same name looked alike, so an admin could let in the wrong person | Each has a code that the visitor can tell the admin | `test_two_visitors_with_the_same_name_can_be_told_apart` |
+| 2 | Coming back from a public page after signing out elsewhere showed the file names for a moment | The vault asks who is there before it shows anything | `site.spec.ts` |
+| 3 | Two accounts could have names that look identical, so a file could be shared with the wrong one | Both spellings of an accented letter count as one | `test_a_name_that_only_looks_like_another_is_taken` |
+| 4 | What a visitor wrote was deleted after 14 days only if somebody else asked after that | The monitor deletes it | `test_what_a_visitor_wrote_goes_after_a_while_even_if_nobody_else_asks` |
+| 5 | In the demonstration, everyone who opens it can read the requests of real visitors | The form says so | |
+| 6 | Readers could see when somebody asked for an account | Only admins are told | `test_only_admins_hear_that_someone_asked` |
+| 7 | A key approved while it was being tried was called unknown | It opens the vault | `test_a_key_approved_while_it_is_tried_is_not_called_unknown` |
+| 8 | Three browser tests looked for a button under its old name | Corrected | |
+| 9 | Someone approved just before the vault is lost is missing afterwards | **Accepted**, as for anyone added by hand, and [documented](operations.md#if-the-vault-is-lost) | |
+| 10 | After asking for an account, signing in leads to the first page, not to the link that the visitor had opened | **Accepted** | |
+
 ## Known and accepted
 
 - If a vault dies while it is moving a copy, the node may keep a copy that the catalogue does not list. It stays
   until the file is withdrawn, which asks every node.
 - A node that was itself restored from an old backup can hide a withdrawal from a recovery, if it is the only one of
   the needed nodes that saw it.
+- A node can keep a recovery kit that it was told to delete. The vault cannot know.
+- If the database is lost, so is the list of pieces that uploads left behind when they broke off. Those pieces stay on
+  the nodes and take up space.
+- If the old vault still runs during a recovery, or something it told a node to delete is still on its way, the new one
+  can lose a copy that it had just found. [Switch the old one off first](operations.md#if-the-vault-is-lost).
+- A recovery checks that a manifest is the one in the ledger, but not that the two say the same about the file. The vault
+  writes both in one step, so they could only differ through a mistake of its own.
+- After a restart, the vault no longer recognises an upload that is sent a second time with the same attempt number. The
+  console looks for the content first, so this concerns other programs.
 - While a recovery is missing a version, deletions that might affect it wait. They wait for ever if it never returns.

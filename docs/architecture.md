@@ -58,7 +58,30 @@ the old ones signed. The console keeps its own list, and accepts a new set only 
 Every manifest is kept on every node beside the files, and every node holds the ledger. If the database is lost,
 `afterlife resurrect` rebuilds assets, versions, placements, withdrawals and history from the nodes. It needs two
 things: a backup of `vault-key.pem`, and enough nodes to be sure that the newest entries are among them (three of
-five). Accounts are not stored on nodes, so everything comes back belonging to one new admin, shared with nobody.
+five). Accounts are not among what nodes hold, so everything comes back belonging to one new admin, shared with nobody.
+
+### The rest fits in a recovery kit
+
+The ledger says who added and shared what, but by number, because names could never be taken out of it again. So
+only two small things are missing on the nodes: who those people are, and the key that the vault signs with. They go into
+a **recovery kit**, encrypted with [age](https://age-encryption.org) to a key that is shown once, for paper. Each node
+holds a copy. `afterlife recover` opens the newest, does what `resurrect` does, and then gives everything back to the
+people it belonged to, with the keys they had.
+
+- The vault can make new kits without the recovery key, because it needs only its public half.
+- A public half is no secret, so a node could encrypt a kit of its own. Each kit therefore ends in an HMAC, with a key
+  that can be derived only from the recovery key. The vault keeps that derived key beside its signing key.
+- A kit that is older than the last change to the people still works. Who may read what comes from the ledger, so nothing
+  that was unshared comes back. Assets of people whom the kit does not know go to an admin.
+- A kit says how long the ledger was when it was made, and with which root. A history that is shorter, or another one, is
+  refused. The vault makes sure that the nodes have the ledger before it hands out the kit that mentions it.
+- A new recovery key waits until somebody confirms having it. Until then every kit opens with either, so an answer that
+  got lost on its way costs nothing. Having it is shown by typing it, not by pressing a button.
+- A kit goes to the nodes that signed the history it belongs to, and counts as held there once the node has handed it
+  back, byte for byte. Old kits go when most nodes hold the new one and have the confirmation on record. They are deleted
+  only on nodes that have signed for this vault. On others they may be all that is left of another one.
+- A recovery writes everything in one transaction, after all its checks. If it is refused or interrupted, nothing has
+  changed, and it can be run again.
 
 ### A capsule outlives the software
 
@@ -133,10 +156,10 @@ erDiagram
     }
 ```
 
-`events` is the ledger. Database triggers refuse to update, delete or replace a row in it. These tables are not drawn:
-`heads` (signed tree heads), `deletions` (a queue, so that a node that was away still gets the message),
-`reservations` (copies promised to an upload or repair that is still running), `node_state` (last contact and
-witnessed size) and `account_requests` (visitors waiting for an admin's answer).
+`events` is the ledger. Database triggers refuse to update, delete or replace a row in it. Five tables are not drawn:
+`heads` (signed tree heads), `reservations` (copies that an upload or a repair is about to write), `deletions` (copies
+that should not exist), `node_state` (last contact and witnessed size) and `account_requests` (visitors waiting for an
+admin's answer).
 
 - Two assets with identical content share one `objects` row. Nobody can tell from the outside that they do.
 - A `generation` rises each time a copy is rewritten, so the verdict of a check that started earlier is ignored.
@@ -147,11 +170,16 @@ witnessed size) and `account_requests` (visitors waiting for an admin's answer).
 
 **Adding a file.** The upload is streamed to disk while it is counted and hashed. The format is identified by
 PRONOM signatures, and a software project's environment is read without running anything. The pieces go to nodes in
-different zones, and each node hashes what it received before it answers. A node handles requests for one file in the order they arrived, so
-a deletion that was held up cannot undo a later upload. At least `min(n, k + 1)` must be
-confirmed or the upload fails. Version, manifest and ledger entry are then committed in one transaction, the
-manifest is sent to every node, and the ledger is witnessed. The answer says `recorded: true` only if enough nodes
-have both, which is when losing the catalogue can no longer lose the upload.
+different zones, and each node hashes what it received before it answers. At least `min(n, k + 1)` must be confirmed or
+the upload fails. Version, manifest and ledger entry are then committed in one transaction, the manifest is sent to every
+node, and the ledger is witnessed. The answer says `recorded: true` only if enough nodes have both, which is when losing
+the catalogue can no longer lose the upload.
+
+**Not deleting what is being written.** Two files with the same content share their copies, so one can be withdrawn while
+the other is arriving. An upload or a repair therefore reserves its copies before any bytes move, and nothing that is
+reserved is deleted. A node gives every copy a new tag each time it is stored, and deletes one only for the tag that the
+vault saw when it decided. A request that was held up on its way finds another tag, and does nothing. Finished deletions
+stay on record, so that a copy that comes back, from a backup for example, is deleted again.
 
 **Reading.** The vault fetches any `k` pieces, checks each, rebuilds the file, checks that against the digest in the
 version's manifest, and only then sends the first byte.
@@ -168,6 +196,9 @@ hashing what remains. It does not take a node's word for that.
 answers, and queued for those that do not. The ledger lists the digest of every piece, so the queue can be rebuilt even
 if no manifest is left. It keeps the fact, not the content. A capsule someone has already
 downloaded cannot be recalled.
+
+**Watching.** With a token set, `/metrics` shows Prometheus the state of files, nodes, checks, witnesses and the
+recovery kit, and how long answers take. It names nodes, but no people and no files.
 
 **Comparing two versions.** Both are read through the checked path. The answer lists changes in format, runtimes,
 dependencies, files inside archives, and lines of text.

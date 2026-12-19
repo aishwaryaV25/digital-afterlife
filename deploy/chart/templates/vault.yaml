@@ -1,0 +1,82 @@
+{{- $name := include "afterlife.name" . }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "afterlife.labels" . | nindent 4 }}
+    app.kubernetes.io/component: vault
+spec:
+  selector:
+    {{- include "afterlife.selector" . | nindent 4 }}
+    app.kubernetes.io/component: vault
+  ports: [{ name: http, port: 80, targetPort: http }]
+---
+# Never more than one. Two vaults would write two different histories, so they refuse to run on the same data.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "afterlife.labels" . | nindent 4 }}
+    app.kubernetes.io/component: vault
+spec:
+  replicas: 1
+  serviceName: {{ $name }}
+  selector:
+    matchLabels:
+      {{- include "afterlife.selector" . | nindent 6 }}
+      app.kubernetes.io/component: vault
+  template:
+    metadata:
+      labels:
+        {{- include "afterlife.labels" . | nindent 8 }}
+        app.kubernetes.io/component: vault
+    spec:
+      {{- include "afterlife.podSecurity" . | nindent 6 }}
+      {{- with .Values.vault.nodeSelector }}
+      nodeSelector: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: vault
+          image: "{{ .Values.images.vault }}:{{ .Values.images.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.images.pullPolicy }}
+          {{- include "afterlife.containerSecurity" . | nindent 10 }}
+          {{- if .Values.paused }}
+          command: [python, -c, "import signal; signal.sigwait({signal.SIGTERM})"]
+          {{- else }}
+          startupProbe: { httpGet: { path: /healthz, port: http }, periodSeconds: 2, failureThreshold: 150 }
+          readinessProbe: { httpGet: { path: /healthz, port: http }, periodSeconds: 10, timeoutSeconds: 5 }
+          livenessProbe: { httpGet: { path: /healthz, port: http }, periodSeconds: 30, timeoutSeconds: 10, failureThreshold: 10 }
+          {{- end }}
+          env:
+            - { name: AFTERLIFE_NAME, value: {{ .Values.name | quote }} }
+            {{- range $index, $node := .Values.nodes }}
+            - name: NODE_SECRET_{{ $index }}
+              valueFrom: { secretKeyRef: { name: {{ include "afterlife.nodeSecrets" $ }}, key: {{ .name }} } }
+            {{- end }}
+            {{- $nodes := list }}
+            {{- range $index, $node := .Values.nodes }}
+            {{- $url := .url | default (printf "http://%s--%s:8500" $name .name) }}
+            {{- $nodes = append $nodes (dict "name" .name "zone" .zone "url" $url "secret_env" (printf "NODE_SECRET_%d" $index)) }}
+            {{- end }}
+            - { name: AFTERLIFE_NODES, value: {{ toJson $nodes | quote }} }
+            {{- with .Values.databaseSecret }}
+            - name: AFTERLIFE_DATABASE_URL
+              valueFrom: { secretKeyRef: { name: {{ . }}, key: url } }
+            {{- end }}
+            {{- if .Values.metrics.enabled }}
+            - name: AFTERLIFE_METRICS_TOKEN
+              valueFrom: { secretKeyRef: { name: {{ include "afterlife.metricsSecret" . }}, key: token } }
+            {{- end }}
+            {{- range $key, $value := .Values.vault.env }}
+            - { name: {{ $key }}, value: {{ $value | quote }} }
+            {{- end }}
+          ports: [{ name: http, containerPort: 8400 }]
+          resources: {{- toYaml .Values.vault.resources | nindent 12 }}
+          volumeMounts:
+            - { name: data, mountPath: /data }
+            - { name: tmp, mountPath: /tmp }
+      volumes: [{ name: tmp, emptyDir: { sizeLimit: 4Gi } }]
+  volumeClaimTemplates:
+    {{- include "afterlife.disk" .Values.vault | nindent 4 }}

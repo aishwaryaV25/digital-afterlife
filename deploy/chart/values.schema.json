@@ -1,0 +1,100 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "global": { "type": "object" },
+    "fullnameOverride": { "type": "string", "pattern": "^([a-z]([a-z0-9-]*[a-z0-9])?)?$" },
+    "name": { "type": "string", "pattern": "^[a-z0-9][a-z0-9.-]{0,62}$" },
+    "paused": { "type": "boolean" },
+    "images": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "vault": { "type": "string", "minLength": 1 },
+        "node": { "type": "string", "minLength": 1 },
+        "tag": { "type": "string" },
+        "pullPolicy": { "enum": ["Always", "IfNotPresent", "Never"] },
+        "pullSecrets": { "type": "array", "items": { "type": "object" } }
+      }
+    },
+    "nodes": {
+      "type": "array",
+      "minItems": 3,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "zone"],
+        "properties": {
+          "name": { "type": "string", "pattern": "^[a-z]([a-z0-9-]{0,22}[a-z0-9])?$" },
+          "zone": { "type": "string", "minLength": 1 },
+          "url": { "type": "string", "pattern": "^https://[^ ]+$" },
+          "size": { "type": "string" },
+          "storageClass": { "type": "string" },
+          "nodeSelector": { "type": "object" }
+        }
+      }
+    },
+    "nodeSecrets": { "type": "string" },
+    "node": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "size": { "type": "string" },
+        "storageClass": { "type": "string" },
+        "resources": { "type": "object" }
+      }
+    },
+    "vault": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "size": { "type": "string" },
+        "storageClass": { "type": "string" },
+        "nodeSelector": { "type": "object" },
+        "resources": { "type": "object" },
+        "env": {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^AFTERLIFE_",
+            "not": { "enum": ["AFTERLIFE_NODES", "AFTERLIFE_NAME", "AFTERLIFE_DATABASE_URL", "AFTERLIFE_METRICS_TOKEN", "AFTERLIFE_DEMO"] }
+          },
+          "additionalProperties": { "type": "string" }
+        }
+      }
+    },
+    "databaseSecret": { "type": "string" },
+    "ingress": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "className": { "type": "string" },
+        "host": { "type": "string", "minLength": 1 },
+        "tlsSecret": { "type": "string", "minLength": 1 },
+        "annotations": { "type": "object" }
+      }
+    },
+    "networkPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "from": { "type": "array" },
+        "egress": { "type": "array" }
+      }
+    },
+    "metrics": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "tokenSecret": { "type": "string" },
+        "serviceMonitor": { "type": "boolean" },
+        "alerts": { "type": "boolean" },
+        "dashboard": { "type": "boolean" },
+        "labels": { "type": "object" }
+      }
+    }
+  }
+}

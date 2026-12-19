@@ -1,0 +1,47 @@
+# Opens the vault to the internet, with HTTPS. Point the domain at this computer and let ports 80 and 443 through first.
+#
+#   docker compose -f compose.yaml -f compose.public.yaml up --detach --wait
+#
+# Never together with compose.demo.yaml, which lets anyone in as the admin.
+
+services:
+  vault:
+    # Only Caddy can reach it now.
+    ports: !reset []
+
+  proxy:
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    networks: [front, outside]
+    ports:
+      - "${AFTERLIFE_HTTP_PORT:-80}:80"
+      - "${AFTERLIFE_HTTPS_PORT:-443}:443"
+      - "${AFTERLIFE_HTTPS_PORT:-443}:443/udp"
+    environment:
+      AFTERLIFE_DOMAIN: ${AFTERLIFE_DOMAIN:?Set AFTERLIFE_DOMAIN in .env to the name people will type, such as vault.example.org}
+      AFTERLIFE_HTTPS_PORT: ${AFTERLIFE_HTTPS_PORT:-443}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - proxy:/data
+      - proxy-settings:/config
+    depends_on:
+      vault: { condition: service_healthy }
+    healthcheck:
+      test: [CMD, nc, -z, 127.0.0.1, "443"]
+      interval: 10s
+      start_period: 20s
+      start_interval: 1s
+
+networks:
+  # The vault has no route to the internet any more. Caddy needs one to get its certificate.
+  front: { internal: true }
+  outside:
+
+volumes:
+  # The certificates. Without this, every new container would ask for new ones and soon be refused.
+  proxy:
+  proxy-settings:

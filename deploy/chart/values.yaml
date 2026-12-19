@@ -1,0 +1,90 @@
+# The names of everything in the cluster begin with the name of the release. Set this to begin them otherwise, for
+# example to take over the disks of a release that had another name.
+fullnameOverride: ""
+
+# What a vault is called, in its history and in everything it signs. It cannot change later.
+name: vault.afterlife.local
+
+# Starts the vault's container without the vault, so that commands which need it stopped can be run in there:
+# init, recover, check, recovery-key, new-key.
+paused: false
+
+images:
+  vault: afterlife-vault
+  node: afterlife-node
+  # Empty means the version of this chart.
+  tag: ""
+  pullPolicy: IfNotPresent
+  pullSecrets: []
+
+# One entry for each storage node. Copies of one file go to different zones.
+# - Give a node a nodeSelector that ties its zone to a real one, or the zones are only names.
+# - One cluster is one place. To survive losing it, run nodes elsewhere and give their https address as "url". The
+#   secret of such a node goes into the Secret named below, under the node's name.
+# Never give a replaced node its old name.
+nodes:
+  - { name: node-1, zone: one }
+  - { name: node-2, zone: one }
+  - { name: node-3, zone: two }
+  - { name: node-4, zone: two }
+  - { name: node-5, zone: three }
+  # - name: node-6
+  #   zone: four
+  #   nodeSelector: { topology.kubernetes.io/zone: eu-central-1c }
+  #   size: 500Gi
+  #   storageClass: slow
+  # - { name: far-away, zone: five, url: "https://node.example.org" }
+
+# Secrets of the nodes, one key for each name. Empty means that the chart makes them up at the first install and keeps
+# them from then on. That does not work with tools that only render the chart, such as Argo CD. Make the Secret
+# yourself there. Either way, keep a copy with your recovery key.
+nodeSecrets: ""
+
+node:
+  size: 50Gi
+  storageClass: ""
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { memory: 512Mi }
+
+vault:
+  # The catalogue, and files on their way to the nodes.
+  size: 10Gi
+  storageClass: ""
+  nodeSelector: {}
+  resources:
+    requests: { cpu: 200m, memory: 512Mi }
+    limits: { memory: 2Gi }
+  # More settings, such as AFTERLIFE_MAX_UPLOAD: "1073741824"
+  env: {}
+
+# The name of a Secret whose key "url" is the address of a PostgreSQL database. Empty means SQLite on the vault's disk.
+databaseSecret: ""
+
+ingress:
+  enabled: false
+  className: ""
+  host: vault.example.org
+  # A Secret with the certificate. cert-manager fills it in if you add its annotation.
+  tlsSecret: afterlife-tls
+  # Check that the largest upload gets through. Some controllers refuse large requests unless an annotation allows them.
+  annotations: {}
+
+networkPolicy:
+  enabled: true
+  # Who may reach the vault, as in a NetworkPolicy. Empty means everyone in the cluster.
+  from: []
+  # Where the vault may go besides its nodes in this cluster: to the database and to nodes elsewhere.
+  egress: []
+
+metrics:
+  enabled: false
+  # A Secret with a "token" of at least 24 characters. Empty means that the chart makes one up, which has the same
+  # limits as for the nodes' secrets above.
+  tokenSecret: ""
+  # These need the Prometheus Operator, which kube-prometheus-stack brings.
+  serviceMonitor: false
+  alerts: false
+  # A ConfigMap that Grafana's sidecar picks up. One shows every vault, so turn it on in one release only.
+  dashboard: false
+  labels: {}

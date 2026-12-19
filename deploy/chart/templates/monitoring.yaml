@@ -1,0 +1,53 @@
+{{- $name := include "afterlife.name" . }}
+{{- if and (not .Values.metrics.enabled) (or .Values.metrics.serviceMonitor .Values.metrics.alerts .Values.metrics.dashboard) }}
+{{- fail "There is nothing to watch without metrics.enabled." }}
+{{- end }}
+{{- if .Values.metrics.serviceMonitor }}
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "afterlife.labels" . | nindent 4 }}
+    {{- with .Values.metrics.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "afterlife.selector" . | nindent 6 }}
+      app.kubernetes.io/component: vault
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s
+      authorization: { credentials: { name: {{ include "afterlife.metricsSecret" . }}, key: token } }
+      relabelings:
+        - { targetLabel: job, replacement: {{ include "afterlife.job" . | quote }} }
+{{- end }}
+{{- if .Values.metrics.alerts }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "afterlife.labels" . | nindent 4 }}
+    {{- with .Values.metrics.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  {{- .Files.Get "files/alerts.yaml" | replace "job=\"vault\"" (printf "job=%q" (include "afterlife.job" .)) | nindent 2 }}
+{{- end }}
+{{- if .Values.metrics.dashboard }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-dashboard
+  labels:
+    {{- include "afterlife.labels" . | nindent 4 }}
+    grafana_dashboard: "1"
+data:
+  vault.json: {{ .Files.Get "files/dashboard.json" | quote }}
+{{- end }}

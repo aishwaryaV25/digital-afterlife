@@ -80,6 +80,12 @@ export function describe(event: LedgerEvent): { text: string; tone: Tone } {
       return say("Someone's account was suspended");
     case "person.restored":
       return say("Someone's account was restored");
+    case "recovery.key_made":
+      return say("A new recovery key was made");
+    case "recovery.key_confirmed":
+      return say("The newest recovery key came into use. Any before it stopped being useful");
+    case "recovery.finished":
+      return say(`${data.people} people got their accounts and files back`, "good");
     case "catalogue.resurrected":
       return say("Catalogue rebuilt from the storage nodes", "good");
     default:

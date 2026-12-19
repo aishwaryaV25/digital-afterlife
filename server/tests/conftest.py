@@ -54,7 +54,7 @@ class World:
         settings = NodeSettings(name=name, secret=SECRET, data=self.root / name, faults=True)
         self.apps[name] = create_node(settings)
 
-    def open(self, folder, names=None, **overrides):
+    def open(self, folder, names=None, signer=None, **overrides):
         """Start a vault, closing the one that was running."""
         if self.vault:
             self.vault.close()
@@ -73,7 +73,7 @@ class World:
         clients = [
             NodeClient(name, self.zones[name], TestClient(self.apps[name], headers=headers)) for name in names
         ]
-        self.vault = Vault(settings, nodes=Nodes(clients))
+        self.vault = Vault(settings, nodes=Nodes(clients), signer=signer)
         return self.vault
 
     def database(self, folder):

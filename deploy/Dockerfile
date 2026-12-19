@@ -3,13 +3,15 @@
 # Base images are fixed by digest, as this project advises others to do. Renew them with
 #   docker buildx imagetools inspect python:3.11-slim --format '{{json .Manifest.Digest}}'
 
-FROM node:24-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS console
+# What it makes is the same on every kind of processor, so it runs on the one that is here.
+FROM --platform=$BUILDPLATFORM node:24-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS console
 WORKDIR /web
 COPY web/package.json web/package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
 COPY web ./
 RUN npm run build
 
+# 3.11, because the sample program that the demo rebuilds asks for it.
 FROM python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34 AS python
 
 FROM python AS packages
@@ -23,6 +25,8 @@ COPY server/src src
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --no-editable --extra postgres
 
 FROM python AS base
+# Security updates that are newer than the base image. Nothing here installs packages any more.
+RUN apt-get update && apt-get upgrade --yes && rm -rf /var/lib/apt/lists/* && python -m pip uninstall --yes wheel setuptools pip
 RUN useradd --system --uid 10001 --home-dir /data afterlife && install -d -o afterlife -g afterlife -m 0700 /data
 COPY --from=packages /opt/afterlife /opt/afterlife
 ENV PATH=/opt/afterlife/bin:$PATH PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1

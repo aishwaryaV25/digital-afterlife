@@ -13,6 +13,7 @@ import { complain, tell } from "../ui/toast";
 import { CopiesPanel } from "./asset/Copies";
 import { EnvironmentPanel } from "./asset/Environment";
 import { HistoryPanel } from "./asset/History";
+import { PreviewPanel } from "./asset/Preview";
 import { SharingPanel } from "./asset/Sharing";
 import { VersionsPanel } from "./asset/Versions";
 import { Upload } from "./Upload";
@@ -70,6 +71,11 @@ function Kept({ asset }: { asset: Asset }) {
       id: "copies",
       label: asset.policy.k > 1 ? "Pieces" : "Copies",
       content: <CopiesPanel key={version.number} asset={asset} version={version} />,
+    },
+    {
+      id: "preview",
+      label: "Preview",
+      content: <PreviewPanel key={version.number} asset={asset} version={version} />,
     },
     { id: "history", label: "History", content: <HistoryPanel id={asset.id} /> },
     { id: "versions", label: "Versions", content: <VersionsPanel asset={asset} shown={version.number} /> },

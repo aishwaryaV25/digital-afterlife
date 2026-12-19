@@ -1,0 +1,90 @@
+{{- $name := include "afterlife.name" . }}
+{{- $seen := dict }}
+{{- range $node := .Values.nodes }}
+{{- if hasKey $seen .name }}{{ fail (printf "There are two nodes called %s." .name) }}{{ end }}
+{{- $_ := set $seen .name true }}
+{{- if not .url }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}--{{ .name }}
+  labels:
+    {{- include "afterlife.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: node
+spec:
+  selector:
+    {{- include "afterlife.selector" $ | nindent 4 }}
+    afterlife/node: {{ .name }}
+  ports: [{ name: http, port: 8500, targetPort: http }]
+---
+# One set for each node rather than one for all, because each has a secret, a zone and a disk of its own.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $name }}--{{ .name }}
+  labels:
+    {{- include "afterlife.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: node
+spec:
+  replicas: 1
+  serviceName: {{ $name }}--{{ .name }}
+  selector:
+    matchLabels:
+      {{- include "afterlife.selector" $ | nindent 6 }}
+      afterlife/node: {{ .name }}
+  template:
+    metadata:
+      labels:
+        {{- include "afterlife.labels" $ | nindent 8 }}
+        app.kubernetes.io/component: node
+        afterlife/node: {{ .name }}
+    spec:
+      {{- include "afterlife.podSecurity" $ | nindent 6 }}
+      {{- with .nodeSelector }}
+      nodeSelector: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      # Not all on one computer, if there is a choice.
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              {{- include "afterlife.selector" $ | nindent 14 }}
+              app.kubernetes.io/component: node
+      containers:
+        - name: node
+          image: "{{ $.Values.images.node }}:{{ $.Values.images.tag | default $.Chart.AppVersion }}"
+          imagePullPolicy: {{ $.Values.images.pullPolicy }}
+          {{- include "afterlife.containerSecurity" $ | nindent 10 }}
+          env:
+            - { name: AFTERLIFE_NODE_NAME, value: {{ .name | quote }} }
+            - name: AFTERLIFE_NODE_SECRET
+              valueFrom: { secretKeyRef: { name: {{ include "afterlife.nodeSecrets" $ }}, key: {{ .name }} } }
+          ports: [{ name: http, containerPort: 8500 }]
+          # Whether it does its job is for the vault to find out. This only restarts one that hangs.
+          startupProbe: { tcpSocket: { port: http }, periodSeconds: 2, failureThreshold: 60 }
+          livenessProbe: { tcpSocket: { port: http }, periodSeconds: 20, failureThreshold: 6 }
+          resources: {{- toYaml $.Values.node.resources | nindent 12 }}
+          volumeMounts:
+            - { name: data, mountPath: /data }
+            - { name: tmp, mountPath: /tmp }
+      volumes: [{ name: tmp, emptyDir: { sizeLimit: 1Gi } }]
+  volumeClaimTemplates:
+    {{- include "afterlife.disk" (dict "size" (.size | default $.Values.node.size) "storageClass" (.storageClass | default $.Values.node.storageClass)) | nindent 4 }}
+{{- end }}
+{{- end }}
+---
+# When computers of the cluster are emptied for maintenance, at most one storage node goes away at a time.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $name }}-nodes
+  labels: {{- include "afterlife.labels" . | nindent 4 }}
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      {{- include "afterlife.selector" . | nindent 6 }}
+      app.kubernetes.io/component: node

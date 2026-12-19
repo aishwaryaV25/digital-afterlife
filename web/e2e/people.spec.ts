@@ -18,7 +18,7 @@ test("a new person sees only what is shared with them, until they are suspended"
   await theirs.getByLabel("Access key").fill(key);
   await theirs.getByRole("button", { name: "Sign in" }).click();
   await expect(theirs.getByRole("heading", { name: "Nothing is kept here yet" })).toBeVisible();
-  await expect(theirs.getByRole("button", { name: "Preserve a file" })).toHaveCount(0);
+  await expect(theirs.getByRole("button", { name: "Preserve files" })).toHaveCount(0);
   await expect(theirs.getByRole("link", { name: "People" })).toHaveCount(0);
 
   await page.goto(`${path}?tab=sharing`);
@@ -39,8 +39,8 @@ test("a new person sees only what is shared with them, until they are suspended"
   await other.close();
 });
 
-test("a tab notices that someone else has signed in next to it", async ({ page, browser }) => {
-  const headers = { origin: "http://localhost:8500" };
+test("a tab notices that someone else has signed in next to it", async ({ page, browser, baseURL }) => {
+  const headers = { origin: baseURL! };
   const added = await page.request.post("/api/people", { headers, data: { name: "Second tab", role: "reader" } });
   const { key } = await added.json();
   const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });

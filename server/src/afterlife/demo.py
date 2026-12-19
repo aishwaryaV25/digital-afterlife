@@ -20,6 +20,7 @@ from sqlalchemy import func, select
 
 from .vault.archive import Submission
 from .vault.db import Fragment, NodeState, User, Version
+from .vault.kit import key_from, write_secret
 from .vault.service import Vault
 
 CURATOR = "Demo curator"
@@ -43,6 +44,10 @@ def seed(vault: Vault, samples: Path | None) -> None:
     curator, _ = vault.people.add(CURATOR, "admin")
     maya, _ = vault.people.add("Maya Okafor", "archivist")
     ines, _ = vault.people.add("Ines Carvalho", "reader")
+    # A real vault shows this once and keeps it nowhere. Here it is kept, so that a recovery can be tried out.
+    recovery_key = vault.kits.new_key(curator.id)
+    write_secret(vault.settings.data / "demo-recovery-key.txt", recovery_key.encode("ascii"))
+    vault.kits.confirm_key(key_from(recovery_key).recipient, curator.id)
 
     def add(user: User, name: str, data: bytes, asset_id: str | None = None, **about: str) -> str:
         with vault.objects.workspace() as folder:

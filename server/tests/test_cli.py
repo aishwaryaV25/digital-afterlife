@@ -11,6 +11,7 @@ import subprocess
 import zipfile
 
 import pytest
+from pydantic import ValidationError
 from typer.testing import CliRunner
 
 from afterlife import __version__, cli
@@ -30,7 +31,7 @@ def run(*args):
 
 
 def key_in(result):
-    (key,) = re.findall(r"^  (\S+)$", result.output.split("shown only now:")[1].split("Public key")[0], re.M)
+    (key,) = re.findall(r"^  (dap_\S+)$", result.output, re.M)
     return key
 
 
@@ -111,6 +112,108 @@ def test_a_vault_from_its_first_day_to_its_worst(cluster, tmp_path):
 
 
 @pytest.mark.cluster
+def test_a_lost_vault_comes_back_from_a_key_on_paper(cluster, tmp_path, monkeypatch):
+    first = run("init", "Ada")
+    key = key_in(first)
+    (paper,) = re.findall(r"^  (AGE-SECRET-KEY-1\S+)$", first.output, re.M)
+    vault = Vault(Settings())
+    vault.monitor.tick()
+    ada = vault.people.by_key(key)
+    asset_id = vault.archive.ingest(ada, submission(tmp_path, DATA, "log.bin"), None)[0]
+    vault.monitor.tick()
+    vault.close()
+
+    shutil.rmtree(tmp_path / "vault")
+    monkeypatch.setenv("AFTERLIFE_NAME", "another.name")
+    assert "Set AFTERLIFE_NAME to that first" in run("recover", "--key-file", written(tmp_path, paper)).output
+    monkeypatch.delenv("AFTERLIFE_NAME")
+    assert "Nothing was recovered" in run("recover", "--key-file", written(tmp_path, "a guess")).output
+    assert not (tmp_path / "vault").exists()
+    recovered = CliRunner().invoke(cli.app, ["recover"], input=paper.lower() + "\n")
+    assert recovered.exit_code == 0, recovered.output
+    assert paper.lower() not in recovered.output, "what is typed must not stay on the screen"
+    assert "Everyone can sign in with the key they had" in recovered.output
+    assert printed_json(recovered)["people"] == 1
+    assert "already has a history" in run("recover", "--key-file", written(tmp_path, paper)).output
+
+    vault = Vault(Settings())
+    ada = vault.people.by_key(key)
+    with vault.db.read() as session:
+        asset = vault.archive.get(session, ada, asset_id, manage=True)
+        assert asset.owner_id == ada.id
+    vault.close()
+    assert printed_json(run("check-ledger"))["matches_witnesses"] is True
+
+    (newer,) = re.findall(r"^  (AGE-SECRET-KEY-1\S+)$", run("recovery-key").output, re.M)
+    assert run("recovery-key", "--confirm", "--key-file", written(tmp_path, newer)).exit_code == 0
+    shutil.rmtree(tmp_path / "vault")
+    assert "none that this key opens" in run("recover", "--key-file", written(tmp_path, paper)).output
+    assert run("recover", "--key-file", written(tmp_path, newer)).exit_code == 0
+
+
+@pytest.mark.cluster
+def test_a_key_replaced_by_command_is_on_record_at_once(cluster, tmp_path):
+    first = run("init", "Ada")
+    (paper,) = re.findall(r"^  (AGE-SECRET-KEY-1\S+)$", first.output, re.M)
+    run("check")
+    replaced = run("new-key", "Ada")
+    assert "Too few nodes" not in replaced.output
+    shutil.rmtree(tmp_path / "vault")
+    assert run("recover", "--key-file", written(tmp_path, paper)).exit_code == 0
+    vault = Vault(Settings())
+    assert vault.people.by_key(key_in(first)) is None
+    assert vault.people.by_key(key_in(replaced)).name == "Ada", "also the kit was renewed"
+    vault.close()
+
+
+@pytest.mark.cluster
+def test_a_recovery_key_counts_once_it_was_typed(cluster, tmp_path):
+    def paper(result):
+        (secret,) = re.findall(r"^  (AGE-SECRET-KEY-1\S+)$", result.output, re.M)
+        return secret
+
+    def in_use():
+        vault = Vault(Settings())
+        try:
+            return vault.kits.status()
+        finally:
+            vault.close()
+
+    first = run("init", "Ada")
+    assert "Too few nodes" not in first.output and in_use()["recipient"] is None
+    confirmed = CliRunner().invoke(cli.app, ["recovery-key", "--confirm"], input=paper(first).lower() + "\n")
+    assert confirmed.exit_code == 0 and "counts from now on" in confirmed.output
+    recipient = in_use()["recipient"]
+    assert recipient
+    second = run("recovery-key")
+    assert in_use()["recipient"] == recipient, "nobody has said that they have the new one"
+    wrong = run("recovery-key", "--confirm", "--key-file", written(tmp_path, paper(first)))
+    assert wrong.exit_code == 1 and "not the newest" in wrong.output
+    assert run("recovery-key", "--confirm", "--key-file", written(tmp_path, "a guess")).exit_code == 1
+    assert run("recovery-key", "--confirm", "--key-file", written(tmp_path, paper(second))).exit_code == 0
+    assert in_use()["recipient"] not in {None, recipient}
+
+
+@pytest.mark.cluster
+def test_a_new_vault_does_not_begin_on_the_nodes_of_a_lost_one(cluster, tmp_path):
+    """Whoever is in a panic may well try this first."""
+    first = run("init", "Ada")
+    (secret,) = re.findall(r"^  (AGE-SECRET-KEY-1\S+)$", first.output, re.M)
+    shutil.rmtree(tmp_path / "vault")
+    refused = run("init", "Ada")
+    assert refused.exit_code == 1 and "already hold the history of a vault" in refused.output
+    assert not (tmp_path / "vault").exists()
+    recovered = run("recover", "--key-file", written(tmp_path, secret))
+    assert recovered.exit_code == 0, recovered.output
+
+
+def written(folder, text):
+    path = folder / "paper.txt"
+    path.write_text(text)
+    return path
+
+
+@pytest.mark.cluster
 def test_the_ledger_check_will_not_vouch_for_what_it_cannot_see(cluster):
     run("init", "Ada")
     run("check")
@@ -127,6 +230,18 @@ def test_unusable_settings_are_named(monkeypatch, tmp_path):
     result = run("check")
     assert result.exit_code == 1
     assert "AFTERLIFE_MAX_UPLOAD" in result.output and "Traceback" not in result.output
+
+
+def test_a_secret_can_come_from_its_own_variable(monkeypatch):
+    """Nothing has to be escaped there, which a secret inside of JSON would need."""
+    secret = 'quote " backslash \\ and $(more)'
+    node = {"name": "node-1", "zone": "a", "url": "http://node"}
+    nodes = [node | {"name": f"node-{number}", "secret_env": "ONE_SECRET"} for number in (1, 2, 3)]
+    monkeypatch.setenv("AFTERLIFE_NODES", json.dumps(nodes))
+    with pytest.raises(ValidationError, match="ONE_SECRET, which should hold the secret, is not set"):
+        Settings()
+    monkeypatch.setenv("ONE_SECRET", secret)
+    assert {one.secret.get_secret_value() for one in Settings().nodes} == {secret}
 
 
 def test_version():

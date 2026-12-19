@@ -7,6 +7,7 @@ const windows = process.platform === "win32";
 const python = process.env.AFTERLIFE_PYTHON ?? resolve("../server/.venv", windows ? "Scripts/python.exe" : "bin/python");
 // Workers read this file again, and must not each make a folder.
 process.env.AFTERLIFE_E2E ??= mkdtempSync(join(tmpdir(), "afterlife-e2e-"));
+const PORT = process.env.AFTERLIFE_E2E_PORT ?? "8500";
 export const SESSION = join(process.env.AFTERLIFE_E2E, "session.json");
 
 const browser = {
@@ -25,7 +26,7 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   reporter: process.env.CI ? "github" : "list",
-  use: { baseURL: "http://localhost:8500", trace: "retain-on-failure" },
+  use: { baseURL: `http://localhost:${PORT}`, trace: "retain-on-failure" },
   projects: [
     { name: "sign in", testMatch: "start.setup.ts", use: { ...browser, storageState: { cookies: [], origins: [] } } },
     { name: "screens", testIgnore: ["start.setup.ts", "outage.spec.ts"], use: browser, dependencies: ["sign in"] },
@@ -33,8 +34,8 @@ export default defineConfig({
     { name: "outage", testMatch: "outage.spec.ts", use: browser, dependencies: ["screens"] },
   ],
   webServer: {
-    command: `"${python}" -m afterlife.cli demo --no-open --port 8500 --data "${join(process.env.AFTERLIFE_E2E, "data")}"`,
-    url: "http://localhost:8500/healthz",
+    command: `"${python}" -m afterlife.cli demo --no-open --port ${PORT} --data "${join(process.env.AFTERLIFE_E2E, "data")}"`,
+    url: `http://localhost:${PORT}/healthz`,
     timeout: 60_000,
     stderr: "ignore",
     gracefulShutdown: { signal: "SIGTERM", timeout: 5_000 },

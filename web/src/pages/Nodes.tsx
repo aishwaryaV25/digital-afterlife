@@ -6,6 +6,7 @@ import { bytes, count, list, many } from "../lib/format";
 import { about, nodes, overview, refresh, useMe } from "../live";
 import { Ago, Bones, Button, Failure, Heading, Notice, StateMark, Wide } from "../ui/kit";
 import { complain, tell } from "../ui/toast";
+import { RecoverySection } from "./Recovery";
 
 function headline(all: NodeInfo[]): string {
   const down = all.filter((node) => !node.up).map((node) => node.name);
@@ -79,6 +80,7 @@ export function NodesPage() {
       ) : (
         <Bones lines={6} />
       )}
+      {person.role === "admin" && data && <RecoverySection nodes={data.length} />}
     </div>
   );
 }

@@ -11,6 +11,8 @@ const SCREENS: [name: string, path: string, ready: string, asset?: string][] = [
   ["its versions", "?tab=versions", ".diff", LOG],
   ["its sharing", "?tab=sharing", ".tab-panel .people", LOG],
   ["its environment", "?tab=environment", ".tab-panel .table", SOFTWARE],
+  ["its preview", "?tab=preview", ".tab-panel .command", LOG],
+  ["the map", "/map", ".map"],
   ["the nodes", "/nodes", ".nodes"],
   ["the ledger", "/ledger", ".seal"],
   ["the measurements", "/measurements", ".plots"],
@@ -50,7 +52,7 @@ for (const [name, path, ready, asset] of SCREENS) {
 test("dialogs and menus are accessible", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  await page.getByRole("button", { name: "Preserve a file" }).click();
+  await page.getByRole("button", { name: "Preserve files" }).click();
   await expect(page.locator(".dialog")).toBeVisible();
   await accessible(page);
   await page.keyboard.press("Escape");
@@ -68,11 +70,11 @@ test("the keyboard reaches everything, and the theme is remembered", async ({ pa
   await page.getByRole("link", { name: "Skip to content" }).focus();
   await page.keyboard.press("Enter");
   await page.keyboard.press("Tab");
-  await expect(page.getByRole("button", { name: "Preserve a file" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Preserve files" })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.locator(".dialog")).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("button", { name: "Preserve a file" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Preserve files" })).toBeFocused();
 
   await page.getByRole("button", { name: /Demo curator/ }).focus();
   await page.keyboard.press("Enter");

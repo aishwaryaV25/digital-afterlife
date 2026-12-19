@@ -1,0 +1,81 @@
+{{- $name := include "afterlife.name" . }}
+{{- if .Values.ingress.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ $name }}
+  labels: {{- include "afterlife.labels" . | nindent 4 }}
+  {{- with .Values.ingress.annotations }}
+  annotations: {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- with .Values.ingress.className }}
+  ingressClassName: {{ . }}
+  {{- end }}
+  # People sign in with a key and a cookie that browsers send over HTTPS only.
+  tls: [{ hosts: [{{ .Values.ingress.host }}], secretName: {{ .Values.ingress.tlsSecret }} }]
+  rules:
+    - host: {{ .Values.ingress.host }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend: { service: { name: {{ $name }}, port: { name: http } } }
+{{- end }}
+{{- if .Values.networkPolicy.enabled }}
+---
+# Nodes answer the vault, and start no connections at all.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}-nodes
+  labels: {{- include "afterlife.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "afterlife.selector" . | nindent 6 }}
+      app.kubernetes.io/component: node
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "afterlife.selector" . | nindent 14 }}
+              app.kubernetes.io/component: vault
+      ports: [{ port: http }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}-vault
+  labels: {{- include "afterlife.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "afterlife.selector" . | nindent 6 }}
+      app.kubernetes.io/component: vault
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - ports: [{ port: http }]
+      {{- with .Values.networkPolicy.from }}
+      from: {{- toYaml . | nindent 8 }}
+      {{- end }}
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              {{- include "afterlife.selector" . | nindent 14 }}
+              app.kubernetes.io/component: node
+      ports: [{ port: http }]
+    # Names.
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } } }]
+      ports: [{ port: 53, protocol: UDP }, { port: 53, protocol: TCP }]
+    {{- with .Values.networkPolicy.egress }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+{{- $far := list }}
+{{- range .Values.nodes }}{{ if .url }}{{ $far = append $far .name }}{{ end }}{{ end }}
+{{- if and (or $far .Values.databaseSecret) (not .Values.networkPolicy.egress) }}
+{{- fail (printf "The network policy would keep the vault from reaching %s. Allow it in networkPolicy.egress." (join ", " (ternary (append $far "its database") $far (ne .Values.databaseSecret "")))) }}
+{{- end }}
+{{- end }}

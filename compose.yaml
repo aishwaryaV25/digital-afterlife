@@ -87,6 +87,7 @@ services:
          {"name": "node-4", "zone": "Hillside", "url": "http://node-4:8500", "secret": "${AFTERLIFE_NODE_SECRET}"},
          {"name": "node-5", "zone": "Island", "url": "http://node-5:8500", "secret": "${AFTERLIFE_NODE_SECRET}"}]
       AFTERLIFE_ALLOW_FAULTS: ${AFTERLIFE_FAULTS:-false}
+      AFTERLIFE_ACCOUNT_REQUESTS: ${AFTERLIFE_ACCOUNT_REQUESTS:-false}
 
 networks:
   # No way out to the internet, and no way in from this computer. Each node can reach the vault but no other node,

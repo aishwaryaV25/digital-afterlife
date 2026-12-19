@@ -4,22 +4,27 @@
 
 import asyncio
 import hashlib
+import hmac
 import json
 import tempfile
 import threading
+import time
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager, suppress
+from functools import partial
 from pathlib import Path
 from typing import Annotated, Any, Literal, Self
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
+from prometheus_client.exposition import choose_encoder
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select
 from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import UploadFile
+from starlette.requests import ClientDisconnect
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from afterlife import __version__
@@ -32,19 +37,24 @@ from .archive import NotFound, Rejected, Submission
 from .compare import compare
 from .config import Settings
 from .db import Asset, Rebuild, User, Version
+from .kit import KitTooLarge, key_from
+from .ledger import count_unrecovered
+from .metrics import Metrics
 from .nodes import NodeRefused, Unreachable
 from .objects import NotEnoughNodes, Unrecoverable
-from .people import BadName
-from .requests import TooMany
+from .once import Once
+from .people import BadName, has_key
+from .requests import TooMany, code_of
 from .service import Vault
 from .views import Views, visible_events
 
 COOKIE = "afterlife_session"
 SMALL_BODY = 64 << 10
 APP_POLICY = (
-    "default-src 'self'; img-src 'self' blob: data:; object-src 'none'; "
+    "default-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; object-src 'none'; "
     "base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 )
+MAPPED = 1000
 # Stored files come from anyone. Nothing in them may run with this site's privileges.
 INERT = {"Content-Security-Policy": "sandbox; default-src 'none'", "Cache-Control": "private, no-store"}
 
@@ -76,14 +86,19 @@ class Topics:
     """Tells open browsers which lists are out of date.
 
     It carries no content and goes to everyone signed in. That something happened is not a secret here: the
-    size of the ledger is open to all of them, so that they can check it.
+    size of the ledger is open to all of them, so that they can check it. Requests for an account are not in
+    the ledger, so only admins hear of those.
     """
+
+    ADMINS_ONLY = frozenset({"requests"})
 
     def __init__(self) -> None:
         self._listeners: set[Listener] = set()
         self._lock = threading.Lock()
+        self.also: Callable[[str], None] = lambda _topic: None
 
     def announce(self, topic: str) -> None:
+        self.also(topic)
         with self._lock:
             for listener in self._listeners:
                 listener.tell(topic)
@@ -107,10 +122,17 @@ class Topics:
 
 
 class Guard:
-    """Wraps every request: caps the size of its body, adds security headers, and notices changes."""
+    """Wraps every request: caps its size, adds security headers, measures it, and notices changes."""
 
-    def __init__(self, app: ASGIApp, max_upload: int, after_change: Callable[[], None]) -> None:
+    def __init__(
+        self,
+        app: ASGIApp,
+        max_upload: int,
+        after_change: Callable[[], None],
+        answered: Callable[[str, str, int, float], None] = lambda *_: None,
+    ) -> None:
         self._app, self._max_upload, self._after_change = app, max_upload, after_change
+        self._answered = answered
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
@@ -118,7 +140,12 @@ class Guard:
             return
         uploading = scope["method"] == "POST" and scope["path"].startswith("/api/assets")
         limit = self._max_upload + SMALL_BODY if uploading else SMALL_BODY
-        received = 0
+        received, started, answering = 0, time.perf_counter(), False
+
+        def count(status: int) -> None:
+            # The pattern, not the address, which would make a new series for every asset.
+            route = getattr(scope.get("route"), "path", "none")
+            self._answered(scope["method"], route, status, time.perf_counter() - started)
 
         async def limited() -> Message:
             nonlocal received
@@ -129,7 +156,9 @@ class Guard:
             return message
 
         async def secured(message: Message) -> None:
+            nonlocal answering
             if message["type"] == "http.response.start":
+                answering = True
                 present = {name.lower() for name, _ in message["headers"]}
                 for name, value in (
                     (b"content-security-policy", APP_POLICY.encode()),
@@ -142,9 +171,17 @@ class Guard:
                         message["headers"].append((name, value))
                 if scope["method"] not in {"GET", "HEAD", "OPTIONS"} and message["status"] < 400:
                     self._after_change()
+                count(message["status"])
             await send(message)
 
-        await self._app(scope, limited, secured)
+        try:
+            await self._app(scope, limited, secured)
+        except ClientDisconnect:
+            raise  # Nobody is left to see an answer.
+        except Exception:
+            if not answering:
+                count(500)  # That is what becomes of it further out.
+            raise
 
 
 # --- request bodies -------------------------------------------------------------------------------------
@@ -171,6 +208,10 @@ class Approval(BaseModel):
 
 class PersonChange(BaseModel):
     active: bool
+
+
+class KeySaved(BaseModel):
+    recipient: str = Field(max_length=100)
 
 
 class Drill(BaseModel):
@@ -207,8 +248,16 @@ def create_app(vault: Vault, topics: Topics) -> FastAPI:
         redoc_url=None,
     )
     app.state.vault = vault
+    once = Once()
     # Anything that changed something probably added to the ledger, so have it witnessed soon.
-    app.add_middleware(Guard, max_upload=settings.max_upload, after_change=vault.monitor.nudge)
+    metrics = Metrics(vault)
+    topics.also = metrics.heard
+    app.add_middleware(
+        Guard,
+        max_upload=settings.max_upload,
+        after_change=vault.monitor.nudge,
+        answered=metrics.answered,
+    )
 
     # --- who is asking --------------------------------------------------------------------------------
 
@@ -233,6 +282,10 @@ def create_app(vault: Vault, topics: Topics) -> FastAPI:
                 same_site(request)
         if user is None:
             raise HTTPException(401, "Sign in to continue.")
+        # Every tab of a browser shares one cookie. An upload that one person began must not end up belonging
+        # to whoever signed in since.
+        if request.headers.get("x-afterlife-user", user.id) != user.id:
+            raise HTTPException(409, "Someone else has signed in here since. Reload the page.")
         return user
 
     def admin(user: Annotated[User, Depends(signed_in)]) -> User:
@@ -255,6 +308,7 @@ def create_app(vault: Vault, topics: Topics) -> FastAPI:
         (NotEnoughNodes, 503, None),
         (capsule.NotWitnessedYet, 409, "The newest history is still being witnessed. Try again in a moment."),
         (Rejected, 422, None),
+        (KitTooLarge, 422, None),
         (BadName, 422, None),
         (TooMany, 429, None),
     ):
@@ -298,8 +352,10 @@ def create_app(vault: Vault, topics: Topics) -> FastAPI:
     @api.post("/session", dependencies=[Depends(same_site)])
     def sign_in(body: SignIn) -> JSONResponse:
         key = body.key.strip()
+        # Asked first. Otherwise a key approved between the two questions would seem to be unknown.
+        waiting = vault.requests.is_waiting(key)
         opened = vault.people.sign_in(key)
-        if opened is None and vault.requests.is_waiting(key):
+        if opened is None and waiting:
             raise HTTPException(403, "An admin has not approved this key yet. Try again later.")
         if opened is None:
             raise HTTPException(401, "That key is not recognised. Check that you copied all of it.")
@@ -337,7 +393,11 @@ def create_app(vault: Vault, topics: Topics) -> FastAPI:
             return []
         everyone = vault.people.everyone()
         if user.role == "admin":
-            return [me(p) | {"active": p.active, "created_at": p.created_at} for p in everyone]
+            return [
+                me(p)
+                | {"active": p.active, "created_at": p.created_at, "locked_out": not has_key(p.key_sha256)}
+                for p in everyone
+            ]
         return [{"id": p.id, "name": p.name} for p in everyone if p.active]
 
     @api.post("/people", status_code=201)
@@ -346,11 +406,11 @@ def create_app(vault: Vault, topics: Topics) -> FastAPI:
         return me(person) | {"key": key}
 
     @api.post("/people/{person_id}/key")
-    def replace_key(person_id: str, user: Admin) -> dict[str, str]:
+    def replace_key(person_id: str, user: Admin) -> dict[str, Any]:
         key = vault.people.replace_key(person_id, actor=user.id)
         if key is None:
             raise NotFound
-        return {"key": key}
+        return {"key": key, "recorded": vault.ledger.publish_soon()}
 
     @api.patch("/people/{person_id}")
     def change_person(person_id: str, body: PersonChange, user: Admin) -> dict[str, bool]:
@@ -358,7 +418,43 @@ def create_app(vault: Vault, topics: Topics) -> FastAPI:
             raise HTTPException(422, "You cannot suspend your own account.")
         if not vault.people.set_active(person_id, body.active, actor=user.id):
             raise NotFound
-        return {"active": body.active}
+        # At once, because a recovery would undo what only this vault knows.
+        return {"active": body.active, "recorded": vault.ledger.publish_soon()}
+
+    # --- starting again after a disaster --------------------------------------------------------------
+
+    @api.get("/recovery")
+    def recovery(_user: Admin) -> dict[str, Any]:
+        """Whether there is a recovery key, and which nodes hold the newest kit for it."""
+        return vault.kits.status()
+
+    @api.post("/recovery/key")
+    def new_recovery_key(user: Admin) -> dict[str, Any]:
+        """Make a new recovery key, which is returned only now. The one before it works until this one is
+        confirmed."""
+        key = vault.kits.new_key(actor=user.id)
+        # Which key this is. Somebody else may have made another one since.
+        return vault.kits.status() | {"key": key, "issued": key_from(key).recipient}
+
+    @api.post("/recovery/key/confirm")
+    def confirm_recovery_key(body: KeySaved, user: Admin) -> dict[str, Any]:
+        """Say that the newest recovery key is safely kept. The one before it stops being useful."""
+        if not vault.kits.confirm_key(body.recipient, actor=user.id):
+            raise HTTPException(409, "Another recovery key was made after this one. Throw this one away.")
+        return vault.kits.status()
+
+    @api.get("/recovery/kit")
+    def recovery_kit(_user: Admin, recipient: str | None = None) -> FileResponse:
+        """The newest kit, encrypted, to keep a copy elsewhere or to try a key on before it is confirmed."""
+        newest = vault.kits.newest(recipient)
+        if newest is None:
+            raise HTTPException(404, "There is no recovery kit yet. Make a recovery key first.")
+        return FileResponse(
+            newest,
+            media_type="application/octet-stream",
+            filename=f"{settings.name}-{newest.name}",
+            headers=INERT,
+        )
 
     # --- asking for an account ------------------------------------------------------------------------
 
@@ -367,14 +463,20 @@ def create_app(vault: Vault, topics: Topics) -> FastAPI:
         """Open to anyone, if the vault allows it. The key opens nothing until an admin approves."""
         if not settings.account_requests:
             raise HTTPException(404, "This vault does not take requests. Ask whoever runs it for a key.")
-        key = vault.requests.ask(body.name, body.note)
-        topics.announce("people")
-        return {"key": key}
+        key, code = vault.requests.ask(body.name, body.note)
+        topics.announce("requests")
+        return {"key": key, "code": code}
 
     @api.get("/requests")
     def account_requests(_user: Admin) -> list[dict[str, str]]:
         return [
-            {"id": r.id, "name": r.name, "note": r.note, "created_at": r.created_at}
+            {
+                "id": r.id,
+                "name": r.name,
+                "note": r.note,
+                "code": code_of(r.key_sha256),
+                "created_at": r.created_at,
+            }
             for r in vault.requests.waiting()
         ]
 
@@ -384,13 +486,14 @@ def create_app(vault: Vault, topics: Topics) -> FastAPI:
         if person is None:
             raise HTTPException(404, "Nobody is waiting here any more. Someone may have answered already.")
         topics.announce("people")
+        topics.announce("requests")
         return me(person)
 
     @api.delete("/requests/{request_id}", status_code=204)
     def decline_request(request_id: str, _user: Admin) -> None:
         if not vault.requests.decline(request_id):
             raise HTTPException(404, "Nobody is waiting here any more. Someone may have answered already.")
-        topics.announce("people")
+        topics.announce("requests")
 
     # --- assets ---------------------------------------------------------------------------------------
 
@@ -398,11 +501,14 @@ def create_app(vault: Vault, topics: Topics) -> FastAPI:
     def list_assets(
         user: Anyone,
         q: Annotated[str, Query(max_length=200)] = "",
+        sha256: Annotated[str | None, Query(pattern="^[0-9a-f]{64}$")] = None,
         withdrawn: bool = False,
         limit: Annotated[int, Query(ge=1, le=100)] = 50,
         offset: Annotated[int, Query(ge=0)] = 0,
     ) -> dict[str, Any]:
-        found, total = vault.archive.search(user, q, withdrawn=withdrawn, limit=limit, offset=offset)
+        found, total = vault.archive.search(
+            user, q, sha256=sha256, withdrawn=withdrawn, limit=limit, offset=offset
+        )
         with vault.db.read() as session:
             views = Views(session, settings, vault.nodes)
             return {"total": total, "items": [views.listed(asset) for asset in found]}
@@ -452,8 +558,11 @@ def create_app(vault: Vault, topics: Topics) -> FastAPI:
     async def preserve(request: Request, user: User, asset_id: str | None) -> dict[str, Any]:
         with vault.objects.workspace() as folder:
             submission = await receive(request, folder)
+            # The same attempt, sent again because its answer got lost.
+            attempt = user.id, request.headers.get("idempotency-key"), asset_id, submission.sha256
+            store = partial(vault.archive.ingest, user, submission, asset_id)
             try:
-                receipt = await run_in_threadpool(vault.archive.ingest, user, submission, asset_id)
+                receipt = await run_in_threadpool(once, attempt if attempt[1] else None, store)
             except ValueError as error:
                 raise Rejected(str(error)) from error
         return {
@@ -512,9 +621,11 @@ def create_app(vault: Vault, topics: Topics) -> FastAPI:
     def share(asset_id: str, person_id: str, user: Contributor) -> None:
         vault.archive.share(user, asset_id, person_id, allowed=True)
 
-    @api.delete("/assets/{asset_id}/readers/{person_id}", status_code=204)
-    def unshare(asset_id: str, person_id: str, user: Contributor) -> None:
+    @api.delete("/assets/{asset_id}/readers/{person_id}")
+    def unshare(asset_id: str, person_id: str, user: Contributor) -> dict[str, bool]:
         vault.archive.share(user, asset_id, person_id, allowed=False)
+        # At once, because a recovery would undo what only this vault knows.
+        return {"recorded": vault.ledger.publish_soon()}
 
     @api.post("/assets/{asset_id}/withdraw")
     def withdraw(asset_id: str, user: Contributor) -> dict[str, bool]:
@@ -694,6 +805,7 @@ def create_app(vault: Vault, topics: Topics) -> FastAPI:
                 "original_bytes": original,
                 "stored_bytes": stored,
                 "states": states,
+                "missing": count_unrecovered(session),
                 "nodes_up": len(views.up),
                 "nodes": len(vault.nodes),
                 "ledger_size": vault.ledger.size(),
@@ -701,6 +813,36 @@ def create_app(vault: Vault, topics: Topics) -> FastAPI:
                 "last_round": vault.monitor.last_run,
                 "audit_every_seconds": settings.audit_every_seconds,
             }
+
+    @api.get("/placement")
+    def placement(user: Anyone) -> dict[str, Any]:
+        """Which node holds what, for every version this person can see. Stops at the newest MAPPED assets."""
+        found, total = vault.archive.search(user, limit=MAPPED)
+        with vault.db.read() as session:
+            missing = count_unrecovered(session)
+        items = [
+            {
+                "id": asset.id,
+                "title": asset.title,
+                "versions": [
+                    {
+                        "number": version.number,
+                        "k": asset.k,
+                        "pieces": [
+                            {
+                                "node": piece.node,
+                                # One that was taken out of the settings is not asked for what it has.
+                                "intact": piece.state == "intact" and piece.node in vault.nodes,
+                            }
+                            for piece in (version.object.fragments if version.object else [])
+                        ],
+                    }
+                    for version in reversed(asset.versions)
+                ],
+            }
+            for asset in found
+        ]
+        return {"total": total, "missing": missing, "items": items}
 
     @api.get("/nodes")
     def nodes(_user: Anyone) -> list[dict[str, Any]]:
@@ -814,9 +956,13 @@ def create_app(vault: Vault, topics: Topics) -> FastAPI:
             async for changed in topics.listen():
                 try:
                     # This can stay open for hours. Someone suspended or signed out stops hearing things.
-                    await run_in_threadpool(signed_in, request)
+                    listener = await run_in_threadpool(signed_in, request)
                 except HTTPException:
                     return
+                if changed and listener.role != "admin":
+                    changed = [topic for topic in changed if topic not in topics.ADMINS_ONLY]
+                    if not changed:
+                        continue
                 yield "".join(f"data: {topic}\n\n" for topic in changed) or ": still here\n\n"
 
         return StreamingResponse(
@@ -835,6 +981,17 @@ def create_app(vault: Vault, topics: Topics) -> FastAPI:
         return {"status": "ok"}
 
     app.include_router(api)
+
+    @app.get("/metrics", include_in_schema=False)
+    def measured(request: Request) -> Response:
+        if settings.metrics_token is None:
+            raise HTTPException(404, "Set AFTERLIFE_METRICS_TOKEN to turn metrics on.")
+        expected = f"Bearer {settings.metrics_token.get_secret_value()}".encode()
+        offered = request.headers.get("authorization", "").encode("latin-1", "replace")
+        if not hmac.compare_digest(offered, expected):
+            raise HTTPException(401, "Metrics need their own token.")
+        encode, kind = choose_encoder(request.headers.get("accept", ""))
+        return Response(encode(metrics.registry), media_type=kind)
 
     if settings.web_root:
         root = settings.web_root.resolve()

@@ -1,0 +1,120 @@
+# When to wake someone up, and what they should do about it.
+# "critical" means a file, or the way back to it, is in danger now. "warning" can wait until morning.
+# Tested by deploy/monitoring/alerts.test.yaml.
+
+groups:
+  - name: files
+    rules:
+      - alert: FileUnreadable
+        expr: afterlife_files{state="unreadable"} > 0
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $value }} files cannot be read"
+          action: "Bring back the nodes that are down. The Map page shows which files are affected and which nodes hold them."
+      - alert: FilesNotFound
+        expr: afterlife_versions_missing > 0
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $value }} versions are in the history, and no node has shown them since the recovery"
+          action: "Bring back the nodes that were away when the vault was recovered. Until then these versions appear nowhere in the console."
+      - alert: NothingToSpare
+        expr: afterlife_spare_copies == 0
+        for: 15m
+        labels: { severity: critical }
+        annotations:
+          summary: "The next loss could take a file"
+          action: "At least one file has only just enough copies left. Bring back a node, or add one so that the vault can make new copies."
+      - alert: CopiesNotRepaired
+        expr: afterlife_files{state="weakened"} > 0
+        for: 1h
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $value }} files have been missing copies for an hour"
+          action: "Repair normally takes minutes. Check that enough nodes answer and have free space."
+      - alert: DamageKeepsComing
+        expr: increase(afterlife_copies_damaged_total[6h]) > 20
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $value | humanize }} damaged copies in six hours"
+          action: "A disk may be failing. The history says which node the damage is on. Replace that node under a new name."
+
+  - name: machinery
+    rules:
+      - alert: VaultDown
+        expr: up{job="vault"} == 0 or absent(up{job="vault"})
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: "The vault does not answer"
+          action: "Files are safe on the nodes, but nobody can reach them and nothing is being checked. Look at the vault's log."
+      - alert: NodeDown
+        expr: afterlife_node_up == 0
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.node }} in {{ $labels.zone }} does not answer"
+          action: "The vault copes, and moves its copies if it stays away. Find out whether the computer or the connection is gone."
+      - alert: NodeNotTrusted
+        expr: afterlife_node_distrusted == 1
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $labels.node }} did something that an honest node does not do"
+          action: "Open the Nodes page. Either its disk was replaced or it has been tampered with. Do not give it back its old name."
+      - alert: DiskNearlyFull
+        expr: afterlife_node_disk_free_bytes / afterlife_node_disk_total_bytes < 0.1
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.node }} has {{ $value | humanizePercentage }} of its disk left"
+          action: "Give it more space before uploads and repairs start to fail."
+      - alert: ChecksStopped
+        expr: time() - afterlife_round_timestamp_seconds > 900 or (up{job="vault"} == 1 unless on (instance) afterlife_round_timestamp_seconds)
+        for: 15m
+        labels: { severity: critical }
+        annotations:
+          summary: "Nothing is being checked or repaired"
+          action: "The vault answers but its monitor does not get through a round. Look at the log, then restart the vault."
+      - alert: ChecksTooSlow
+        expr: time() - afterlife_oldest_check_timestamp_seconds > 3 * afterlife_check_interval_seconds
+        for: 30m
+        labels: { severity: warning }
+        annotations:
+          summary: "Some copies have waited {{ $value | humanizeDuration }} for a check"
+          action: "The nodes cannot read their disks fast enough. Raise AFTERLIFE_AUDIT_EVERY_SECONDS, or add nodes."
+      - alert: ErrorsForUsers
+        expr: >-
+          sum by (job, instance) (rate(afterlife_http_answer_seconds_count{status="5xx"}[5m]))
+          / sum by (job, instance) (rate(afterlife_http_answer_seconds_count[5m])) > 0.05
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $value | humanizePercentage }} of requests fail"
+          action: "Look at the vault's log for errors."
+
+  - name: recovery
+    rules:
+      - alert: HistoryNotWitnessed
+        expr: afterlife_ledger_entries - afterlife_ledger_witnessed_entries > 0
+        for: 30m
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $value }} entries are known only to the vault"
+          action: "Too few nodes sign the history. If the vault were lost now, what these entries describe would be lost too."
+      - alert: NoRecoveryKey
+        expr: afterlife_recovery_key == 0
+        for: 1h
+        labels: { severity: warning }
+        annotations:
+          summary: "There is no recovery key that anyone has confirmed to have"
+          action: "Make one on the Nodes page and keep it on paper. Without it, losing the vault loses everyone's account."
+      - alert: RecoveryKitNotKept
+        expr: >-
+          afterlife_recovery_key == 1 unless on (instance)
+          (time() - afterlife_recovery_kit_confirmed_timestamp_seconds < 3 * 3600)
+        for: 30m
+        labels: { severity: critical }
+        annotations:
+          summary: "Too few nodes hold a recent recovery kit"
+          action: "If the vault were lost now, the recovery key might not bring everyone back. Check which nodes are down."

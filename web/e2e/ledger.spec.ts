@@ -1,9 +1,17 @@
+import type { Locator, Page } from "@playwright/test";
+
 import { expect, test } from "./help";
+
+/** One from the middle, by its number. Other tests add entries meanwhile, which moves all of them down. */
+async function someEntry(page: Page): Promise<Locator> {
+  const number = await page.locator(".ledger .seq").nth(20).innerText();
+  return page.locator(".ledger li").filter({ has: page.locator(".seq").getByText(number, { exact: true }) });
+}
 
 test("the browser checks the ledger for itself", async ({ page }) => {
   await page.goto("/ledger");
   await expect(page.getByText("This browser checked the signatures")).toBeVisible();
-  const entry = page.locator(".ledger li").last();
+  const entry = await someEntry(page);
   await entry.locator("summary").click();
   await entry.getByRole("button", { name: /Prove it is in the history/ }).click();
   await expect(entry).toContainText("Part of the history");
@@ -22,7 +30,7 @@ test("it raises the alarm when the past is not what it remembers", async ({ page
   await page.reload();
   await expect(page.getByRole("heading", { name: "This history does not check out" })).toBeVisible();
   // An entry can be proved to belong to this history. That must not look like good news.
-  const entry = page.locator(".ledger li").last();
+  const entry = await someEntry(page);
   await entry.locator("summary").click();
   await entry.getByRole("button", { name: /Prove it is in the history/ }).click();
   await expect(entry).toContainText("belonging to it proves nothing");

@@ -161,9 +161,16 @@ class Signer:
                 os.fsync(stream.fileno())
             # Renamed only when complete, so a crash cannot leave half a key behind.
             unfinished.replace(path)
-        private = serialization.load_pem_private_key(path.read_bytes(), password=None)
+        try:
+            return cls.from_pem(path.read_bytes(), name, kind)
+        except ValueError as error:
+            raise ValueError(f"{path}: {error}") from error
+
+    @classmethod
+    def from_pem(cls, pem: bytes, name: str, kind: int) -> Signer:
+        private = serialization.load_pem_private_key(pem, password=None)
         if not isinstance(private, Ed25519PrivateKey):
-            raise ValueError(f"{path} does not hold an Ed25519 key")
+            raise ValueError("this is not an Ed25519 key")
         return cls(name, kind, private)
 
     def sign(self, checkpoint: Checkpoint) -> Checkpoint:

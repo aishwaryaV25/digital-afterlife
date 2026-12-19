@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import hashlib
 import secrets
+import unicodedata
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import ColumnElement, delete, select
@@ -28,26 +30,52 @@ def fingerprint(secret: str) -> str:
     return hashlib.sha256(secret.encode()).hexdigest()
 
 
+def same_spelling(name: str) -> str:
+    """One spelling for names that look the same. An accented letter can be written in two ways."""
+    return unicodedata.normalize("NFC", name)
+
+
+def new_access_key() -> str:
+    return KEY_PREFIX + secrets.token_urlsafe(32)
+
+
+def no_key() -> str:
+    """What is stored for someone who cannot sign in until they get a new key. No key has this fingerprint."""
+    return f"none-{secrets.token_hex(16)}"
+
+
+def has_key(stored: str) -> bool:
+    return not stored.startswith("none-")
+
+
 class People:
-    def __init__(self, db: Database, ledger: Ledger, session_hours: int) -> None:
-        self._db, self._ledger = db, ledger
+    def __init__(
+        self,
+        db: Database,
+        ledger: Ledger,
+        session_hours: int,
+        changed: Callable[[], None] = lambda: None,
+    ) -> None:
+        self._db, self._ledger, self._changed = db, ledger, changed
         self._lifetime = timedelta(hours=session_hours)
 
     def add(self, name: str, role: str, actor: str = "vault") -> tuple[User, str]:
         """Create a person and return their key, which is shown this once and never again."""
         with self._db.write() as session:
-            return self.add_in(session, name, role, actor)
+            added = self.add_in(session, name, role, actor)
+        self._changed()
+        return added
 
     def add_in(self, session: Session, name: str, role: str, actor: str = "vault") -> tuple[User, str]:
         """The same, inside a transaction that does more."""
-        name = " ".join("".join(c if c.isprintable() else " " for c in name).split())
+        name = same_spelling(" ".join("".join(c if c.isprintable() else " " for c in name).split()))
         if not 1 <= len(name) <= 80:
             raise BadName("Use a name between 1 and 80 characters.")
         if role not in ROLES:
             raise BadName("Choose admin, archivist or reader.")
-        if session.scalar(select(User.id).where(User.name == name)):
+        if name in {same_spelling(taken) for taken in session.scalars(select(User.name))}:
             raise BadName("Someone here already has that name.")
-        key = KEY_PREFIX + secrets.token_urlsafe(32)
+        key = new_access_key()
         user = User(name=name, role=role, key_sha256=fingerprint(key))
         session.add(user)
         session.flush()
@@ -56,7 +84,7 @@ class People:
 
     def replace_key(self, user_id: str, actor: str) -> str | None:
         """Issue a new key. The old one and every open session stop working immediately."""
-        key = KEY_PREFIX + secrets.token_urlsafe(32)
+        key = new_access_key()
         with self._db.write() as session:
             user = session.get(User, user_id)
             if user is None:
@@ -64,6 +92,7 @@ class People:
             user.key_sha256 = fingerprint(key)
             session.execute(delete(LoginSession).where(LoginSession.user_id == user_id))
             self._ledger.append(session, "person.key_replaced", actor=actor, person=user_id)
+        self._changed()
         return key
 
     def set_active(self, user_id: str, active: bool, actor: str) -> bool:
@@ -76,6 +105,7 @@ class People:
                 session.execute(delete(LoginSession).where(LoginSession.user_id == user_id))
                 kind = "person.restored" if active else "person.suspended"
                 self._ledger.append(session, kind, actor=actor, person=user_id)
+        self._changed()
         return True
 
     def everyone(self) -> list[User]:
@@ -88,7 +118,8 @@ class People:
 
     def by_name(self, name: str) -> User | None:
         with self._db.read() as session:
-            return session.scalar(select(User).where(User.name == name, User.active))
+            either = User.name.in_({name, same_spelling(name)})
+            return session.scalar(select(User).where(either, User.active))
 
     def sign_in(self, key: str) -> tuple[User, str] | None:
         """Swap an access key for a session token.

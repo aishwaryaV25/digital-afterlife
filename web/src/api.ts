@@ -1,5 +1,7 @@
 /** Everything the console knows about the HTTP API. */
 
+import type { Placed } from "./lib/placement";
+
 export type Role = "admin" | "archivist" | "reader";
 export type State = "safe" | "weakened" | "unreadable" | "withdrawn";
 export type Outcome = "intact" | "corrupt" | "missing" | "unreachable";
@@ -167,6 +169,25 @@ export interface NodeInfo {
   verifier: string | null;
 }
 
+export interface Placement {
+  total: number;
+  missing: number;
+  items: Placed[];
+}
+
+export interface Recovery {
+  /** The public half of the recovery key in use, or null if there is none yet. */
+  recipient: string | null;
+  /** That of a newer key, until somebody says that they have it. */
+  waiting: string | null;
+  made_at: string | null;
+  size: number;
+  confirmed_at: string | null;
+  /** Those that hold the newest kit. */
+  nodes: string[];
+  enough: boolean;
+}
+
 export interface Round {
   at: string;
   checked: number;
@@ -185,6 +206,8 @@ export interface Overview {
   original_bytes: number;
   stored_bytes: number;
   states: { safe: number; weakened: number; unreadable: number };
+  /** Versions in the history that a recovery has not found on any node yet. */
+  missing: number;
   nodes_up: number;
   nodes: number;
   ledger_size: number;
@@ -248,12 +271,22 @@ export interface Person {
   role?: Role;
   active?: boolean;
   created_at?: string;
+  /** After a recovery, for someone whose key was replaced shortly before. */
+  locked_out?: boolean;
+}
+
+/** What taking something away answers. */
+export interface Recorded {
+  /** False while too few nodes know of it, so that a recovery right now would undo it. */
+  recorded: boolean;
 }
 
 export interface AccountRequest {
   id: string;
   name: string;
   note: string;
+  /** What the visitor was shown, to tell two with the same name apart. */
+  code: string;
   created_at: string;
 }
 
@@ -274,12 +307,15 @@ function explain(status: number, body: unknown): ApiError {
   return new ApiError(status, `The vault could not do this (status ${status}).`);
 }
 
-async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+async function call<T>(method: string, path: string, body?: unknown, person?: string): Promise<T> {
   let response: Response;
   try {
     response = await fetch(`/api${path}`, {
       method,
-      headers: body === undefined ? {} : { "content-type": "application/json" },
+      headers: {
+        ...(body !== undefined && { "content-type": "application/json" }),
+        ...(person && { "x-afterlife-user": person }),
+      },
       body: body === undefined ? null : JSON.stringify(body),
     });
   } catch {
@@ -291,11 +327,23 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
   return answer as T;
 }
 
-export const get = <T>(path: string) => call<T>("GET", path);
+export async function getBytes(path: string): Promise<Uint8Array<ArrayBuffer>> {
+  let response: Response;
+  try {
+    response = await fetch(`/api${path}`);
+    if (response.ok) return new Uint8Array(await response.arrayBuffer());
+  } catch {
+    throw new ApiError(0, OFFLINE);
+  }
+  throw explain(response.status, await response.json().catch(() => null));
+}
+
+/** With a person, the vault refuses if somebody else has signed in next to this tab. */
+export const get = <T>(path: string, person?: string) => call<T>("GET", path, undefined, person);
 export const post = <T = void>(path: string, body?: unknown) => call<T>("POST", path, body);
 export const put = (path: string) => call<void>("PUT", path);
 export const patch = <T = void>(path: string, body: unknown) => call<T>("PATCH", path, body);
-export const remove = (path: string) => call<void>("DELETE", path);
+export const remove = <T = void>(path: string) => call<T>("DELETE", path);
 
 export interface Received {
   id: string;
@@ -351,11 +399,24 @@ export interface Comparison {
   text: { lines: { kind: string; text: string }[]; not_shown: number } | null;
 }
 
+interface Attempt {
+  /** Who began it. The vault refuses it if somebody else has signed in since. */
+  person: string;
+  /** The same for every try, so that the vault takes a file only once even if its answer gets lost. */
+  attempt: string;
+  onProgress: (share: number) => void;
+  signal?: AbortSignal;
+}
+
+export const newAttempt = (): string => crypto.getRandomValues(new Uint32Array(4)).join("-");
+
 /** Upload with progress, which fetch still cannot report. */
-export function upload(path: string, form: FormData, onProgress: (share: number) => void): Promise<Received> {
+export function upload(path: string, form: FormData, { person, attempt, onProgress, signal }: Attempt): Promise<Received> {
   return new Promise((resolve, reject) => {
     const request = new XMLHttpRequest();
     request.open("POST", `/api${path}`);
+    request.setRequestHeader("x-afterlife-user", person);
+    request.setRequestHeader("idempotency-key", attempt);
     request.responseType = "json";
     request.upload.onprogress = (event) => {
       if (event.lengthComputable) onProgress(event.loaded / event.total);
@@ -365,6 +426,8 @@ export function upload(path: string, form: FormData, onProgress: (share: number)
       else reject(explain(request.status, request.response));
     };
     request.onerror = () => reject(new ApiError(0, OFFLINE));
+    request.onabort = () => reject(new ApiError(0, "Cancelled."));
+    signal?.addEventListener("abort", () => request.abort(), { once: true });
     request.send(form);
   });
 }

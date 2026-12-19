@@ -24,7 +24,7 @@ export const test = base.extend<{ quiet: undefined }>({
 
 export async function preserve(page: Page, name: string, content: string, title: string): Promise<string> {
   await page.goto("/");
-  await page.getByRole("button", { name: "Preserve a file" }).click();
+  await page.getByRole("button", { name: "Preserve files" }).click();
   const dialog = page.locator(".dialog");
   await dialog.locator("input[type=file]").setInputFiles({ name, mimeType: "text/plain", buffer: Buffer.from(content) });
   await dialog.getByLabel("Title").fill(title);
@@ -35,8 +35,13 @@ export async function preserve(page: Page, name: string, content: string, title:
 }
 
 export async function accessible(page: Page, ...except: string[]): Promise<void> {
-  // Colours are judged once everything has finished fading in.
-  await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => null))));
+  // Colours are judged once everything has finished fading in. Asked again and again, because waiting for one animation
+  // never ends if what it moves has left the page. What moves for ever, such as a placeholder, does not count.
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every(({ playState, effect }) => playState !== "running" || effect?.getComputedTiming().endTime === Infinity),
+  );
   const { violations } = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
     .disableRules(except)

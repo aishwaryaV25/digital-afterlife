@@ -1,10 +1,10 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { type Asset, put, remove } from "../../api";
+import { type Asset, put, type Recorded, remove } from "../../api";
 import { people, refresh } from "../../live";
 import { Button } from "../../ui/kit";
-import { complain, tell } from "../../ui/toast";
+import { complain, tell, tellChange } from "../../ui/toast";
 
 export function SharingPanel({ asset }: { asset: Asset }) {
   const everyone = useQuery(people).data ?? [];
@@ -15,12 +15,15 @@ export function SharingPanel({ asset }: { asset: Asset }) {
   );
 
   const change = useMutation({
-    mutationFn: ({ id, allow }: { id: string; allow: boolean }) =>
-      (allow ? put : remove)(`/assets/${asset.id}/readers/${id}`),
-    onSuccess: (_, { allow }) => {
+    mutationFn: async ({ id, allow }: { id: string; allow: boolean }) => {
+      const path = `/assets/${asset.id}/readers/${id}`;
+      return allow ? void (await put(path)) : remove<Recorded>(path);
+    },
+    onSuccess: (done) => {
       setChosen("");
       refresh("assets");
-      tell(allow ? "Shared" : "No longer shared");
+      if (done) tellChange("No longer shared", done);
+      else tell("Shared");
     },
     onError: complain,
   });

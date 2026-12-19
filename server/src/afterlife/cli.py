@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import sys
 import tempfile
 import webbrowser
 import zipfile
@@ -20,12 +21,15 @@ from pydantic import ValidationError
 
 from . import __version__
 from .core import canonical
+from .core.checkpoint import Signer
 from .environments.capture import capture
 from .environments.rebuild import rebuild as run_rebuild
 from .only_one import AlreadyRunning
 from .vault import verify_capsule
 from .vault.app import Topics, create_app
 from .vault.config import Settings
+from .vault.kit import CannotRecover, KitTooLarge, key_from
+from .vault.nodes import Nodes
 from .vault.people import BadName
 from .vault.service import Vault
 
@@ -44,13 +48,19 @@ def fail(message: str) -> typer.Exit:
     return typer.Exit(1)
 
 
-@contextmanager
-def open_vault() -> Iterator[Vault]:
+def read_settings() -> Settings:
     try:
-        vault = Vault(Settings())  # type: ignore[call-arg]
+        return Settings()  # type: ignore[call-arg]
     except ValidationError as error:
         lines = [f"  AFTERLIFE_{'_'.join(map(str, e['loc'])).upper()}: {e['msg']}" for e in error.errors()]
         raise fail("\n".join(["The settings are not usable:", *lines])) from error
+
+
+@contextmanager
+def open_vault(signer: Signer | None = None) -> Iterator[Vault]:
+    settings = read_settings()
+    try:
+        vault = Vault(settings, signer=signer)
     except AlreadyRunning as error:
         raise fail(f"Stop the running vault first: {error}.") from error
     try:
@@ -82,23 +92,74 @@ def version() -> None:
     typer.echo(__version__)
 
 
+def refuse_used_nodes(settings: Settings) -> None:
+    """Stop someone who lost a vault from beginning a new one in its place, before that changes anything."""
+    nodes = Nodes.connect(settings.nodes, settings.node_timeout)
+    try:
+        sizes = nodes.each(lambda node: node.health().ledger_size, list(nodes))
+        used = [node.name for node, size in zip(nodes, sizes, strict=True) if type(size) is int and size]
+    finally:
+        nodes.close()
+    if used:
+        raise fail(
+            f"{', '.join(used)} already hold the history of a vault. If that one is lost, bring it back with "
+            "`afterlife recover`. A new vault needs nodes of its own. If nothing on these matters to anyone, "
+            "empty their disks first."
+        )
+
+
 @app.command()
 def init(name: Annotated[str, typer.Argument(help="Name of the first admin")]) -> None:
     """Create a vault and its first admin, whose key is shown once."""
+    settings = read_settings()
+    if not (settings.data / "vault-key.pem").exists():
+        refuse_used_nodes(settings)
     with open_vault() as vault:
         if vault.people.everyone():
             raise fail("This vault already has people. Use new-key if someone lost theirs.")
+        # Nodes have to be known before they can be given anything to keep.
+        vault.monitor.poll_nodes()
         try:
-            _, key = vault.people.add(name, "admin")
+            person, key = vault.people.add(name, "admin")
         except BadName as error:
             raise fail(str(error)) from error
         typer.echo(f"Access key for {name}, shown only now:\n\n  {key}\n")
         typer.echo(
             f"Public key others can use to check this vault's work:\n\n  {vault.ledger.signer.verifier}\n"
         )
+        make_recovery_key(vault, person.id)
+
+
+def make_recovery_key(vault: Vault, actor: str) -> None:
+    try:
+        key = vault.kits.new_key(actor)
+    except KitTooLarge as error:
+        raise fail(str(error)) from error
+    typer.echo(f"Recovery key, shown only now. Write it down and keep it elsewhere:\n\n  {key}\n")
+    typer.echo(
+        "If this vault is lost, `afterlife recover` brings everything back from the nodes with this key. "
+        "Keep the settings in AFTERLIFE_NODES with it, because the nodes answer only to their secrets."
+    )
+    if sys.stdin.isatty():
+        if not typer.confirm("\nHave you written it down?"):
+            raise fail(
+                "Then it does not count yet. If there was a recovery key before, that one still works."
+            )
+        vault.kits.confirm_key(key_from(key).recipient, actor)
+    else:
+        # What goes into a pipe may never reach anyone.
         typer.echo(
-            f"Back up {vault.settings.data / 'vault-key.pem'} somewhere else. "
-            "Without it, a lost catalogue cannot be rebuilt from the nodes."
+            "\nIt counts once you say that you have it, with `afterlife recovery-key --confirm` or on the "
+            "Nodes page. If there was a recovery key before, that one works until then."
+        )
+    warn_of_too_few(vault)
+
+
+def warn_of_too_few(vault: Vault) -> None:
+    if not vault.kits.status()["enough"]:
+        typer.echo(
+            "\nToo few nodes have the recovery kit yet. The vault hands it out while it runs. If you have an "
+            "older recovery key, keep it until the Nodes page says that enough of them do."
         )
 
 
@@ -197,6 +258,93 @@ def new_key(name: Annotated[str, typer.Argument(help="Who lost their key")]) -> 
         if key is None:
             raise fail(f"Nobody active here is called {name}.")
         typer.echo(f"New access key for {name}, shown only now:\n\n  {key}")
+        vault.kits.keep()
+        if not vault.ledger.publish():
+            typer.echo(
+                "\nToo few nodes have this on record. If the vault were lost before they do, the old key "
+                "would work again. Start the vault to let them know."
+            )
+
+
+KeyFile = Annotated[
+    Path | None, typer.Option(exists=True, dir_okay=False, help="Read the recovery key from a file")
+]
+
+
+def typed_key(key_file: Path | None) -> str:
+    if key_file:
+        return key_file.read_text(encoding="utf-8")
+    typer.echo("Type the recovery key. It does not appear, so that it does not stay on the screen.")
+    return typer.prompt("Recovery key", hide_input=True)
+
+
+@app.command("recovery-key")
+def recovery_key(
+    confirm: Annotated[
+        bool, typer.Option("--confirm", help="Say that you have the newest one, by typing it")
+    ] = False,
+    key_file: KeyFile = None,
+) -> None:
+    """Make a new recovery key, for example because the old one was lost.
+
+    The old one stops being useful once somebody has confirmed the new one.
+    """
+    if not confirm:
+        with open_vault() as vault:
+            make_recovery_key(vault, "vault")
+        return
+    try:
+        recipient = key_from(typed_key(key_file)).recipient
+    except CannotRecover as error:
+        raise fail(f"{error}.") from error
+    with open_vault() as vault:
+        if not vault.kits.confirm_key(recipient):
+            raise fail("This is not the newest recovery key, so nothing has changed.")
+        typer.echo("This is the recovery key that counts from now on.")
+        warn_of_too_few(vault)
+
+
+@app.command()
+def recover(
+    key_file: KeyFile = None,
+    accept_fewer: Annotated[
+        bool,
+        typer.Option("--accept-fewer", help="Go ahead even if recent uploads or withdrawals may be missing"),
+    ] = False,
+) -> None:
+    """Bring back a lost vault, with its people and who shared what, from the nodes and the recovery key."""
+    from .vault import recover as recovery
+    from .vault.resurrect import CannotResurrect
+
+    settings = read_settings()
+    secret = typed_key(key_file)
+
+    def tell(key: str) -> None:
+        typer.echo(f"No admin has a key that still works. This one is for you, shown only now:\n\n  {key}\n")
+
+    try:
+        nodes = Nodes.connect(settings.nodes, settings.node_timeout)
+        try:
+            kit = recovery.find(nodes, secret)
+        finally:
+            nodes.close()
+        with open_vault(recovery.signer_from(kit, settings.data, settings.name)) as vault:
+            report, _ = recovery.recover(vault, kit, secret, accept_fewer=accept_fewer, tell=tell)
+    except (CannotRecover, CannotResurrect) as error:
+        raise fail(f"Nothing was recovered: {str(error).rstrip('.')}.") from error
+    typer.echo(json.dumps(vars(report), indent=2))
+    if report.accounts_were_reset:
+        typer.echo(
+            "\nThis vault was rebuilt without a kit before, so the people in this kit no longer count."
+        )
+    elif report.need_a_new_key:
+        typer.echo(f"\nThese people need a new access key: {', '.join(report.need_a_new_key)}.")
+    else:
+        typer.echo("\nEveryone can sign in with the key they had.")
+    if report.recovery_key_was_replaced:
+        typer.echo(
+            "\nThe recovery key you used had been replaced. Make a new one with `afterlife recovery-key`."
+        )
 
 
 @app.command()
@@ -207,17 +355,19 @@ def resurrect(
         typer.Option("--accept-fewer", help="Go ahead even if recent uploads or withdrawals may be missing"),
     ] = False,
 ) -> None:
-    """Rebuild a lost catalogue from the storage nodes. Needs an empty catalogue and the old vault-key.pem."""
+    """Rebuild a lost catalogue without a recovery key. Needs vault-key.pem. Does not bring back people."""
     from .vault.resurrect import CannotResurrect
     from .vault.resurrect import resurrect as run
 
+    def tell(key: str) -> None:
+        typer.echo(f"Access key for {owner}, shown only now:\n\n  {key}\n")
+
     with open_vault() as vault:
         try:
-            report, key = run(vault, owner, accept_fewer=accept_fewer)
+            report, _ = run(vault, owner, accept_fewer=accept_fewer, tell=tell)
         except (CannotResurrect, BadName) as error:
             raise fail(f"Nothing was restored: {str(error).rstrip('.')}.") from error
         typer.echo(json.dumps(vars(report), indent=2))
-        typer.echo(f"\nAccess key for {owner}, shown only now:\n\n  {key}")
 
 
 class Runner(StrEnum):

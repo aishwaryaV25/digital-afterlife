@@ -9,21 +9,26 @@ import { Bones, Button, Failure, Heading, Notice } from "../ui/kit";
 import { Site } from "../ui/Site";
 import { complain } from "../ui/toast";
 
+interface Receipt {
+  key: string;
+  code: string;
+}
+
 export function JoinPage() {
   const { data: vault, error, refetch } = useQuery(about);
   // Held here and nowhere else, so that it is gone with the page.
-  const [key, setKey] = useState<string | null>(null);
+  const [asked, setAsked] = useState<Receipt | null>(null);
   return (
     <Site>
       <div className="join">
-        {key ? (
-          <Asked accessKey={key} />
+        {asked ? (
+          <Asked accessKey={asked.key} code={asked.code} />
         ) : error ? (
           <Failure error={error} retry={() => void refetch()} />
         ) : !vault ? (
           <Bones lines={4} />
         ) : vault.account_requests ? (
-          <Ask onAsked={setKey} />
+          <Ask demo={vault.demo} onAsked={setAsked} />
         ) : (
           <>
             <Heading title="This vault is by invitation" />
@@ -38,7 +43,7 @@ export function JoinPage() {
   );
 }
 
-function Ask({ onAsked }: { onAsked: (key: string) => void }) {
+function Ask({ demo, onAsked }: { demo: boolean; onAsked: (receipt: Receipt) => void }) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -54,7 +59,7 @@ function Ask({ onAsked }: { onAsked: (key: string) => void }) {
     setBusy(true);
     setProblem(null);
     try {
-      onAsked((await post<{ key: string }>("/requests", { name, note: String(form.get("note")) })).key);
+      onAsked(await post<Receipt>("/requests", { name, note: String(form.get("note")) }));
     } catch (error) {
       setProblem(error instanceof Error ? error.message : String(error));
       setBusy(false);
@@ -70,6 +75,11 @@ function Ask({ onAsked }: { onAsked: (key: string) => void }) {
           not need to give an email address.
         </p>
       </div>
+      {demo && (
+        <Notice tone="warn">
+          This is a demonstration. Anyone who opens it can read and answer requests, so do not write anything private.
+        </Notice>
+      )}
       <form onSubmit={(event) => void submit(event)} className="stack" noValidate>
         <div className="field">
           <label htmlFor="join-name">Your name</label>
@@ -96,7 +106,7 @@ function Ask({ onAsked }: { onAsked: (key: string) => void }) {
   );
 }
 
-function Asked({ accessKey }: { accessKey: string }) {
+function Asked({ accessKey, code }: { accessKey: string; code: string }) {
   const [copied, setCopied] = useState(false);
 
   async function copy() {
@@ -130,6 +140,10 @@ function Asked({ accessKey }: { accessKey: string }) {
           {copied ? "Copied" : "Copy"}
         </Button>
       </div>
+      <p>
+        Tell the admin that your request has the code <strong className="mono">{code}</strong>, so that they know it is
+        yours. Never give them the key.
+      </p>
       <p>
         A request that nobody answers is deleted after 14 days. To see whether yours was approved,{" "}
         <Link to="/sign-in">try to sign in</Link>.

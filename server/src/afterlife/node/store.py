@@ -2,6 +2,7 @@
 
     blobs/ab/ab12...       fragments, named by the SHA-256 of their own bytes
     manifests/cd/cd34...   preservation manifests, named the same way
+    kits/ef/ef56...        sealed recovery kits, which this node cannot open
     quarantine/            files that stopped matching their name, kept as evidence
     ledger/entries.jsonl   this node's own copy of the ledger
     ledger/checkpoint.txt  the newest tree head this node has cosigned
@@ -27,8 +28,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import BinaryIO, Literal, TypeVar
 
-Kind = Literal["blobs", "manifests"]
-KINDS: tuple[Kind, ...] = ("blobs", "manifests")
+Kind = Literal["blobs", "manifests", "kits"]
+KINDS: tuple[Kind, ...] = ("blobs", "manifests", "kits")
 CHUNK = 1 << 20
 T = TypeVar("T")
 _DIGEST = re.compile(r"[0-9a-f]{64}")

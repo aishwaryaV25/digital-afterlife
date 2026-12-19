@@ -106,7 +106,7 @@ test("withdrawing deletes the content and keeps the record", async ({ page }) =>
 
 test("an upload that cannot work says why", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Preserve a file" }).click();
+  await page.getByRole("button", { name: "Preserve files" }).click();
   const dialog = page.locator(".dialog");
   await dialog.getByRole("button", { name: "Preserve", exact: true }).click();
   await expect(dialog.getByRole("alert")).toContainText("Choose a file first");

@@ -1,6 +1,6 @@
 import { createRootRoute, createRoute, createRouter, lazyRouteComponent, redirect } from "@tanstack/react-router";
 
-import { me, queries } from "./live";
+import { me, queries, whoComesIn } from "./live";
 import { SignIn } from "./pages/SignIn";
 import { VaultPage } from "./pages/Vault";
 import { Crash, Lost, Shell } from "./Shell";
@@ -34,8 +34,8 @@ const join = createRoute({
 const shell = createRoute({
   getParentRoute: () => root,
   id: "shell",
-  beforeLoad: async ({ location }) => {
-    if (!(await queries.ensureQueryData(me))) {
+  beforeLoad: async ({ location, cause }) => {
+    if (!(await (cause === "enter" ? whoComesIn() : queries.ensureQueryData(me)))) {
       // Someone who came to the site itself is shown what it is. A link to a page inside goes on there afterwards.
       if (location.href === "/") throw redirect({ to: "/welcome" });
       throw redirect({ to: "/sign-in", search: { next: location.href } });
@@ -72,6 +72,12 @@ const nodes = createRoute({
   component: lazyRouteComponent(() => import("./pages/Nodes"), "NodesPage"),
 });
 
+const map = createRoute({
+  getParentRoute: () => shell,
+  path: "/map",
+  component: lazyRouteComponent(() => import("./pages/Map"), "MapPage"),
+});
+
 const ledger = createRoute({
   getParentRoute: () => shell,
   path: "/ledger",
@@ -95,7 +101,7 @@ export const router = createRouter({
     signIn,
     welcome,
     join,
-    shell.addChildren([vault, asset, nodes, ledger, measurements, people]),
+    shell.addChildren([vault, asset, map, nodes, ledger, measurements, people]),
   ]),
   defaultPreload: "intent",
   scrollRestoration: true,

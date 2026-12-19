@@ -6,6 +6,7 @@ import logging
 import secrets
 import threading
 from collections.abc import Iterable
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -25,30 +26,46 @@ BATCH = 2000
 WITNESSES = "witnesses.changed"
 
 
+def count_unrecovered(session: Session) -> int:
+    """How many versions are on record but not in the catalogue.
+
+    Asked in one statement. An upload that finished between two would make up for one that is missing, and
+    what a missing version needs is safe from deletion only as long as it is known to be missing.
+    """
+    recorded = select(func.count()).where(Event.type == "version.added").scalar_subquery()
+    known = select(func.count()).select_from(Version).scalar_subquery()
+    return session.scalar(select(recorded - known)) or 0
+
+
 def unrecovered(session: Session) -> list[dict[str, Any]]:
     """Versions that are on record but not in the catalogue: a recovery has not found their manifests yet.
 
-    In the usual case, where nothing is missing, this costs two counts.
+    In the usual case, where nothing is missing, this costs one statement.
     """
-    added = Event.type == "version.added"
-    if session.scalar(select(func.count()).where(added)) == session.scalar(
-        select(func.count()).select_from(Version)
-    ):
+    if not count_unrecovered(session):
         return []
+    added = Event.type == "version.added"
     known = {(row.asset_id, row.number) for row in session.execute(select(Version.asset_id, Version.number))}
     entries = map(canonical.decode, session.scalars(select(Event.entry).where(added).order_by(Event.seq)))
     return [entry for entry in entries if (entry["asset"], entry["data"]["version"]) not in known]
 
 
 class Ledger:
-    def __init__(self, db: Database, nodes: Nodes, data: Path, name: str, quorum: int) -> None:
+    def __init__(
+        self, db: Database, nodes: Nodes, data: Path, name: str, quorum: int, signer: Signer | None = None
+    ) -> None:
         self._db, self._nodes, self._quorum = db, nodes, quorum
-        self.signer = Signer.load_or_create(data / "vault-key.pem", name, SIGNATURE)
+        self.signer = signer or Signer.load_or_create(data / "vault-key.pem", name, SIGNATURE)
         self.origin = f"{name}/ledger"
         self._leaves: list[bytes] = []
         self._frontier = merkle.Frontier()
         self._cache_lock = threading.Lock()
         self._publishing = threading.Lock()
+        self._publisher = ThreadPoolExecutor(1, thread_name_prefix="publisher")
+
+    def stop(self) -> None:
+        """Returns once nothing here uses the nodes or the catalogue any more."""
+        self._publisher.shutdown(cancel_futures=True)
 
     # --- writing ------------------------------------------------------------------------------------
 
@@ -274,6 +291,19 @@ class Ledger:
                 self._record(name, head.size, result)
             with self._db.read() as session:
                 return session.get_one(Head, head.size).witnesses >= self._quorum
+
+    def publish_soon(self, patience: float = 10.0) -> bool:
+        """The same for someone whose answer must not get lost, such as a key that is shown only once.
+
+        A node can be slow, or far behind. After a while this says "not yet" and goes on in the background.
+        """
+        try:
+            return self._publisher.submit(self.publish).result(patience)
+        except TimeoutError:
+            return False
+        except Exception:
+            log.exception("the newest entries could not be published")
+            return False
 
     def _any_behind(self, size: int) -> bool:
         with self._db.read() as session:

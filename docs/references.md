@@ -1,6 +1,6 @@
 # Sources and credits
 
-Star counts are from 18 December 2026 and only show how widely something is used.
+Star counts are from 18 and 19 December 2026 and only show how widely something is used.
 
 ## Standards followed
 
@@ -12,6 +12,7 @@ Star counts are from 18 December 2026 and only show how widely something is used
 | [RFC 8493](https://www.rfc-editor.org/rfc/rfc8493.html), BagIt | Capsules |
 | [PRONOM](https://www.nationalarchives.gov.uk/PRONOM/), The National Archives | Format identifiers |
 | [CycloneDX](https://cyclonedx.org) | Bill of materials for archived software |
+| [age](https://age-encryption.org/v1), file encryption | Recovery kits |
 | [NDSA Levels of Digital Preservation](https://www.ndsa.org/publications/levels-of-digital-preservation/) | Checklist for storage, integrity, security and metadata |
 
 ## Built in
@@ -28,9 +29,25 @@ Star counts are from 18 December 2026 and only show how widely something is used
 | [Omnibus-Type/Archivo](https://github.com/Omnibus-Type/Archivo) | 168 | OFL-1.1 | Text typeface |
 | [eigilnikolajsen/commit-mono](https://github.com/eigilnikolajsen/commit-mono) | | OFL-1.1 | Typeface for digests and code |
 | [paulmillr/noble-ed25519](https://github.com/paulmillr/noble-ed25519), [noble-hashes](https://github.com/paulmillr/noble-hashes) | | MIT | Checking signatures in the browser |
+| [FiloSottile/age](https://github.com/FiloSottile/age), through [pyrage](https://github.com/woodruffw/pyrage) and [typage](https://github.com/FiloSottile/typage) | 24,972, 97, 516 | BSD-3-Clause, MIT, BSD-3-Clause | Encrypting recovery kits, and opening them in the browser |
+| [mozilla/pdf.js](https://github.com/mozilla/pdf.js) | 54,299 | Apache-2.0 | Showing PDF files without giving them to the browser |
+| [prometheus/client_python](https://github.com/prometheus/client_python) | 4,395 | Apache-2.0 | The vault's numbers for monitoring |
 | [HypothesisWorks/hypothesis](https://github.com/HypothesisWorks/hypothesis) | 9,423 | MPL-2.0 | Property-based tests |
 | [microsoft/playwright](https://github.com/microsoft/playwright), [dequelabs/axe-core](https://github.com/dequelabs/axe-core) | 102,816, 8,040 | Apache-2.0, MPL-2.0 | Browser and accessibility tests |
 | [astanin/python-tabulate](https://github.com/astanin/python-tabulate) | | MIT | Dependency of the sample project, archived with it |
+
+## Run beside it
+
+None of these is part of this repository. The setup files name exact versions of them, and Docker fetches those.
+
+| Project | Stars | Licence | Used for |
+| --- | --- | --- | --- |
+| [caddyserver/caddy](https://github.com/caddyserver/caddy) | 80,219 | Apache-2.0 | HTTPS |
+| [prometheus/prometheus](https://github.com/prometheus/prometheus), [alertmanager](https://github.com/prometheus/alertmanager) | 68,427, 8,752 | Apache-2.0 | Measuring, and telling someone |
+| [grafana/grafana](https://github.com/grafana/grafana) | 78,608 | AGPL-3.0 | The dashboard |
+| [helm/helm](https://github.com/helm/helm), [k3s-io/k3s](https://github.com/k3s-io/k3s) | 30,796, 34,743 | Apache-2.0 | Installing in Kubernetes, and a small cluster to test that |
+| [anchore/grype](https://github.com/anchore/grype) | 13,492 | Apache-2.0 | Searching images for known holes |
+| [yannh/kubeconform](https://github.com/yannh/kubeconform), [rhysd/actionlint](https://github.com/rhysd/actionlint) | 3,288, 4,495 | Apache-2.0, MIT | Checking the chart and the workflows |
 
 ## Learned from, not copied
 

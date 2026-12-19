@@ -13,7 +13,9 @@ which nodes were witnesses, because the vault that recovers may have been given 
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass, field
+from functools import cached_property
 from typing import Any
 
 from sqlalchemy import select
@@ -22,7 +24,7 @@ from sqlalchemy.orm import Session
 from afterlife.core import canonical, merkle
 from afterlife.core.checkpoint import Checkpoint, Verifier
 
-from .db import Asset, Event, Fragment, Head, NodeState, Object, Version, now
+from .db import Asset, Event, Fragment, Grant, Head, NodeState, Object, User, Version, now
 from .ledger import WITNESSES, unrecovered
 from .nodes import NodeClient, NodeRefused, Unreachable
 from .service import Vault
@@ -51,13 +53,17 @@ class Report:
 
 
 @dataclass
-class _History:
+class History:
     node: str
     checkpoint: Checkpoint
     entries: list[bytes]
 
+    @cached_property
+    def decoded(self) -> list[dict[str, Any]]:
+        return [canonical.decode(entry) for entry in self.entries]
 
-def _collect_histories(vault: Vault) -> tuple[list[_History], list[str]]:
+
+def _collect_histories(vault: Vault) -> tuple[list[History], list[str]]:
     """Every history this vault really signed, and the nodes that offered something else.
 
     Anything else is set aside before histories are compared. Otherwise one faulty node could veto recovery
@@ -66,14 +72,14 @@ def _collect_histories(vault: Vault) -> tuple[list[_History], list[str]]:
     histories, ignored = [], []
     nodes = list(vault.nodes)
     for node, found in zip(nodes, vault.nodes.each(lambda node: _history(vault, node), nodes), strict=True):
-        if isinstance(found, _History):
+        if isinstance(found, History):
             histories.append(found)
         elif found is None:
             ignored.append(node.name)
     return histories, ignored
 
 
-def _history(vault: Vault, node: NodeClient) -> _History | None:
+def _history(vault: Vault, node: NodeClient) -> History | None:
     testimony = node.ledger()
     if testimony.damaged or not testimony.checkpoint:
         return None
@@ -93,10 +99,10 @@ def _history(vault: Vault, node: NodeClient) -> _History | None:
     entries = entries[: checkpoint.size]
     if merkle.root([merkle.leaf_hash(entry) for entry in entries]) != checkpoint.root:
         return None
-    return _History(node.name, checkpoint, entries)
+    return History(node.name, checkpoint, entries)
 
 
-def _choose(vault: Vault, histories: list[_History], ignored: list[str], accept_fewer: bool) -> _History:
+def _choose(vault: Vault, histories: list[History], ignored: list[str], accept_fewer: bool) -> History:
     """Take the longest history, provided every shorter one is a prefix of it."""
     if not histories:
         raise CannotResurrect(
@@ -114,7 +120,7 @@ def _choose(vault: Vault, histories: list[_History], ignored: list[str], accept_
             )
     # The nodes configured now may not be the ones that witnessed the newest entries. Satisfy both groups.
     groups = [({node.name for node in vault.nodes}, vault.settings.quorum)]
-    recorded = [entry for entry in map(canonical.decode, longest.entries) if entry["type"] == WITNESSES]
+    recorded = [entry for entry in longest.decoded if entry["type"] == WITNESSES]
     if recorded:
         groups.append((set(recorded[-1]["data"]["nodes"]), recorded[-1]["data"]["quorum"]))
     shown = {history.node for history in histories}
@@ -130,40 +136,72 @@ def _choose(vault: Vault, histories: list[_History], ignored: list[str], accept_
     return longest
 
 
-def resurrect(vault: Vault, owner_name: str, *, accept_fewer: bool = False) -> tuple[Report, str]:
-    """Fill an empty catalogue. Returns what was found and the new owner's access key.
+def resurrect(
+    vault: Vault,
+    owner_name: str,
+    *,
+    accept_fewer: bool = False,
+    tell: Callable[[str], None] = lambda _key: None,
+) -> tuple[Report, str]:
+    """Fill an empty catalogue. Returns what was found and the new owner's access key, which is told at once.
 
     Accounts are not stored on nodes, so everything comes back belonging to one new admin, shared with nobody.
     It all happens in one transaction: a recovery that fails leaves the catalogue empty and can be repeated.
     """
+    report = Report()
+    history = read_history(vault, report, accept_fewer)
+    findings = Findings.about(vault, history)
+    with vault.db.write() as session:
+        _, key = rebuild(vault, session, history, findings, owner_name, report, reset=True)
+    tell(key)
+    first_check(vault, report)
+    return report, key
+
+
+def read_history(vault: Vault, report: Report, accept_fewer: bool) -> History:
+    """What the nodes agree has happened, for a catalogue that is still empty. Changes nothing."""
     with vault.db.read() as session:
         if session.scalar(select(Event.seq).limit(1)) is not None:
             raise CannotResurrect("this catalogue already has a history. Start from an empty one")
     histories, ignored = _collect_histories(vault)
     history = _choose(vault, histories, ignored, accept_fewer)
-    report = Report(
-        entries=len(history.entries),
-        ledger_from=history.node,
-        agreeing_nodes=sorted(found.node for found in histories),
-        ignored_nodes=ignored,
-    )
-    entries = [canonical.decode(entry) for entry in history.entries]
-    findings = _Findings(vault, [entry for entry in entries if entry["type"] == "version.added"])
+    report.entries, report.ledger_from = len(history.entries), history.node
+    report.agreeing_nodes, report.ignored_nodes = sorted(found.node for found in histories), ignored
+    return history
 
-    with vault.db.write() as session:
-        _restore_events(session, history)
-        # After the old entries, so that this continues the old history and does not begin a new one.
-        owner, key = vault.people.add_in(session, owner_name, "admin")
-        _restore_assets(vault, session, findings, owner.id, report)
-        vault.ledger.append(
-            session,
-            RESTORED,
-            actor=owner.id,
-            resumed_at=len(entries),
-            assets=report.assets,
-            versions=report.versions,
-            nodes=report.agreeing_nodes,
-        )
+
+def rebuild(
+    vault: Vault,
+    session: Session,
+    history: History,
+    findings: Findings,
+    owner_name: str,
+    report: Report,
+    *,
+    reset: bool,
+) -> tuple[User, str]:
+    """Fill the catalogue. Everything belongs to one new admin, who is returned with their access key.
+
+    With a reset that is how it stays, and what was owned and shared before no longer counts.
+    """
+    _restore_events(session, history)
+    # After the old entries, so that this continues the old history and does not begin a new one.
+    owner, key = vault.people.add_in(session, owner_name, "admin")
+    _restore_assets(vault, session, findings, owner.id, report)
+    vault.ledger.append(
+        session,
+        RESTORED,
+        actor=owner.id,
+        resumed_at=len(history.entries),
+        assets=report.assets,
+        versions=report.versions,
+        nodes=report.agreeing_nodes,
+        reset=reset,
+    )
+    return owner, key
+
+
+def first_check(vault: Vault, report: Report) -> None:
     try:
         # Presence was read from directory listings. Now read the bytes.
         vault.monitor.tick(check_everything=True)
@@ -171,7 +209,11 @@ def resurrect(vault: Vault, owner_name: str, *, accept_fewer: bool = False) -> t
         # The catalogue is back and its owner needs the key, whatever happened to this first check.
         log.exception("the first check after the recovery failed")
         report.unfinished = f"the first check of every copy stopped early ({error}). It is repeated later"
-    return report, key
+    if not vault.ledger.publish_soon() and not report.unfinished:
+        report.unfinished = (
+            "too few nodes have this recovery on record. Start the vault and bring more of them back. If it "
+            "were lost before that, the next recovery would not know of this one"
+        )
 
 
 def finish(vault: Vault) -> Report | None:
@@ -186,16 +228,55 @@ def finish(vault: Vault) -> Report | None:
         )
     if not missing or recovery is None:
         return None
-    findings, report = _Findings(vault, missing), Report()
+    findings, report = Findings(vault, missing), Report()
     with vault.db.write() as session:
         # Asking the nodes took a while, and this looks at the ledger again. Someone may have withdrawn one of
         # these in the meantime, and it must not come back.
         _restore_assets(vault, session, findings, canonical.decode(recovery)["actor"], report)
+        if report.versions:
+            hand_back(session)
     return report
 
 
-class _Findings:
+def hand_back(session: Session) -> None:
+    """Give what a recovery took over to whoever the history says it belongs to, and share it again.
+
+    As far as they are known here. A recovery without a kit knows nobody, so there it changes nothing.
+    """
+
+    def entries(*kinds: str) -> list[dict[str, Any]]:
+        query = select(Event.entry).where(Event.type.in_(kinds)).order_by(Event.seq)
+        return [canonical.decode(entry) for entry in session.scalars(query)]
+
+    recoveries = entries(RESTORED)
+    stand_in = recoveries[-1]["actor"]
+    orphans = {asset.id: asset for asset in session.scalars(select(Asset).where(Asset.owner_id == stand_in))}
+    known = set(session.scalars(select(User.id)))
+    # The last time everything went to one person. Older entries have no such mark, and were all of that kind.
+    start = max((entry["seq"] for entry in recoveries if entry["data"].get("reset", True)), default=-1)
+    for entry in entries("asset.created"):
+        if asset := orphans.get(entry["asset"]):
+            # Without its owner, an asset goes to whoever ran the first recovery that did not know them.
+            heirs = [one["actor"] for one in recoveries if one["seq"] > entry["seq"] and one["seq"] >= start]
+            owners = [entry["actor"], *heirs] if entry["seq"] > start else heirs
+            asset.owner_id = next(one for one in owners if one in known)
+    readers: dict[str, set[str]] = {}
+    for entry in entries("access.granted", "access.removed"):
+        if entry["asset"] in orphans and entry["seq"] > start:
+            held = readers.setdefault(entry["asset"], set())
+            (held.add if entry["type"] == "access.granted" else held.discard)(entry["data"]["reader"])
+    for asset_id, names in readers.items():
+        for reader in sorted((names & known) - {orphans[asset_id].owner_id}):
+            session.merge(Grant(asset_id=asset_id, user_id=reader))
+    session.flush()
+
+
+class Findings:
     """What the nodes that answer can contribute towards some versions."""
+
+    @classmethod
+    def about(cls, vault: Vault, history: History) -> Findings:
+        return cls(vault, [entry for entry in history.decoded if entry["type"] == "version.added"])
 
     def __init__(self, vault: Vault, added: list[dict[str, Any]]) -> None:
         self.manifests: dict[str, bytes] = {}
@@ -211,10 +292,9 @@ class _Findings:
                 continue
 
 
-def _restore_events(session: Session, history: _History) -> None:
+def _restore_events(session: Session, history: History) -> None:
     joined = {}
-    for sequence, raw in enumerate(history.entries):
-        body = canonical.decode(raw)
+    for sequence, (raw, body) in enumerate(zip(history.entries, history.decoded, strict=True)):
         if body["type"] == "node.joined":
             joined[body["data"]["node"]] = body["data"]["key"]
         session.add(
@@ -237,7 +317,7 @@ def _restore_events(session: Session, history: _History) -> None:
 
 
 def _restore_assets(
-    vault: Vault, session: Session, findings: _Findings, owner_id: str, report: Report
+    vault: Vault, session: Session, findings: Findings, owner_id: str, report: Report
 ) -> None:
     """Fill in every version that is on record and not in the catalogue, as far as the findings allow."""
     withdrawn = {

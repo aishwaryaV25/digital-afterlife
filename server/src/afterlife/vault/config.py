@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from functools import cached_property
 from pathlib import Path
 from typing import Any, Literal
@@ -19,6 +20,19 @@ class NodeAddress(BaseModel):
     url: str
     zone: str
     secret: SecretStr
+
+    @model_validator(mode="before")
+    @classmethod
+    def _from_a_variable(cls, given: Any) -> Any:
+        """Take the secret from the variable named in secret_env, where nothing in it has to be escaped."""
+        if isinstance(given, dict) and "secret_env" in given:
+            name = given["secret_env"]
+            if not os.environ.get(str(name)):
+                raise ValueError(f"{name}, which should hold the secret, is not set")
+            return {key: value for key, value in given.items() if key != "secret_env"} | {
+                "secret": os.environ[name]
+            }
+        return given
 
 
 class PolicyOption(BaseModel):
@@ -65,6 +79,10 @@ class Settings(BaseSettings):
     )
     rebuild_timeout: int = Field(default=300, gt=0)
 
+    metrics_token: SecretStr | None = Field(
+        default=None, description="Lets whoever sends it read /metrics. Without one there are no metrics"
+    )
+
     session_hours: int = Field(default=12, gt=0)
     secure_cookies: bool = True
     allow_faults: bool = False
@@ -75,6 +93,16 @@ class Settings(BaseSettings):
     web_root: Path | None = None
     measurements: Path | None = None
     samples: Path | None = None
+
+    @field_validator("metrics_token")
+    @classmethod
+    def _hard_to_guess(cls, token: SecretStr | None) -> SecretStr | None:
+        # Compose files pass a setting that nobody filled in as an empty one.
+        if token is None or not token.get_secret_value():
+            return None
+        if len(token.get_secret_value()) < 24:
+            raise ValueError("use at least 24 characters")
+        return token
 
     @field_validator("nodes")
     @classmethod

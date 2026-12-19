@@ -27,10 +27,11 @@ python -m venv .venv
 ```
 
 This starts a vault and five real storage nodes on your computer, with sample content, at <http://localhost:8400>.
+Choose *Open the demonstration* on the home page.
 To use Docker instead, copy `.env.example` to `.env`, fill in its two values, and run
 `docker compose -f compose.yaml -f compose.demo.yaml up --build`.
 
-### Five minutes of breaking things
+### Ten minutes of breaking things
 
 1. **Open a file and damage a copy.** On *Lighthouse at dusk*, open the menu beside a copy and choose *Change one bit
    of this copy*. Press *Check every copy*. The damaged one stands out, and the vault repairs it from the others.
@@ -39,7 +40,8 @@ To use Docker instead, copy `.env.example` to `.env`, fill in its two values, an
    recreates its Python environment from what was archived, runs it, and compares the output with the record.
 4. **Check the history yourself.** On *Ledger*, your browser verifies the signatures. Open any entry and press
    *Prove it is in the history*.
-5. **Take a file with you.** Export a *capsule*, unpack it, and run `python verify.py`. It needs none of this software.
+5. **Find anything.** Press Ctrl+K or ⌘K and type. *Map* shows every copy of every file at a glance.
+6. **Take a file with you.** Export a *capsule*, unpack it, and run `python verify.py`. It needs none of this software.
 
 ![A damaged copy stands out beside two intact ones](docs/images/damage-light.png)
 
@@ -53,9 +55,14 @@ To use Docker instead, copy `.env.example` to `.env`, fill in its two values, an
 | **Remembers honestly** | A hash chain and Merkle tree, signed by the vault and by the nodes, which refuse to sign a rewritten past |
 | **Knows formats** | Identified with PRONOM signatures. Formats at risk of becoming unreadable are marked |
 | **Rebuilds software** | Records what a project needs, says what may stop it running later, and proves that it still runs |
-| **Survives losing its database** | Everything but accounts is rebuilt from the nodes and a key backup |
+| **Survives losing itself** | Files, people, sharing and history come back from the nodes and a key on paper |
+| **Shows and tells** | A live map of every copy, previews checked against their fingerprints, and alerts that say what to do |
 | **Lets people in** | A public home page. Visitors can ask for an account, and their key works once an admin approves |
 | **Stays private** | Private by default, shared person by person. Withdrawing deletes content everywhere and keeps the fact |
+
+![The home page, where visitors can damage five copies of a text and watch them being repaired](docs/images/home-light.png)
+
+![The map: every file against every node, with the sentence "Every file survives losing any 2 nodes"](docs/images/map-light.png)
 
 ## How it fits together
 
@@ -70,14 +77,15 @@ To use Docker instead, copy `.env.example` to `.env`, fill in its two values, an
 
 | Policy | Storage used | Lost nodes it survives | Store | Read | Replace a lost copy | Repair a damaged copy |
 | --- | --- | --- | --- | --- | --- | --- |
-| Three copies | 3.00× | two | 131 ms | 93 ms | 126 ms | 114 ms |
-| Five copies | 5.00× | four | 99 ms | 66 ms | 90 ms | 115 ms |
-| Coded, any 3 of 5 | 1.67× | two | 154 ms | 132 ms | 217 ms | 223 ms |
+| Three copies | 3.00× | two | 46 ms | 29 ms | 70 ms | 65 ms |
+| Five copies | 5.00× | four | 60 ms | 30 ms | 61 ms | 64 ms |
+| Coded, any 3 of 5 | 1.67× | two | 66 ms | 37 ms | 79 ms | 76 ms |
 
 A 2 MB file, medians of five runs, with five nodes as processes on one Windows laptop. Coding survives as
 many losses as three copies do, on a little over half the disk, and takes more time for a file of this size. Other
-sizes are in [`docs/measurements.json`](docs/measurements.json). Times swing with whatever else the computer is doing,
-so differences of a few dozen milliseconds mean little.
+sizes are in [`docs/measurements.json`](docs/measurements.json). Times swing with whatever else the computer is doing.
+This is the middle one of three measurements. In the slowest, storing five copies took 177 ms, so small differences mean
+little.
 
 Run it on your own computer with `afterlife bench`. It takes a minute or two, and the console shows the results.
 
@@ -86,17 +94,17 @@ Run it on your own computer with `afterlife bench`. It takes a minute or two, an
 ```
 server/    the vault, the storage node and the `afterlife` command (Python, FastAPI)
 web/       the console (React, TypeScript)
-deploy/    Docker images and a test that breaks real containers
+deploy/    Docker images, HTTPS, monitoring, a Helm chart, and tests that break real containers
 samples/   the software project that the demo preserves and rebuilds
 docs/      architecture, threat model, API, operations, review, credits
 ```
 
 | Read | For |
 | --- | --- |
-| [Running it](docs/operations.md) | Docker, separate machines, backups, recovery, settings |
+| [Running it](docs/operations.md) | Docker, HTTPS, monitoring, Kubernetes, separate machines, recovery, settings |
 | [Threat model](docs/threat-model.md) | What it protects against, what it does not, and which test shows it |
 | [API](docs/api.md) | Using it from scripts |
-| [Review findings](docs/review.md) | The defects two independent reviews found, and what became of them |
+| [Review findings](docs/review.md) | The defects that five independent reviews found, and what became of them |
 | [Sources and credits](docs/references.md) | Standards, libraries and projects it learned from |
 | [Several vaults](docs/design/multi-vault.md) | A design for running more than one. Not built |
 
@@ -106,17 +114,18 @@ docs/      architecture, threat model, API, operations, review, credits
 cd server && .venv/bin/pip install -e ".[dev]" && .venv/bin/python -m pytest -n auto
 cd web && npm run check && npm test && npm run e2e
 python deploy/smoke.py           # starts the containers, stops a node, damages a disk, checks nothing is lost
+python deploy/smoke.py public    # HTTPS and monitoring, then loses the vault and recovers it with the paper key
+python deploy/smoke_cluster.py   # installs the Helm chart in a throwaway Kubernetes cluster
 ```
 
 The server tests include property-based tests of the coding and the Merkle tree, nodes killed without warning, and
-nearly every defect the reviews found. With `AFTERLIFE_TEST_POSTGRES` set to the address of a PostgreSQL server, they run on
-that instead of SQLite. The browser tests drive every screen in light and dark, check each for accessibility, and
+nearly every defect the reviews found. With `AFTERLIFE_TEST_POSTGRES` set to the address of a PostgreSQL server, they
+run on that instead of SQLite. The browser tests drive every screen in light and dark, check each for accessibility, and
 fail on any error in the console.
 
 ## Known limits
 
 - One vault process. If it stops, files are safe on the nodes but cannot be read through it until it is back.
 - Nodes hold plain originals. Anyone with access to a node's disk can read them.
-- Repeating an upload whose answer was lost makes a second asset.
 - Only Python projects can be rebuilt and run. Dependencies of other languages are recorded, not rebuilt.
 - Tested on one computer, with nodes as separate processes and as containers. Not yet across real machines.

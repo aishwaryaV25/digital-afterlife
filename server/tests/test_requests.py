@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -134,6 +135,81 @@ def test_requests_run_out_and_cannot_fill_the_vault(api):
     ask(api, "One more")
     with api.world.vault.db.read() as session:
         assert session.scalars(select(AccountRequest.name)).all() == ["One more"]
+
+
+def test_what_a_visitor_wrote_goes_after_a_while_even_if_nobody_else_asks(api):
+    ask(api, note="Please")
+    api.world.vault.settings.account_requests = False
+    api.world.vault.monitor.tick()
+    assert len(api.world.vault.requests.waiting()) == 1
+    with api.world.vault.db.write() as session:
+        session.execute(update(AccountRequest).values(created_at=stamp(datetime.now(UTC) - KEPT_FOR)))
+    api.world.vault.monitor.tick()
+    with api.world.vault.db.read() as session:
+        assert session.scalar(select(AccountRequest)) is None
+
+
+def test_two_visitors_with_the_same_name_can_be_told_apart(api):
+    root = api.person("Root", "admin")
+    receipts = [
+        api.client(origin=HOST).post("/api/requests", json={"name": "Priya Raman"}).json() for _ in range(2)
+    ]
+    assert receipts[0]["code"] != receipts[1]["code"]
+    expected = receipts[1]
+    (request,) = [r for r in root.get("/api/requests").json() if r["code"] == expected["code"]]
+    root.post(f"/api/requests/{request['id']}/approve", json={"role": "archivist"})
+    assert sign_in(api, expected["key"]).status_code == 200
+    assert sign_in(api, receipts[0]["key"]).status_code == 403
+
+
+def test_a_name_that_only_looks_like_another_is_taken(api):
+    """An accented letter can be one character, or a letter and an accent."""
+    root = api.person("Root", "admin")
+    api.person("Zo\u00eb")
+    ask(api, "Zoe\u0308")
+    path = f"/api/requests/{root.get('/api/requests').json()[0]['id']}/approve"
+    assert root.post(path, json={"role": "reader"}).status_code == 422
+    assert root.post("/api/people", json={"name": "Zoe\u0308", "role": "reader"}).status_code == 422
+    assert api.world.vault.people.by_name("Zoe\u0308").name == "Zo\u00eb"
+
+
+def test_a_key_approved_while_it_is_tried_is_not_called_unknown(api, monkeypatch):
+    root = api.person("Root", "admin")
+    key = ask(api)
+    path = f"/api/requests/{root.get('/api/requests').json()[0]['id']}/approve"
+    look = api.world.vault.requests.is_waiting
+
+    def approved_right_after(asked):
+        waiting = look(asked)
+        root.post(path, json={"role": "reader"})
+        return waiting
+
+    monkeypatch.setattr(api.world.vault.requests, "is_waiting", approved_right_after)
+    assert sign_in(api, key).status_code == 200
+
+
+def test_only_admins_hear_that_someone_asked(api):
+    heard = {}
+    people = api.world.vault.people
+    for name, role in (("Root", "admin"), ("Rae", "reader")):
+        person, key = people.add(name, role)
+        client = api.client(authorization=f"Bearer {key}")
+
+        def listen(name=name, client=client):
+            heard[name] = client.get("/api/stream").text
+
+        listening = threading.Thread(target=listen)
+        listening.start()
+        while not api.topics._listeners:
+            listening.join(0.01)
+        ask(api, f"Friend of {name}")
+        api.topics.announce("assets")
+        people.set_active(person.id, False, actor="vault")
+        api.topics.announce("nodes")
+        listening.join(10)
+        assert not listening.is_alive()
+    assert "requests" in heard["Root"]
+    assert "requests" not in heard["Rae"] and "hello" in heard["Rae"]
 
 
 def test_the_vault_keeps_no_key_and_the_ledger_no_name(api):

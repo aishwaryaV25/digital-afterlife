@@ -3,11 +3,13 @@ name: CI
 on:
   push: { branches: [main] }
   pull_request:
+  # A release runs all of this first.
+  workflow_call:
 
 permissions: { contents: read }
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 # Actions are fixed by commit, because a tag can be moved to other code.
@@ -51,7 +53,10 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with: { python-version: "3.11" }
       - run: uv sync --locked --extra dev --extra postgres
-      - run: uv run --no-sync pytest -n auto tests/test_vault.py tests/test_disasters.py tests/test_api.py tests/test_rebuilds.py
+      - run: >-
+          uv run --no-sync pytest -n auto tests/test_vault.py tests/test_disasters.py tests/test_api.py
+          tests/test_rebuilds.py tests/test_recovery.py tests/test_metrics.py
+          tests/test_storing_and_deleting.py tests/test_requests.py
         env:
           AFTERLIFE_TEST_POSTGRES: postgresql+psycopg://postgres:only-for-tests@localhost/postgres
 
@@ -80,10 +85,60 @@ jobs:
         with: { name: traces, path: web/test-results }
 
   containers:
-    name: Containers, with a node stopped for real
+    name: Containers, ${{ matrix.what }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { what: with a node stopped for real, run: deploy/smoke.py }
+          - { what: "with HTTPS, monitoring and a lost vault", run: deploy/smoke.py public }
+          - { what: in a Kubernetes cluster, run: deploy/smoke_cluster.py }
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
-      - run: python3 deploy/smoke.py
+      - run: python3 ${{ matrix.run }}
+
+  settings:
+    name: Alerts and chart
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PROMETHEUS: prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
+      HELM: alpine/helm:4.3.3@sha256:7a67b35df96f2ebc295072d4748a82853224c8ea70eed5aaddc107482d0589ba
+      KUBECONFORM: ghcr.io/yannh/kubeconform:v0.8.0@sha256:faffaf43f95aa6425306e1ab8d6fcad72acb9049158f38e574c085ea1ec0f64e
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Each alert goes off when it should, and not before
+        run: >-
+          docker run --rm -v "$PWD/deploy:/deploy:ro" -w /deploy/monitoring --entrypoint promtool
+          "$PROMETHEUS" test rules alerts.test.yaml
+      - name: The chart makes what Kubernetes understands
+        run: |
+          helm() { docker run --rm -v "$PWD/deploy/chart:/chart:ro" "$HELM" "$@"; }
+          helm lint --strict /chart
+          helm template one /chart --set ingress.enabled=true --set metrics.enabled=true \
+            --set metrics.serviceMonitor=true --set metrics.alerts=true --set metrics.dashboard=true > all.yaml
+          docker run --rm -i "$KUBECONFORM" -strict -summary -schema-location default -schema-location \
+            'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' < all.yaml
+      - name: Two releases never share a name, which could give one the disks of the other
+        run: |
+          names() { docker run --rm -v "$PWD/deploy/chart:/chart:ro" "$HELM" template "$1" /chart | sed -n 's/^  name: //p' | sort -u; }
+          long=an-archive-with-a-name-as-long-as-helm-lets-it-be-0
+          names one > one.txt
+          names "${long}1" > long.txt
+          for other in one-node-1 one--node-1 "${long}2"; do
+            names "$other" | comm -12 - one.txt | tee -a shared.txt
+            names "$other" | comm -12 - long.txt | tee -a shared.txt
+          done
+          test ! -s shared.txt
+          # Kubernetes adds to the name of a StatefulSet, and has room for 63 characters.
+          ! names "${long}1" | grep -E '.{53}'
+      - name: One vault that is gone is missed, even if another is still there
+        run: |
+          # The rules are everything under "spec", which is indented by two.
+          sed -n '/^kind: PrometheusRule/,/^---/p' all.yaml | sed -n '/^spec:/,$p' | sed '1d; /^---/d; s/^  //' > rendered.yaml
+          cp deploy/monitoring/releases.test.yaml .
+          docker run --rm -v "$PWD:/here:ro" -w /here --entrypoint promtool "$PROMETHEUS" test rules releases.test.yaml

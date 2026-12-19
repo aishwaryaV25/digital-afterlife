@@ -1,11 +1,13 @@
 # Running it
 
-Three ways, from lightest to most serious.
+From lightest to most serious. The last three can be combined: a vault in Docker or Kubernetes, with some nodes
+elsewhere.
 
 | | Needs | Good for |
 | --- | --- | --- |
 | [Demo](#the-demo) | Python 3.11 and Node 22, or Docker | Seeing what it does |
-| [Docker Compose](#docker-compose) | Docker | One computer, real use of the API and console |
+| [Docker Compose](#docker-compose) | Docker | One computer. Add [HTTPS](#open-it-to-others) and [monitoring](#watch-over-it) for real use |
+| [Kubernetes](#kubernetes) | A cluster and Helm | A cluster you already have |
 | [Separate machines](#separate-machines) | Several computers | Surviving the loss of a computer |
 
 ## The demo
@@ -32,20 +34,90 @@ computer only.
 ## Docker Compose
 
 ```sh
-cp .env.example .env                                   # and fill in both values
+cp .env.example .env                                       # and fill in both values
 docker compose build
-docker compose run --rm vault afterlife init "Your name"   # prints your access key, once
+docker compose run --rm vault afterlife init "Your name"   # prints two keys, once
 docker compose up --detach --wait
-docker compose cp vault:/data/vault-key.pem .          # back this up somewhere else, then delete it here
 ```
 
+`init` prints your **access key**, which signs you in, and a **recovery key**, which brings everything back if this
+computer is lost. Write the recovery key down and keep it somewhere else, with a copy of `.env`.
+
 The console is at <http://localhost:8400>. Its sign-in cookie needs HTTPS or `localhost`, and Safari insists on
-HTTPS even there. Before anyone else uses it, put a server that speaks HTTPS in front, such as Caddy.
+HTTPS even there.
 
 Containers run without root, with a read-only file system and no extra privileges. Nodes and database have no route
 to the internet and no port on your computer. Rebuilding archived software is off in this setup: the vault has no
 access to Docker, because whoever controls the Docker socket controls the computer. Use `afterlife rebuild` on an
 exported capsule instead.
+
+### Open it to others
+
+You need a name that points at this computer, and ports 80 and 443 open to the internet. Set `AFTERLIFE_DOMAIN` in
+`.env`, then:
+
+```sh
+docker compose -f compose.yaml -f compose.public.yaml up --detach --wait
+```
+
+If those ports are taken, `AFTERLIFE_HTTP_PORT` and `AFTERLIFE_HTTPS_PORT` choose others. Getting a certificate still
+needs one of the usual two to lead here from outside.
+
+[Caddy](https://caddyserver.com) gets a certificate, renews it, and sends plain HTTP to HTTPS. The vault itself has no
+port any more and cannot reach the internet. Keep the volume `proxy`, or each new container asks for new certificates
+until the authority refuses.
+
+### Watch over it
+
+Fill in the part about monitoring in `.env`, then add `-f compose.monitoring.yaml` to the command. It starts
+[Prometheus](https://prometheus.io), Alertmanager and [Grafana](https://grafana.com), with a dashboard at
+<http://localhost:3000>, on this computer only.
+
+![The dashboard with one node down: an alert about it, some files weakened, none unreadable](images/dashboard.png)
+
+Fifteen alerts come with it. *Critical* means that a file, or the way back to it, is in danger now. *Warning* can wait
+until morning. Each says what to do. With `AFTERLIFE_ALERT_WEBHOOK` set they are sent as JSON to that address, such
+as one that your chat or pager gave you.
+
+If the whole computer stops, so does its monitoring. Have something elsewhere check `https://your-domain/healthz`.
+
+To use a Prometheus of your own, set `AFTERLIFE_METRICS_TOKEN` and let it read `/metrics` with that as the bearer token.
+The rules and the dashboard are in [`deploy/chart/files`](../deploy/chart/files).
+
+## Kubernetes
+
+The [Helm](https://helm.sh) chart in [`deploy/chart`](../deploy/chart) runs one vault and five nodes, each node with
+its own disk and its own secret. Put both images where your cluster can fetch them. Then, with your own values:
+
+```yaml
+# my-values.yaml
+images: { vault: registry.example.org/afterlife-vault, node: registry.example.org/afterlife-node }
+ingress: { enabled: true, className: traefik, host: vault.example.org, tlsSecret: vault-tls }
+```
+
+```sh
+helm upgrade --install afterlife deploy/chart -n afterlife --create-namespace -f my-values.yaml --set paused=true
+kubectl -n afterlife exec -it afterlife-0 -- afterlife init "Your name"    # prints two keys, once
+helm upgrade --install afterlife deploy/chart -n afterlife -f my-values.yaml
+```
+
+`paused=true` starts the vault's container without the vault. Use it for every command that needs the vault stopped.
+All settings are explained in [`values.yaml`](../deploy/chart/values.yaml). What matters most:
+
+- **Zones.** Copies go to different zones, but the chart cannot know where your computers are. Give each node a
+  `nodeSelector`, or its zone is only a name. One cluster is still one place, so run some nodes elsewhere.
+- **Secrets.** The chart makes them at the first install and never changes them. Keep a copy with your recovery key.
+  Argo CD, and anything else that only renders the chart, would make new ones each time. Make them yourself there, and
+  name them in `nodeSecrets` and, if you use metrics, `metrics.tokenSecret`.
+- **Several vaults** in one cluster work, each as a release with a name of its own. Alerts tell them apart. The node
+  `node-1` of the release `archive` is called `archive--node-1`.
+- **Network.** Nodes may answer the vault and nothing else. The vault may reach its nodes and nothing else. If you use
+  PostgreSQL or have nodes elsewhere, allow the way there in `networkPolicy.egress`. Your cluster's network has to
+  enforce policies, which not every one does.
+- **Uninstalling** leaves the disks of the vault and the nodes, and the nodes' secrets.
+
+Everything here was tested on k3s in one container, by [`smoke_cluster.py`](../deploy/smoke_cluster.py), and not yet on
+a cluster with more than one computer.
 
 ## Separate machines
 
@@ -62,7 +134,9 @@ Then list them for the vault, with a zone for each place that could fail as a wh
 AFTERLIFE_NODES='[{"name": "node-1", "zone": "office", "url": "https://node-1.example.org", "secret": "..."}, ...]'
 ```
 
-Give every node a different secret. The Docker setup above shares one, and keeps its nodes on separate networks instead.
+Give every node a different secret. With `"secret_env": "NODE_1_SECRET"` in place of `"secret"`, the vault takes it from
+the variable of that name, so the list itself holds no secrets. The Docker setup above shares one, and keeps its nodes
+on separate networks instead.
 
 Traffic between vault and nodes is plain HTTP with a secret in the header. Across an open network, put it behind
 HTTPS or inside a private network such as WireGuard. This setup has not been tested across real machines, only
@@ -77,28 +151,54 @@ Each of these needs the vault stopped, because only one process may own the cata
 | `afterlife check` | Checks every copy on every node, repairs what it can. Fails if anything is unreadable, or if a copy could not be asked about |
 | `afterlife check-ledger` | Compares the whole history with what the nodes witnessed |
 | `afterlife new-key NAME` | Replaces a lost access key |
-| `afterlife resurrect NAME` | Rebuilds a lost catalogue from the nodes |
+| `afterlife recovery-key` | Makes a new recovery key. The old one works until you say that you have the new one, when asked or later with `--confirm` |
+| `afterlife recover` | Brings back a lost vault with the recovery key |
+| `afterlife resurrect NAME` | Rebuilds a lost catalogue without a recovery key |
 
 In Docker: `docker compose stop vault`, then `docker compose run --rm vault afterlife check`, then
 `docker compose start vault`. The running vault does the first two itself, and an admin can press the same buttons in
-the console.
+the console. The recovery key can be replaced there too. Wherever it is done, the old key goes on working until
+somebody confirms having the new one. If nobody can be asked, as in a script, or if the question was missed, type the
+new key into `afterlife recovery-key --confirm` or into *Try my recovery key* on the page *Nodes*.
 
-### What to back up
+### Backups
 
-`vault-key.pem`. With it and three of the five nodes, everything can be rebuilt except accounts, who a file was
-shared with, and results of rebuilds. Backing up the database as well saves those.
+There is no backup to schedule. Nodes already hold every file and the whole history. What they lack, the people and the
+vault's signing key, is in a small **recovery kit**. The vault puts an encrypted copy on every node whenever something
+about the people changes, and every hour reads it back from each of them. Only your recovery key opens it.
 
-### If the database is lost
+Keep two things away from the vault:
 
-1. Start with an empty database and an empty data folder.
-2. Put the backup of `vault-key.pem` in the data folder. In Docker: `docker compose create vault`, then
-   `docker compose cp vault-key.pem vault:/data/vault-key.pem`.
-3. Run `afterlife resurrect "Your name"`. It prints what it found and a new access key.
-4. Start the vault. Add people again and share again.
+1. The **recovery key**. On *Nodes*, *Try my recovery key* tells you whether the one on your paper works, without
+   sending it anywhere. Try it once a year.
+2. The **secrets of the nodes** (`.env`, or the Secret in Kubernetes). The nodes answer to nothing else.
+
+### If the vault is lost
+
+Make sure that the old vault is really off and stays off. Two vaults with the same key would write two histories, and
+the old one may still be deleting something that the new one relies on.
+
+1. Set up a vault on another computer with the same `AFTERLIFE_NAME`, the same `AFTERLIFE_NODES`, an empty database and
+   an empty data folder.
+2. Before starting it, run `afterlife recover` and type the recovery key, which does not show on the screen. In Docker:
+   `docker compose run --rm vault afterlife recover`. In Kubernetes: with `paused=true`, as above.
+3. Start the vault.
+
+Everyone signs in with the key they had, and sees what they saw. Only sessions, the results of rebuilds and unanswered
+requests for an account are gone. Whoever got a new access key in the last moments before the loss may need another. The
+command names them, and so does the *People* page. Somebody who was added or approved in those moments has to be added
+again. If no admin has a key that still works, the command prints one. Should it get lost, `afterlife new-key NAME`
+makes another.
+
+Do not run `afterlife init` on these nodes. It refuses anyway, because a new vault needs nodes of its own.
 
 It stops, and changes nothing, if too few nodes answer to be sure that the newest entries are among them. Nodes that
-were exchanged count as well, so list any that still exist. If some versions could not be found, they are added when
-the nodes that hold them are back, and deletions that might affect them wait until then.
+were exchanged count as well, so list any that still exist. If some versions could not be found, the console says so
+and an alert goes off. They are added when the nodes that hold them are back, and deletions that might affect them wait
+until then.
+
+**Without a recovery key**, a copy of `vault-key.pem` from the old data folder also works. Put it in the new data folder
+and run `afterlife resurrect "Your name"`. All files come back as yours. Add people and share again.
 
 ### If a node is lost
 
@@ -120,13 +220,28 @@ runs anything:
 afterlife rebuild capsule.zip --vault-key "vault.afterlife.local+..."
 ```
 
+## Releases
+
+Pushing a tag such as `v1.2.0` starts [`release.yml`](../.github/workflows/release.yml). It repeats all checks, builds
+the images for Intel and ARM, and puts them with the chart into the packages of your GitHub repository. An image gets
+its version number only after both kinds were searched for serious holes that an update would close. It leaves a draft
+release for you to publish. Each part comes with a signed statement of which commit and workflow made it. To check one:
+
+```sh
+gh attestation verify oci://ghcr.io/OWNER/REPOSITORY/vault:1.2.0 --repo OWNER/REPOSITORY
+```
+
+This project has not been on GitHub yet. The workflows have been checked by an analyser, and the steps that build, search
+and name an image were tried on a local registry, but the workflows themselves have never run. The images for ARM have
+never been started.
+
 ## Settings
 
 Set as environment variables. A list or an object is written as JSON.
 
 | Vault | Default | |
 | --- | --- | --- |
-| `AFTERLIFE_NODES` | required | Names, addresses, zones and secrets of the nodes |
+| `AFTERLIFE_NODES` | required | Names, addresses, zones and secrets of the nodes, as under [Separate machines](#separate-machines) |
 | `AFTERLIFE_DATA` | `data/vault` | The vault's key and scratch space |
 | `AFTERLIFE_DATABASE_URL` | SQLite in the data folder | `postgresql+psycopg://user:password@host/name` |
 | `AFTERLIFE_NAME` | `vault.afterlife.local` | Name in signatures. Do not change it later |
@@ -135,6 +250,7 @@ Set as environment variables. A list or an object is written as JSON.
 | `AFTERLIFE_TICK_SECONDS` | 15 | How often the monitor wakes |
 | `AFTERLIFE_AUDIT_EVERY_SECONDS` | 300 | How often each copy is checked |
 | `AFTERLIFE_RELOCATE_AFTER_SECONDS` | 900 | How long a node may be away before its pieces move |
+| `AFTERLIFE_METRICS_TOKEN` | none | At least 24 characters. Whoever sends it may read `/metrics`. Without it there are none |
 | `AFTERLIFE_REBUILDS` | `off` | `docker` lets owners rebuild software. [Read this first](threat-model.md#running-archived-software) |
 | `AFTERLIFE_TRUSTED_REBUILDS` | none | SHA-256 digests that may run without a container |
 | `AFTERLIFE_SESSION_HOURS` | 12 | How long a browser stays signed in |

@@ -1,0 +1,138 @@
+# promtool test rules alerts.test.yaml
+
+rule_files: [../chart/files/alerts.yaml]
+evaluation_interval: 1m
+
+tests:
+  - name: A healthy vault is quiet for a day
+    interval: 1m
+    input_series: &healthy
+      - { series: 'up{job="vault", instance="v"}', values: "1x1440" }
+      - { series: 'afterlife_files{instance="v", state="safe"}', values: "40x1440" }
+      - { series: 'afterlife_files{instance="v", state="weakened"}', values: "0x1440" }
+      - { series: 'afterlife_files{instance="v", state="unreadable"}', values: "0x1440" }
+      - { series: 'afterlife_versions_missing{instance="v"}', values: "0x1440" }
+      - { series: 'afterlife_spare_copies{instance="v"}', values: "2x1440" }
+      - { series: 'afterlife_copies_damaged_total{instance="v"}', values: "0+1x10 10x1430" }
+      - { series: 'afterlife_node_up{instance="v", node="node-1", zone="a"}', values: "1x1440" }
+      - { series: 'afterlife_node_distrusted{instance="v", node="node-1", zone="a"}', values: "0x1440" }
+      - { series: 'afterlife_node_disk_free_bytes{instance="v", node="node-1", zone="a"}', values: "50x1440" }
+      - { series: 'afterlife_node_disk_total_bytes{instance="v", node="node-1", zone="a"}', values: "100x1440" }
+      - { series: 'afterlife_round_timestamp_seconds{instance="v"}', values: "0+60x1440" }
+      - { series: 'afterlife_oldest_check_timestamp_seconds{instance="v"}', values: "0+60x1440" }
+      - { series: 'afterlife_check_interval_seconds{instance="v"}', values: "300x1440" }
+      - { series: 'afterlife_http_answer_seconds_count{instance="v", status="2xx"}', values: "0+60x1440" }
+      - { series: 'afterlife_http_answer_seconds_count{instance="v", status="5xx"}', values: "0+1x1440" }
+      - { series: 'afterlife_ledger_entries{instance="v"}', values: "0+1x1440" }
+      - { series: 'afterlife_ledger_witnessed_entries{instance="v"}', values: "0+1x1440" }
+      - { series: 'afterlife_recovery_key{instance="v"}', values: "1x1440" }
+      # Confirmed once an hour.
+      - { series: 'afterlife_recovery_kit_confirmed_timestamp_seconds{instance="v"}', values: "0x60 3600x60 7200x60 10800x60 14400x60" }
+    promql_expr_test:
+      - { expr: 'count(ALERTS) or vector(0)', eval_time: 4h, exp_samples: [{ labels: "{}", value: 0 }] }
+      - { expr: 'count(ALERTS{alertname!="RecoveryKitNotKept"}) or vector(0)', eval_time: 1d, exp_samples: [{ labels: "{}", value: 0 }] }
+
+  - name: Files in danger
+    interval: 1m
+    input_series:
+      - { series: 'up{job="vault", instance="v"}', values: "1x120" }
+      - { series: 'afterlife_round_timestamp_seconds{instance="v"}', values: "0+60x120" }
+      - { series: 'afterlife_files{instance="v", state="unreadable"}', values: "0x9 3x120" }
+      - { series: 'afterlife_files{instance="v", state="weakened"}', values: "0x9 2x120" }
+      - { series: 'afterlife_versions_missing{instance="v"}', values: "0x9 1x120" }
+      - { series: 'afterlife_spare_copies{instance="v"}', values: "2x9 0x120" }
+      - { series: 'afterlife_copies_damaged_total{instance="v"}', values: "0x9 0+1x120" }
+    alert_rule_test:
+      - { alertname: FileUnreadable, eval_time: 9m, exp_alerts: [] }
+      - alertname: FileUnreadable
+        eval_time: 12m
+        exp_alerts:
+          - exp_labels: { severity: critical, instance: v, state: unreadable }
+            exp_annotations:
+              summary: "3 files cannot be read"
+              action: "Bring back the nodes that are down. The Map page shows which files are affected and which nodes hold them."
+      - { alertname: NothingToSpare, eval_time: 20m, exp_alerts: [] }
+      - alertname: NothingToSpare
+        eval_time: 30m
+        exp_alerts:
+          - exp_labels: { severity: critical, instance: v }
+            exp_annotations:
+              summary: "The next loss could take a file"
+              action: "At least one file has only just enough copies left. Bring back a node, or add one so that the vault can make new copies."
+    promql_expr_test:
+      - expr: 'count by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 2h
+        exp_samples:
+          - { labels: '{alertname="FileUnreadable"}', value: 1 }
+          - { labels: '{alertname="FilesNotFound"}', value: 1 }
+          - { labels: '{alertname="NothingToSpare"}', value: 1 }
+          - { labels: '{alertname="CopiesNotRepaired"}', value: 1 }
+          - { labels: '{alertname="DamageKeepsComing"}', value: 1 }
+
+  - name: The vault disappears
+    interval: 1m
+    input_series:
+      - { series: 'up{job="vault", instance="v"}', values: "1x5 0x20" }
+    promql_expr_test:
+      - { expr: 'count(ALERTS{alertname="VaultDown", alertstate="firing"}) or vector(0)', eval_time: 5m, exp_samples: [{ labels: "{}", value: 0 }] }
+      - { expr: 'ALERTS{alertname="VaultDown", alertstate="firing"}', eval_time: 10m, exp_samples: [{ labels: 'ALERTS{alertname="VaultDown", alertstate="firing", instance="v", job="vault", severity="critical"}', value: 1 }] }
+
+  - name: The vault was never there
+    interval: 1m
+    input_series: []
+    promql_expr_test:
+      - { expr: 'ALERTS{alertname="VaultDown", alertstate="firing"}', eval_time: 10m, exp_samples: [{ labels: 'ALERTS{alertname="VaultDown", alertstate="firing", job="vault", severity="critical"}', value: 1 }] }
+
+  - name: The machinery has trouble
+    interval: 1m
+    input_series:
+      - { series: 'up{job="vault", instance="v"}', values: "1x240" }
+      - { series: 'afterlife_node_up{instance="v", node="node-1", zone="a"}', values: "0x240" }
+      - { series: 'afterlife_node_distrusted{instance="v", node="node-2", zone="a"}', values: "1x240" }
+      - { series: 'afterlife_node_disk_free_bytes{instance="v", node="node-3", zone="b"}', values: "5x240" }
+      - { series: 'afterlife_node_disk_total_bytes{instance="v", node="node-3", zone="b"}', values: "100x240" }
+      # The round of the first minute was the last one.
+      - { series: 'afterlife_round_timestamp_seconds{instance="v"}', values: "60x240" }
+      - { series: 'afterlife_oldest_check_timestamp_seconds{instance="v"}', values: "60x240" }
+      - { series: 'afterlife_check_interval_seconds{instance="v"}', values: "300x240" }
+      - { series: 'afterlife_http_answer_seconds_count{instance="v", status="2xx"}', values: "0+60x240" }
+      - { series: 'afterlife_http_answer_seconds_count{instance="v", status="5xx"}', values: "0+6x240" }
+      - { series: 'afterlife_ledger_entries{instance="v"}', values: "12x240" }
+      - { series: 'afterlife_ledger_witnessed_entries{instance="v"}', values: "10x240" }
+      - { series: 'afterlife_recovery_key{instance="v"}', values: "0x240" }
+    promql_expr_test:
+      - { expr: 'count(ALERTS{alertname="NodeDown", alertstate="firing"}) or vector(0)', eval_time: 4m, exp_samples: [{ labels: "{}", value: 0 }] }
+      - expr: 'count by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 2h
+        exp_samples:
+          - { labels: '{alertname="NodeDown"}', value: 1 }
+          - { labels: '{alertname="NodeNotTrusted"}', value: 1 }
+          - { labels: '{alertname="DiskNearlyFull"}', value: 1 }
+          - { labels: '{alertname="ChecksStopped"}', value: 1 }
+          - { labels: '{alertname="ChecksTooSlow"}', value: 1 }
+          - { labels: '{alertname="ErrorsForUsers"}', value: 1 }
+          - { labels: '{alertname="HistoryNotWitnessed"}', value: 1 }
+          - { labels: '{alertname="NoRecoveryKey"}', value: 1 }
+
+  - name: A monitor that never finishes its first round, and a kit that no node takes
+    interval: 1m
+    input_series:
+      - { series: 'up{job="vault", instance="v"}', values: "1x240" }
+      - { series: 'afterlife_recovery_key{instance="v"}', values: "1x240" }
+    promql_expr_test:
+      - expr: 'count by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 1h
+        exp_samples:
+          - { labels: '{alertname="ChecksStopped"}', value: 1 }
+          - { labels: '{alertname="RecoveryKitNotKept"}', value: 1 }
+
+  - name: The kit was confirmed long ago
+    interval: 1m
+    input_series:
+      - { series: 'up{job="vault", instance="v"}', values: "1x300" }
+      - { series: 'afterlife_round_timestamp_seconds{instance="v"}', values: "0+60x300" }
+      - { series: 'afterlife_recovery_key{instance="v"}', values: "1x300" }
+      - { series: 'afterlife_recovery_kit_confirmed_timestamp_seconds{instance="v"}', values: "0x300" }
+    promql_expr_test:
+      - { expr: 'count(ALERTS{alertname="RecoveryKitNotKept", alertstate="firing"}) or vector(0)', eval_time: 3h, exp_samples: [{ labels: "{}", value: 0 }] }
+      - { expr: 'count(ALERTS{alertname="RecoveryKitNotKept", alertstate="firing"})', eval_time: 4h, exp_samples: [{ labels: "{}", value: 1 }] }

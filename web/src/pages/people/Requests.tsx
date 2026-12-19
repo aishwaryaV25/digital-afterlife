@@ -21,7 +21,7 @@ export function Requests({ roles }: { roles: Roles }) {
     onError: complain,
     onSettled: () => {
       setDeclining(null);
-      refresh("people");
+      refresh("requests");
     },
   });
 
@@ -40,7 +40,7 @@ export function Requests({ roles }: { roles: Roles }) {
               <strong>{request.name}</strong>
               {request.note && <p>{request.note}</p>}
               <span className="quiet small">
-                Asked <Ago at={request.created_at} />
+                Asked <Ago at={request.created_at} />. Code <span className="mono">{request.code}</span>
               </span>
             </div>
             <div className="actions">
@@ -83,7 +83,7 @@ function ApproveDialog({ request, roles, onClose }: ApproveProps) {
       onClose();
       tell(`${name} can sign in now`);
     },
-    onSettled: () => refresh("people"),
+    onSettled: () => refresh("people", "requests"),
   });
 
   function submit(event: SyntheticEvent<HTMLFormElement>) {
@@ -107,7 +107,10 @@ function ApproveDialog({ request, roles, onClose }: ApproveProps) {
         <Dialog.Backdrop className="scrim" />
         <Dialog.Popup className="dialog">
           <Dialog.Title>Approve this request</Dialog.Title>
-          <Dialog.Description>The key they already have starts working at once.</Dialog.Description>
+          <Dialog.Description>
+            The key they already have starts working at once. Anyone can give any name, so check with them that their
+            code is <strong className="mono">{request?.code}</strong>.
+          </Dialog.Description>
           <form onSubmit={submit} className="stack">
             <div className="field">
               <label htmlFor="approve-name">Name</label>

@@ -364,12 +364,12 @@ def test_what_is_withdrawn_during_a_recovery_stays_withdrawn(world, monkeypatch)
     for name in world.names[3:]:
         world.fault(name, "online")
 
-    class Slow(resurrect_module._Findings):
+    class Slow(resurrect_module.Findings):
         def __init__(self, *args):
             super().__init__(*args)
             vault.archive.withdraw(owner, asset_id)
 
-    monkeypatch.setattr(resurrect_module, "_Findings", Slow)
+    monkeypatch.setattr(resurrect_module, "Findings", Slow)
     resurrect_module.finish(vault)
     with vault.db.read() as session:
         assert {session.get(Version, (asset_id, number)).object_id for number in (1, 2)} == {None}

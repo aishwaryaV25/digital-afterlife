@@ -14,9 +14,30 @@ test.describe("a visitor", () => {
     await page.getByRole("link", { name: "What it survives" }).click();
     await expect(page.getByRole("heading", { name: "How much it can lose" })).toBeInViewport();
     await page.getByRole("button", { name: "Open the demonstration" }).first().click();
-    await expect(page.getByRole("button", { name: "Preserve a file" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Preserve files" })).toBeVisible();
     await page.goto("/welcome");
     await expect(page.getByRole("link", { name: "Go to the vault" }).first()).toBeVisible();
+  });
+
+  test("who signed out in another tab does not see the files flash by", async ({ page, baseURL }) => {
+    await page.goto("/welcome");
+    await page.getByRole("button", { name: "Open the demonstration" }).first().click();
+    await expect(page.getByRole("link", { name: "Harbour website, opening animation" })).toBeVisible();
+    await page.goBack();
+    const back = page.getByRole("link", { name: "Go to the vault" }).first();
+    await expect(back).toBeVisible();
+    await page.request.delete("/api/session", { headers: { origin: baseURL! } });
+    await page.evaluate(() => {
+      const seen = window as unknown as { files: boolean };
+      seen.files = false;
+      new MutationObserver(() => {
+        seen.files ||= document.body.innerText.includes("Harbour website");
+      }).observe(document.body, { childList: true, subtree: true });
+    });
+    await back.click();
+    await expect(page.getByRole("button", { name: "Open the demonstration" }).first()).toBeVisible();
+    // Still the same page, so it is not just that the observer is gone.
+    expect(await page.evaluate(() => (window as unknown as { files?: boolean }).files)).toBe(false);
   });
 
   test("can damage copies, and only losing all of them loses the text", async ({ page }) => {
@@ -75,6 +96,7 @@ test("a visitor asks for an account, an admin approves, and the key starts to wo
   const outside = await browser.newContext(NOBODY);
   const visitor = await outside.newPage();
   const name = `Visitor ${Date.now()}`;
+  let code = "";
 
   async function ask(as: string) {
     await visitor.goto("/join");
@@ -85,6 +107,7 @@ test("a visitor asks for an account, an admin approves, and the key starts to wo
     await visitor.getByRole("button", { name: "Send request" }).click();
     const key = await visitor.getByLabel("Your access key").inputValue();
     expect(key).toMatch(/^dap_/);
+    code = await visitor.locator("strong.mono").innerText();
     return key;
   }
   async function signIn(key: string) {
@@ -104,7 +127,9 @@ test("a visitor asks for an account, an admin approves, and the key starts to wo
   await expect(waiting).toContainText("<b>harbour</b>");
   await page.emulateMedia({ reducedMotion: "reduce" });
   await accessible(page);
+  await expect(waiting).toContainText(code);
   await page.getByRole("button", { name: `Approve ${name}` }).click();
+  await expect(page.getByRole("dialog")).toContainText(code);
   await accessible(page);
   await page.getByRole("radio", { name: /Archivist/ }).check();
   await page.getByRole("button", { name: "Approve", exact: true }).click();
@@ -112,7 +137,7 @@ test("a visitor asks for an account, an admin approves, and the key starts to wo
   await expect(page.locator(".table")).toContainText(name);
 
   await signIn(key);
-  await expect(visitor.getByRole("button", { name: "Preserve a file" })).toBeVisible();
+  await expect(visitor.getByRole("button", { name: "Preserve files" })).toBeVisible();
   await visitor.getByRole("button", { name }).click();
   await visitor.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(visitor).toHaveURL(/sign-in/);

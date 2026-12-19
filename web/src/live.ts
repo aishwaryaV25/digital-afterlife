@@ -14,7 +14,9 @@ import type {
   NodeInfo,
   Overview,
   Person,
+  Placement,
   Rebuild,
+  Recovery,
   SealedEvent,
   Trust,
 } from "./api";
@@ -49,6 +51,8 @@ export const me = queryOptions({
 
 export const overview = queryOptions({ queryKey: ["overview"], queryFn: () => get<Overview>("/overview") });
 export const nodes = queryOptions({ queryKey: ["nodes"], queryFn: () => get<NodeInfo[]>("/nodes") });
+export const placement = queryOptions({ queryKey: ["placement"], queryFn: () => get<Placement>("/placement") });
+export const recovery = queryOptions({ queryKey: ["recovery"], queryFn: () => get<Recovery>("/recovery") });
 export const people = queryOptions({ queryKey: ["people"], queryFn: () => get<Person[]>("/people") });
 export const requests = queryOptions({ queryKey: ["requests"], queryFn: () => get<AccountRequest[]>("/requests") });
 export const trust = queryOptions({ queryKey: ["ledger", "trust"], queryFn: () => get<Trust>("/ledger/checkpoint") });
@@ -106,14 +110,16 @@ export function useMe(): Me {
   return data;
 }
 
-const ABOUT_ASSETS = ["assets", "asset", "history", "overview", "ledger"];
+const ABOUT_ASSETS = ["assets", "asset", "history", "overview", "ledger", "placement"];
 const STALE: Record<string, string[]> = {
-  hello: [...ABOUT_ASSETS, "nodes", "rebuilds", "people", "requests"],
-  people: ["people", "requests"],
+  hello: [...ABOUT_ASSETS, "nodes", "rebuilds", "recovery", "people", "requests"],
+  people: ["people"],
+  requests: ["requests"],
   rebuilds: ["rebuilds", "history", "ledger"],
   assets: ABOUT_ASSETS,
-  nodes: ["nodes", "overview", "assets", "asset", "ledger"],
+  nodes: ["nodes", "overview", "assets", "asset", "ledger", "placement"],
   monitor: [...ABOUT_ASSETS, "nodes"],
+  recovery: ["recovery", "ledger"],
 };
 
 export function refresh(...topics: string[]): void {
@@ -129,6 +135,19 @@ async function samePerson(): Promise<void> {
     error instanceof ApiError && error.status === 401 ? null : undefined,
   );
   if (before && now !== undefined && now?.id !== before.id) location.reload();
+}
+
+/**
+ * For whoever comes in from a page outside. Nothing is followed out there, so they may have signed out since, or
+ * someone else in. What was loaded for another person goes.
+ */
+export async function whoComesIn(): Promise<Me | null> {
+  const before = queries.getQueryData(me.queryKey);
+  const now = await queries.fetchQuery({ ...me, staleTime: 0 });
+  if (before && now?.id !== before.id) {
+    queries.removeQueries({ predicate: ({ queryKey: [kind] }) => kind !== "me" && kind !== "about" });
+  }
+  return now;
 }
 
 /** Follow the vault's announcements while signed in. The browser reconnects by itself, unless it is turned away. */
