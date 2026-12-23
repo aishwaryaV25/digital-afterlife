@@ -4,18 +4,19 @@ import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
 import type { Listed, Overview } from "../api";
-import { count, date, every, bytes as inBytes, many, sentence } from "../lib/format";
+import { count, date, every, bytes as inBytes, many, plainFormat } from "../lib/format";
 import { assets, overview, PAGE, useMe } from "../live";
 import { Ago, Bones, Button, Copies, Failure, Heading } from "../ui/kit";
+import { Guide } from "../ui/Guide";
 import { Missing } from "../ui/Missing";
 import { ask } from "../uploads";
 
 function headline({ assets: total, states }: Overview): string {
   if (total === 0) return "Nothing is kept here yet";
   const trouble = states.weakened + states.unreadable;
-  if (trouble === 0) return total === 1 ? "Your one asset is safe" : `All ${count(total)} assets are safe`;
-  if (states.unreadable) return `${many(states.unreadable, "asset")} cannot be read right now`;
-  return `${count(trouble)} of ${many(total, "asset")} ${trouble === 1 ? "needs" : "need"} repair`;
+  if (trouble === 0) return total === 1 ? "Your one file is safe" : `All ${count(total)} files are safe`;
+  if (states.unreadable) return `${many(states.unreadable, "file")} cannot be read right now`;
+  return `${count(trouble)} of ${many(total, "file")} ${trouble === 1 ? "needs" : "need"} repair`;
 }
 
 function LastRound({ data }: { data: Overview }) {
@@ -58,26 +59,27 @@ export function VaultPage() {
     <div className="page">
       <div className="page-head">
         <div>
-          <Heading title={summary.data ? headline(summary.data) : "Vault"} />
+          <Heading title={summary.data ? headline(summary.data) : "Files"} />
           {summary.data && <LastRound data={summary.data} />}
         </div>
         {person.role !== "reader" && (
           <Button look="primary" onClick={() => ask(true)}>
             <PlusIcon weight="bold" aria-hidden />
-            Preserve files
+            Add files
           </Button>
         )}
       </div>
 
       {summary.data && summary.data.missing > 0 && <Missing versions={summary.data.missing} />}
+      {!q && !withdrawn && page === 0 && <Guide first={data?.items[0]} />}
       <search className="toolbar">
         <label className="search">
-          <span className="hidden">Search the vault</span>
+          <span className="hidden">Search the files</span>
           <MagnifyingGlassIcon size={18} aria-hidden />
           <input
             className="input"
             type="search"
-            placeholder="Title, file name, format or fingerprint"
+            placeholder="Search by title or file name"
             value={text}
             onChange={(event) => setText(event.target.value)}
           />
@@ -90,7 +92,7 @@ export function VaultPage() {
               void navigate({ search: { q: q || undefined, withdrawn: event.target.checked || undefined } })
             }
           />
-          Show withdrawn
+          Show deleted files
         </label>
       </search>
 
@@ -133,13 +135,13 @@ function AssetTable({ items, dim }: { items: Listed[]; dim: boolean }) {
     <table className="table assets" aria-busy={dim}>
       <thead>
         <tr>
-          <th scope="col">Asset</th>
-          <th scope="col">Format</th>
+          <th scope="col">File</th>
+          <th scope="col">Kind</th>
           <th scope="col" className="number">
             Size
           </th>
-          <th scope="col">Intact</th>
-          <th scope="col">Preserved</th>
+          <th scope="col">Good copies</th>
+          <th scope="col">Added</th>
         </tr>
       </thead>
       <tbody>
@@ -155,9 +157,9 @@ function AssetTable({ items, dim }: { items: Listed[]; dim: boolean }) {
               </span>
             </td>
             <td>
-              {item.withdrawn_at ? "" : item.latest.format}
+              {item.withdrawn_at ? "" : plainFormat(item.latest.format)}
               {!item.withdrawn_at && item.latest.risk && item.latest.risk !== "low" && (
-                <span className={`risk ${item.latest.risk}`}>{sentence(item.latest.risk)} format risk</span>
+                <span className={`risk ${item.latest.risk}`}>{item.latest.risk === "high" ? "Hard to open in future" : "May be hard to open later"}</span>
               )}
             </td>
             <td className="number">{inBytes(item.latest.size)}</td>
@@ -173,13 +175,13 @@ function AssetTable({ items, dim }: { items: Listed[]; dim: boolean }) {
 }
 
 function Nothing({ searching, withdrawn, canAdd }: { searching: boolean; withdrawn: boolean; canAdd: boolean }) {
-  if (searching) return <p className="empty">No asset matches. Try fewer words, or part of the file name.</p>;
-  if (withdrawn) return <p className="empty">Nothing has been withdrawn.</p>;
+  if (searching) return <p className="empty">No file matches. Try fewer words, or part of the file name.</p>;
+  if (withdrawn) return <p className="empty">Nothing has been deleted.</p>;
   return (
     <p className="empty">
       {canAdd
-        ? "Choose Preserve files, or drop some anywhere on this page. You will see where each copy lands."
-        : "When someone shares an asset with you, it will appear here."}
+        ? "Choose Add files, or drop some anywhere on this page. You will see where each copy lands."
+        : "When someone shares a file with you, it will appear here."}
     </p>
   );
 }

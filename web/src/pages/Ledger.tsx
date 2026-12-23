@@ -7,8 +7,8 @@ import { get, type InclusionProof, type LedgerEvent, post, type Recheck, type Se
 import { describe } from "../lib/events";
 import { count, dateTime, list, many } from "../lib/format";
 import { verifyInclusion } from "../lib/proof";
-import { forget, type Judgement, judge } from "../lib/trust";
-import { ledger, queries, trust, useMe } from "../live";
+import { forget, type Judgement, judge, recall } from "../lib/trust";
+import { about, ledger, queries, trust, useMe } from "../live";
 import { Bones, Button, Code, Failure, Heading, Notice, StateMark } from "../ui/kit";
 import { complain } from "../ui/toast";
 
@@ -16,7 +16,7 @@ const prove = (since: number) => get<{ proof: string[]; checkpoint: string }>(`/
 
 function headline(judgement: Judgement | undefined, size: number | undefined): string {
   if (judgement?.verdict === "bad") return "This history does not check out";
-  if (size === undefined) return "Ledger";
+  if (size === undefined) return "History";
   if (!judgement || judgement.verdict === "none") return many(size, "entry", "entries");
   const signed = many(judgement.checkpoint.size, "entry", "entries");
   if (judgement.verdict === "first") return `${signed}, signed by ${judgement.signers.length} nodes`;
@@ -28,10 +28,15 @@ export function LedgerPage() {
   const [before, setBefore] = useState<number | null>(null);
   const { data, error, refetch, isPlaceholderData } = useQuery(ledger(before));
   const known = useQuery(trust);
+  const published = useQuery(about).data;
   const judged = useQuery({
     queryKey: ["ledger", "judgement", known.data],
-    queryFn: () => judge(known.data!, prove),
-    enabled: Boolean(known.data),
+    queryFn: () => {
+      // The public demonstration is made anew, with a new key, each time it is published. That is no alarm.
+      if (published?.demo_read_only && recall()?.vaultKey !== known.data!.vault_key) forget();
+      return judge(known.data!, prove);
+    },
+    enabled: Boolean(known.data && published),
     staleTime: Number.POSITIVE_INFINITY,
     retry: false,
   });
@@ -44,8 +49,8 @@ export function LedgerPage() {
         <div>
           <Heading title={headline(judged.data, data?.size)} />
           <p className="quiet">
-            Every event is written once and chained to the one before. Most of the nodes must sign each new state, and
-            none of them will sign one that changes the past.
+            Everything that happens to a file is written down here, and nobody can quietly change it later. The storage
+            nodes sign this history, and none of them will sign one that changes the past.
           </p>
         </div>
         {person.role === "admin" && <RecheckButton />}
@@ -60,9 +65,13 @@ export function LedgerPage() {
       ) : (
         <section aria-label="Entries" aria-busy={isPlaceholderData}>
           <ol className="ledger">
-            {entries.map((entry) => (
-              <Entry key={entry.seq} entry={entry} judgement={judged.data} />
-            ))}
+            {inRuns(entries).map((run) =>
+              run.length > 1 ? (
+                <Private key={run[0]!.seq} run={run} judgement={judged.data} />
+              ) : (
+                <Entry key={run[0]!.seq} entry={run[0]!} judgement={judged.data} />
+              ),
+            )}
           </ol>
           <nav className="pager" aria-label="Pages">
             <Button disabled={before === null} onClick={() => setBefore(null)}>
@@ -123,11 +132,11 @@ function Verdict({ judgement, vaultKey }: { judgement: Judgement; vaultKey: stri
         </p>
         <p className="quiet small">
           Signed by the vault and {list(signers)}, up to entry {count(checkpoint.size - 1)}. The checking code comes from
-          this vault too, so for evidence that does not depend on it, export a capsule.
+          this vault too, so for evidence that does not depend on it, export a file as one zip.
         </p>
         <details className="more small">
           <summary>The vault's key</summary>
-          <p className="quiet">Give this to people who receive a capsule from you, so that they can check whose it is.</p>
+          <p className="quiet">Give this to people who receive such a zip from you, so that they can check whose it is.</p>
           <Code label="The vault's key">{vaultKey}</Code>
         </details>
       </div>
@@ -138,6 +147,43 @@ function Verdict({ judgement, vaultKey }: { judgement: Judgement; vaultKey: stri
 interface EntryProps {
   entry: LedgerEvent | SealedEvent;
   judgement: Judgement | undefined;
+}
+
+type AnyEntry = LedgerEvent | SealedEvent;
+
+/** Private entries that follow each other go together, so that they do not bury the rest. */
+function inRuns(entries: AnyEntry[]): AnyEntry[][] {
+  const runs: AnyEntry[][] = [];
+  for (const entry of entries) {
+    const last = runs.at(-1);
+    if (last && entry.entry === null && last[0]!.entry === null) last.push(entry);
+    else runs.push([entry]);
+  }
+  return runs;
+}
+
+function Private({ run, judgement }: { run: AnyEntry[]; judgement: Judgement | undefined }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <li className="private">
+      <details onToggle={(event) => event.target === event.currentTarget && setOpen(event.currentTarget.open)}>
+        <summary>
+          <span className="seq">{run[0]!.seq}</span>
+          <span className="state quiet">
+            <LockSimpleIcon size={18} weight="fill" aria-hidden />
+            <span className="event-text">{many(run.length, "private entry", "private entries")} (down to {run.at(-1)!.seq}), not shared with you</span>
+          </span>
+        </summary>
+        {open && (
+          <ol>
+            {run.map((entry) => (
+              <Entry key={entry.seq} entry={entry} judgement={judgement} />
+            ))}
+          </ol>
+        )}
+      </details>
+    </li>
+  );
 }
 
 function Entry({ entry, judgement }: EntryProps) {
@@ -155,7 +201,7 @@ function Entry({ entry, judgement }: EntryProps) {
           ) : (
             <span className="state quiet">
               <LockSimpleIcon size={18} weight="fill" aria-hidden />
-              <span className="event-text">Sealed, about something you cannot see</span>
+              <span className="event-text">Private, about something not shared with you</span>
             </span>
           )}
           {said && (
@@ -196,7 +242,7 @@ function Detail({ entry, judgement }: EntryProps) {
       )}
       {entry.entry !== null && (entry as LedgerEvent).asset && (
         <Link to="/asset/$id" params={{ id: (entry as LedgerEvent).asset! }}>
-          Go to the asset
+          Go to the file
         </Link>
       )}
       <p className="small">

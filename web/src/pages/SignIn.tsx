@@ -80,9 +80,12 @@ export function SignIn() {
         </div>
         {vault?.demo && (
           <div className="demo-door">
-            <p>This is a demonstration vault with made-up content. Break things freely.</p>
+            <p>
+              This is a demonstration vault with made-up content.{" "}
+              {vault.demo_read_only ? "You can look at everything and change nothing." : "Break things freely."}
+            </p>
             <Button look="primary" busy={busy === "demo"} onClick={() => void enter("demo")}>
-              Open the demonstration
+              Look inside the demo
             </Button>
           </div>
         )}

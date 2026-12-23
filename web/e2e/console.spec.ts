@@ -60,23 +60,24 @@ test("many files go in at once, and one that is already here is not added twice"
   }));
   await preserve(page, "earlier.txt", "The two of the batch", "It came before");
   await page.goto("/");
-  await page.getByRole("button", { name: "Preserve files" }).click();
+  await page.getByRole("button", { name: "Add files" }).click();
   await page.locator("input[type=file]").setInputFiles(files);
   await page.getByLabel("Where it came from").fill("A box in the attic");
-  await page.getByRole("button", { name: "Preserve 3 files" }).click();
+  await page.getByRole("button", { name: "Add 3 files" }).click();
   // They go on while the person does something else.
-  await page.getByRole("link", { name: "Nodes", exact: true }).click();
+  await page.getByRole("link", { name: "Storage", exact: true }).click();
   const tray = page.getByRole("region", { name: "Uploads" });
-  await expect(tray.getByRole("heading")).toHaveText("2 files preserved", { timeout: 30_000 });
+  await expect(tray.getByRole("heading")).toHaveText("2 files added", { timeout: 30_000 });
   await expect(tray).toContainText("Already here");
   await expect(tray.getByRole("link", { name: "It came before" })).toBeVisible();
   await accessible(page);
   await tray.getByRole("link", { name: "batch-one.txt" }).click();
   await expect(page.getByText("A box in the attic")).toBeVisible();
+  await page.getByText("Technical details").click();
   await expect(page.getByText("Yes, on arrival")).toBeVisible();
 
   await tray.getByRole("button", { name: /Add anyway/ }).click();
-  await expect(tray.getByRole("heading")).toHaveText("3 files preserved", { timeout: 30_000 });
+  await expect(tray.getByRole("heading")).toHaveText("3 files added", { timeout: 30_000 });
   await tray.getByRole("button", { name: "Close uploads" }).click();
   await expect(tray).toBeHidden();
 });
@@ -92,9 +93,9 @@ test("an upload that breaks off can be tried again without making a second asset
     return route.abort();
   });
   await page.goto("/");
-  await page.getByRole("button", { name: "Preserve files" }).click();
+  await page.getByRole("button", { name: "Add files" }).click();
   await page.locator("input[type=file]").setInputFiles(files);
-  await page.getByRole("button", { name: "Preserve 2 files" }).click();
+  await page.getByRole("button", { name: "Add 2 files" }).click();
   const tray = page.getByRole("region", { name: "Uploads" });
   await expect(tray).toContainText("The vault did not answer", { timeout: 30_000 });
   await tray.getByRole("button", { name: /Try again/ }).click();
@@ -112,13 +113,13 @@ test("uploads do not outlive the person who began them", async ({ page, browser,
   const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
   const desk = await context.newPage();
   await desk.goto("/sign-in");
-  await desk.getByRole("button", { name: "Open the demonstration" }).click();
+  await desk.getByRole("button", { name: "Look inside the demo" }).click();
   // So slow that nothing arrives while the first person is here.
   await desk.route("**/api/assets", (route) => (route.request().method() === "POST" ? undefined : route.fallback()));
-  await desk.getByRole("button", { name: "Preserve files" }).click();
+  await desk.getByRole("button", { name: "Add files" }).click();
   const files = ["a", "b", "c"].map((name) => ({ name: `private-${name}.txt`, mimeType: "text/plain", buffer: Buffer.from(name) }));
   await desk.locator("input[type=file]").setInputFiles(files);
-  await desk.getByRole("button", { name: "Preserve 3 files" }).click();
+  await desk.getByRole("button", { name: "Add 3 files" }).click();
   await expect(desk.getByRole("region", { name: "Uploads" })).toContainText("private-a.txt");
   await desk.getByRole("button", { name: /Demo curator/ }).click();
   await desk.getByRole("menuitem", { name: "Sign out" }).click();
@@ -141,9 +142,9 @@ test("files dropped on any page open the dialog with them in it", async ({ page 
     return data;
   });
   await page.dispatchEvent("body", "dragover", { dataTransfer: dropped });
-  await expect(page.getByText("Drop to preserve")).toBeVisible();
+  await expect(page.getByText("Drop to add")).toBeVisible();
   await page.dispatchEvent("body", "drop", { dataTransfer: dropped });
-  await expect(page.getByText("Drop to preserve")).toBeHidden();
+  await expect(page.getByText("Drop to add")).toBeHidden();
   await expect(page.getByRole("dialog")).toContainText("dropped.txt");
 });
 

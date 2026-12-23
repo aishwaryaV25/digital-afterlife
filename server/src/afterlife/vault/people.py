@@ -20,6 +20,8 @@ from .ledger import Ledger
 
 ROLES = ("admin", "archivist", "reader")
 KEY_PREFIX = "dap_"
+VISITOR = "Visitor"
+"""Whoever opens a demo that is on the internet. Can read the samples and change nothing."""
 
 
 class BadName(ValueError):

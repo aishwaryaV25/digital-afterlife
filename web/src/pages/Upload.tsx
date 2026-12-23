@@ -40,7 +40,7 @@ export function Upload({ open, onOpenChange, asset, dropped = [] }: UploadProps)
       <Dialog.Portal>
         <Dialog.Backdrop className="scrim" />
         <Dialog.Popup className="dialog">
-          <Dialog.Title>{asset ? `New version of ${asset.title}` : "Preserve files"}</Dialog.Title>
+          <Dialog.Title>{asset ? `New version of ${asset.title}` : "Add files"}</Dialog.Title>
           <Form asset={asset} dropped={dropped} busy={busy} setBusy={setBusy} done={() => onOpenChange(false)} />
         </Dialog.Popup>
       </Dialog.Portal>
@@ -62,7 +62,7 @@ function objection(files: File[], limit: number): string | null {
   const empty = files.filter((file) => file.size === 0);
   if (files.length === 1) {
     if (large[0]) return `This file is ${bytes(large[0].size)}. The limit is ${bytes(limit)}.`;
-    return empty.length ? "This file is empty, so there is nothing to preserve." : null;
+    return empty.length ? "This file is empty, so there is nothing to add." : null;
   }
   if (large[0]) return `${large[0].name} is ${bytes(large[0].size)}. The limit is ${bytes(limit)} for each file.`;
   return empty[0] ? `${empty[0].name} is empty or a folder. Zip a folder first, or choose the files in it.` : null;
@@ -137,7 +137,7 @@ function Form({ asset, dropped, busy, setBusy, done }: FormProps) {
       refresh("assets");
       done();
       tell(
-        asset ? `Version ${received.version} preserved` : "Preserved",
+        asset ? `Version ${received.version} added` : "Added",
         received.recorded
           ? "Its fingerprint matched on arrival."
           : "Its fingerprint matched on arrival. Too few nodes are up to back up the record, so keep your own copy for now.",
@@ -243,7 +243,7 @@ function Form({ asset, dropped, busy, setBusy, done }: FormProps) {
       <div className="dialog-end">
         <Dialog.Close render={<Button disabled={busy}>Cancel</Button>} />
         <Button type="submit" look="primary" busy={busy}>
-          {asset ? "Preserve this version" : known ? "Add it again" : several ? `Preserve ${many(files.length, "file")}` : "Preserve"}
+          {asset ? "Add this version" : known ? "Add it again" : several ? `Add ${many(files.length, "file")}` : "Add"}
         </Button>
       </div>
     </form>

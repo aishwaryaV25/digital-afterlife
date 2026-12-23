@@ -6,6 +6,7 @@ elsewhere.
 | | Needs | Good for |
 | --- | --- | --- |
 | [Demo](#the-demo) | Python 3.11 and Node 22, or Docker | Seeing what it does |
+| [Public demonstration](#put-the-demonstration-online) | A hosting service that runs containers | Showing it to anyone |
 | [Docker Compose](#docker-compose) | Docker | One computer. Add [HTTPS](#open-it-to-others) and [monitoring](#watch-over-it) for real use |
 | [Three vaults](#three-vaults-that-share-the-archive) | Docker | Going on while one vault is down or being replaced |
 | [Kubernetes](#kubernetes) | A cluster and Helm | A cluster you already have |
@@ -31,6 +32,36 @@ docker compose -f compose.yaml -f compose.demo.yaml up --build
 
 Both open at <http://localhost:8400>. Anyone who can reach a demo can sign in as its admin, so both listen on this
 computer only.
+
+### Put the demonstration online
+
+For this there is an image of its own, with the website, the vault and five nodes in one container. Visitors open the
+samples, the map and the history, and can change nothing. Try it here first, at <http://localhost:8400>:
+
+```sh
+docker build --tag afterlife-site --file deploy/Dockerfile .
+docker run --rm --publish 127.0.0.1:8400:8400 afterlife-site
+```
+
+[`vercel.json`](../vercel.json) puts the same image on [Vercel](https://vercel.com). Its containers are in beta there:
+
+```sh
+npm install --global vercel
+vercel link
+echo 8400 | vercel env add PORT production     # where the container listens
+vercel deploy --prod
+```
+
+Other services that build a Dockerfile work much the same way. They set `PORT`, and must put HTTPS in front, because
+browsers send the sign-in cookie nowhere else.
+
+- **It sleeps** when nobody visits, and the next visitor waits while it starts.
+- **It forgets.** The samples are made while the image is built, and every copy of it starts from them. The key it signs
+  with is in the image too. Never put real files in it. For browsers that saw the one before, the history starts
+  over without an alarm. Only this demonstration does that.
+- **Its nodes share one process,** so that it fits in little memory. The other demos stop nodes for real.
+
+For an archive that keeps things, use [Docker Compose with HTTPS](#open-it-to-others) on a server with a disk.
 
 ## Docker Compose
 
@@ -92,7 +123,7 @@ docker compose -f compose.yaml -f compose.shared.yaml up --build --detach --wait
 ```
 
 This runs three vaults behind a balancer, at the same address as before. Any of them can do anything. One leads, which
-means that it checks and repairs the copies. If it stops, another takes over. *Nodes* in the console shows all three.
+means that it checks and repairs the copies. If it stops, another takes over. *Storage* in the console shows all three.
 
 If the archive had one vault until now, give the others its key first. Stop it, copy the key, then start all three:
 
@@ -193,7 +224,7 @@ In Docker: `docker compose stop vault`, then `docker compose run --rm vault afte
 `docker compose start vault`. The running vault does the first two itself, and an admin can press the same buttons in
 the console. The recovery key can be replaced there too. Wherever it is done, the old key goes on working until
 somebody confirms having the new one. If nobody can be asked, as in a script, or if the question was missed, type the
-new key into `afterlife recovery-key --confirm` or into *Try my recovery key* on the page *Nodes*.
+new key into `afterlife recovery-key --confirm` or into *Try my recovery key* on the page *Storage*.
 
 ### Backups
 
@@ -203,7 +234,7 @@ about the people changes, and every hour reads it back from each of them. Only y
 
 Keep two things away from the vault:
 
-1. The **recovery key**. On *Nodes*, *Try my recovery key* tells you whether the one on your paper works, without
+1. The **recovery key**. On *Storage*, *Try my recovery key* tells you whether the one on your paper works, without
    sending it anywhere. Try it once a year.
 2. The **secrets of the nodes** (`.env`, or the Secret in Kubernetes). The nodes answer to nothing else.
 
@@ -240,14 +271,14 @@ Do nothing. After `AFTERLIFE_RELOCATE_AFTER_SECONDS` its pieces are rebuilt on o
 nodes to spare. To replace it, give the new one a **new name**. A node that comes back under an old name with a new
 key is not trusted.
 
-Change nodes **one at a time**, and let the vault run in between until *Nodes* shows that all of them have the newest
+Change nodes **one at a time**, and let the vault run in between until *Storage* shows that all of them have the newest
 history. The nodes are the memory that a recovery relies on. The vault logs a warning if several are removed at once,
 and the console warns returning visitors if most of them were replaced.
 
 ### Checking a capsule on another computer
 
 `python verify.py` inside a capsule checks it against the key that came with it. To be sure whose it is, get the
-vault's key from its owner, as shown under *Ledger*, and check with that. `afterlife rebuild` does the same before it
+vault's key from its owner, as shown under *History*, and check with that. `afterlife rebuild` does the same before it
 runs anything:
 
 ```sh

@@ -1,0 +1,19 @@
+# Only what deploy/Dockerfile needs leaves this computer.
+/*
+!/deploy
+!/docs
+!/samples
+!/server
+!/web
+!/.dockerignore
+!/vercel.json
+/server/.venv
+/server/tests
+/web/node_modules
+/web/dist
+/web/test-results
+/web/playwright-report
+__pycache__
+.*_cache
+.env
+*.log

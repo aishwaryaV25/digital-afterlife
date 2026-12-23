@@ -55,7 +55,7 @@ export function StateMark({ tone, children }: { tone: Tone; children: ReactNode 
 
 /** One small block per copy, then the same thing in words. */
 export function Copies({ health }: { health: Health }) {
-  if (health.state === "withdrawn") return <StateMark tone="off">Withdrawn</StateMark>;
+  if (health.state === "withdrawn") return <StateMark tone="off">Deleted</StateMark>;
   return (
     <span className="state">
       <span className={`marks ${health.state}`} aria-hidden>
@@ -73,7 +73,7 @@ export function HealthMark({ health }: { health: Health }) {
     safe: "Safe",
     weakened: "Weakened, still readable",
     unreadable: "Not readable right now",
-    withdrawn: "Withdrawn",
+    withdrawn: "Deleted",
   };
   return <StateMark tone={TONE[health.state]}>{words[health.state]}</StateMark>;
 }

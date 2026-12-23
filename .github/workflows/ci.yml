@@ -94,6 +94,7 @@ jobs:
           - { what: with a node stopped for real, run: deploy/smoke.py }
           - { what: "with HTTPS, monitoring and a lost vault", run: deploy/smoke.py public }
           - { what: with three vaults that come and go, run: deploy/smoke_shared.py }
+          - { what: as a public demonstration on a free plan, run: deploy/smoke_site.py }
           - { what: in a Kubernetes cluster, run: deploy/smoke_cluster.py }
     runs-on: ubuntu-latest
     timeout-minutes: 25

@@ -6,7 +6,7 @@ const SOFTWARE = "Tide table program";
 // Where each screen is, and what shows that it has loaded.
 const SCREENS: [name: string, path: string, ready: string, asset?: string][] = [
   ["the vault", "/", ".assets"],
-  ["an asset", "", ".copies", LOG],
+  ["an asset", "?tab=copies", ".copies", LOG],
   ["its history", "?tab=history", ".events", LOG],
   ["its versions", "?tab=versions", ".diff", LOG],
   ["its sharing", "?tab=sharing", ".tab-panel .people", LOG],
@@ -52,7 +52,7 @@ for (const [name, path, ready, asset] of SCREENS) {
 test("dialogs and menus are accessible", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  await page.getByRole("button", { name: "Preserve files" }).click();
+  await page.getByRole("button", { name: "Add files" }).click();
   await expect(page.locator(".dialog")).toBeVisible();
   await accessible(page);
   await page.keyboard.press("Escape");
@@ -70,11 +70,11 @@ test("the keyboard reaches everything, and the theme is remembered", async ({ pa
   await page.getByRole("link", { name: "Skip to content" }).focus();
   await page.keyboard.press("Enter");
   await page.keyboard.press("Tab");
-  await expect(page.getByRole("button", { name: "Preserve files" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Add files" })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.locator(".dialog")).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("button", { name: "Preserve files" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Add files" })).toBeFocused();
 
   await page.getByRole("button", { name: /Demo curator/ }).focus();
   await page.keyboard.press("Enter");

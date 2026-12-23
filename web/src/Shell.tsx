@@ -30,10 +30,10 @@ import { Tray } from "./ui/Tray";
 import { ask, belongTo, useAsking } from "./uploads";
 
 const PAGES = [
-  { to: "/", label: "Vault", Icon: ArchiveIcon },
+  { to: "/", label: "Files", Icon: ArchiveIcon },
   { to: "/map", label: "Map", Icon: GridNineIcon },
-  { to: "/nodes", label: "Nodes", Icon: HardDrivesIcon },
-  { to: "/ledger", label: "Ledger", Icon: ScrollIcon },
+  { to: "/nodes", label: "Storage", Icon: HardDrivesIcon },
+  { to: "/ledger", label: "History", Icon: ScrollIcon },
   { to: "/measurements", label: "Measurements", Icon: ChartBarHorizontalIcon },
 ] as const;
 
@@ -52,10 +52,10 @@ export function Shell() {
         Skip to content
       </a>
       <header className="rail">
-        <div className="plate">
+        <Link to="/welcome" className="plate" title="What this is">
           <strong>Digital Afterlife</strong>
-          <span>{vault?.name ?? "\u00a0"}</span>
-        </div>
+          <span>{vault ? (vault.demo ? "Demonstration" : vault.name) : "\u00a0"}</span>
+        </Link>
         <button type="button" className="find" onClick={() => setFinding(true)}>
           <MagnifyingGlassIcon size={18} aria-hidden />
           <span>Find</span>
@@ -100,7 +100,7 @@ function Finder({ open, onOpenChange }: { open: boolean; onOpenChange: (open: bo
   const pages: Command[] = PAGES.map(({ to, label, Icon }) => ({ id: to, label, Icon, run: () => void navigate({ to }) }));
   const actions: Command[] = [];
   if (person.role !== "reader") {
-    actions.push({ id: "add", label: "Preserve files", Icon: PlusIcon, run: () => ask(true) });
+    actions.push({ id: "add", label: "Add files", Icon: PlusIcon, run: () => ask(true) });
   }
   if (person.role === "admin") {
     pages.push({ id: "/people", label: "People", Icon: UsersIcon, run: () => void navigate({ to: "/people" }) });
@@ -167,7 +167,7 @@ function DropAnywhere() {
   }, []);
   return over ? (
     <div className="drop-anywhere" aria-hidden>
-      <strong>Drop to preserve</strong>
+      <strong>Drop to add</strong>
     </div>
   ) : null;
 }
@@ -183,7 +183,7 @@ function NodeSummary() {
           <i key={node.name} className={node.up ? "" : "gone"} />
         ))}
       </span>
-      <span>{up === data.length ? `All ${data.length} nodes answering` : `${up} of ${data.length} nodes answering`}</span>
+      <span>{up === data.length ? `All ${data.length} storage nodes work` : `${up} of ${data.length} storage nodes work`}</span>
     </Link>
   );
 }
@@ -228,6 +228,8 @@ function useSignOut(): () => Promise<void> {
   };
 }
 
+const ROLES: Record<string, string> = { admin: "Admin", archivist: "Can add files", reader: "Can look only" };
+
 function Account({ name, role }: { name: string; role: string }) {
   const [theme, setTheme] = useState(readTheme);
   const signOut = useSignOut();
@@ -238,7 +240,7 @@ function Account({ name, role }: { name: string; role: string }) {
         <UserCircleIcon size={24} aria-hidden />
         <span>
           <strong>{name}</strong>
-          <span>{role}</span>
+          <span>{ROLES[role] ?? role}</span>
         </span>
       </Menu.Trigger>
       <Menu.Portal>
@@ -275,7 +277,7 @@ export function Lost() {
   return (
     <main className="page empty">
       <Heading title="There is no such page" />
-      <Link to="/">Go to the vault</Link>
+      <Link to="/">Go to the files</Link>
     </main>
   );
 }

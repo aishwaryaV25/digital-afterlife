@@ -12,7 +12,7 @@ export function EnvironmentPanel({ asset, version }: { asset: Asset; version: Ve
   return (
     <section className="stack">
       <p>
-        Read from the project&rsquo;s own files when it was preserved. Nothing in the archive was run, so this is what
+        Read from the project&rsquo;s own files when it was added. Nothing in the archive was run, so this is what
         the project says about itself.
       </p>
 

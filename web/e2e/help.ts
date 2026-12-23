@@ -24,11 +24,11 @@ export const test = base.extend<{ quiet: undefined }>({
 
 export async function preserve(page: Page, name: string, content: string, title: string): Promise<string> {
   await page.goto("/");
-  await page.getByRole("button", { name: "Preserve files" }).click();
+  await page.getByRole("button", { name: "Add files" }).click();
   const dialog = page.locator(".dialog");
   await dialog.locator("input[type=file]").setInputFiles({ name, mimeType: "text/plain", buffer: Buffer.from(content) });
   await dialog.getByLabel("Title").fill(title);
-  await dialog.getByRole("button", { name: "Preserve", exact: true }).click();
+  await dialog.getByRole("button", { name: "Add", exact: true }).click();
   // Sending it, storing it on several nodes and opening its page takes a while on a busy computer.
   await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible({ timeout: 30_000 });
   return new URL(page.url()).pathname;

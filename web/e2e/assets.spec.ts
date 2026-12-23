@@ -4,23 +4,28 @@ import { expect, preserve, test } from "./help";
 
 test("a file goes in, can be found, and comes out unchanged", async ({ page }) => {
   await preserve(page, "letter.txt", "Dear future reader", "Letter to the future");
+  // What is inside comes first.
+  await expect(page.locator(".tab-panel")).toContainText("Dear future reader");
+  await page.getByRole("tab", { name: "Copies" }).click();
   await expect(page.getByText("Every copy matches the original.")).toBeVisible();
+  await page.getByText("Technical details").click();
   await expect(page.getByText("Yes, on arrival")).toBeVisible();
 
   const download = page.waitForEvent("download");
   await page.getByRole("link", { name: "Download", exact: true }).click();
   expect(await readFile(await (await download).path(), "utf8")).toBe("Dear future reader");
 
-  await page.getByRole("link", { name: "Vault" }).first().click();
+  await page.getByRole("link", { name: "All files" }).click();
   await page.getByRole("searchbox").fill("future letter");
   await expect(page).toHaveURL(/q=future/);
   await expect(page.locator("tbody tr")).toHaveCount(1);
   await page.getByRole("searchbox").fill("nothing like this");
-  await expect(page.getByText("No asset matches")).toBeVisible();
+  await expect(page.getByText("No file matches")).toBeVisible();
 });
 
 test("damage is found and repaired, and both are on the record", async ({ page }) => {
   await preserve(page, "fragile.txt", "Handle with care", "Something fragile");
+  await page.getByRole("tab", { name: "Copies" }).click();
   const rows = page.locator(".copy");
   const broken = rows.first();
   const node = await broken.locator("strong").textContent();
@@ -47,7 +52,7 @@ test("a new version leaves the old one alone and shows what changed", async ({ p
   const buffer = Buffer.from("Roses are red\nViolets are violet\n");
   await dialog.locator("input[type=file]").setInputFiles({ name: "poem.txt", mimeType: "text/plain", buffer });
   await dialog.getByLabel("What changed").fill("Corrected a colour");
-  await dialog.getByRole("button", { name: "Preserve this version" }).click();
+  await dialog.getByRole("button", { name: "Add this version" }).click();
   await expect(dialog).toBeHidden();
 
   await page.getByRole("tab", { name: "Versions" }).click();
@@ -76,7 +81,7 @@ test("a capsule and the other exports can be downloaded", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("link", { name: "Tide table program" }).click();
   for (const [name, file] of [
-    ["Capsule", /\.zip$/],
+    ["Everything, as one zip", /\.zip$/],
     ["Preservation manifest", /\.json$/],
     ["List of components", /\.json$/],
   ] as const) {
@@ -93,22 +98,22 @@ test("a capsule and the other exports can be downloaded", async ({ page }) => {
 
 test("withdrawing deletes the content and keeps the record", async ({ page }) => {
   const path = await preserve(page, "regret.txt", "Better forgotten", "A regret");
-  await page.getByRole("button", { name: "Withdraw" }).click();
+  await page.getByRole("button", { name: "Delete" }).click();
   await page.getByRole("button", { name: "Cancel" }).click();
   await expect(page.getByRole("alertdialog")).toBeHidden();
-  await page.getByRole("button", { name: "Withdraw" }).click();
-  await page.getByRole("button", { name: "Withdraw and delete" }).click();
-  await expect(page.getByRole("heading", { name: "Withdrawn asset" })).toBeVisible();
-  await expect(page.getByText("Asset withdrawn and its content deleted")).toBeVisible();
+  await page.getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("button", { name: "Delete for good" }).click();
+  await expect(page.getByRole("heading", { name: "Deleted file" })).toBeVisible();
+  await expect(page.getByText("File deleted from every node")).toBeVisible();
   const gone = await page.request.get(`/api${path.replace("asset", "assets")}/versions/1/content`);
   expect(gone.status()).toBe(410);
 });
 
 test("an upload that cannot work says why", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Preserve files" }).click();
+  await page.getByRole("button", { name: "Add files" }).click();
   const dialog = page.locator(".dialog");
-  await dialog.getByRole("button", { name: "Preserve", exact: true }).click();
+  await dialog.getByRole("button", { name: "Add", exact: true }).click();
   await expect(dialog.getByRole("alert")).toContainText("Choose a file first");
   await dialog
     .locator("input[type=file]")

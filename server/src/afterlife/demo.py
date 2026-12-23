@@ -19,8 +19,9 @@ from pathlib import Path
 from sqlalchemy import func, select
 
 from .vault.archive import Submission
-from .vault.db import Fragment, NodeState, User, Version
+from .vault.db import Asset, Fragment, NodeState, User, Version
 from .vault.kit import key_from, write_secret
+from .vault.people import VISITOR
 from .vault.service import Vault
 
 CURATOR = "Demo curator"
@@ -118,6 +119,13 @@ def seed(vault: Vault, samples: Path | None) -> None:
     )
     for asset in (readings, log):
         vault.archive.share(maya, asset, ines.id, allowed=True)
+    if vault.settings.demo_read_only:
+        visitor, _ = vault.people.add(VISITOR, "reader")
+        with vault.db.read() as session:
+            shown = session.scalars(select(Asset).where(Asset.withdrawn_at.is_(None))).all()
+        owners = {curator.id: curator, maya.id: maya}
+        for asset in shown:
+            vault.archive.share(owners[asset.owner_id], asset.id, visitor.id, allowed=True)
     _rehearse_damage(vault, curator, photo)
     vault.monitor.tick(check_everything=True)
 

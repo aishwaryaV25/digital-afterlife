@@ -13,6 +13,7 @@ from pathlib import Path
 
 import httpx2
 import uvicorn
+from pydantic import SecretStr
 
 from .node.app import NodeSettings, create_node
 from .vault.config import NodeAddress
@@ -34,9 +35,13 @@ def free_port() -> int:
 class Cluster:
     """Storage nodes that can be stopped and started for real. They exit when this process does."""
 
-    def __init__(self, root: Path, count: int = 5, first_port: int | None = None) -> None:
+    def __init__(
+        self, root: Path, count: int = 5, first_port: int | None = None, *, together: bool = False
+    ) -> None:
+        """If they run together, they share this process. That saves most of the memory and time to start, for
+        a small computer, but then none of them can be stopped while the others go on."""
         root.mkdir(parents=True, exist_ok=True)
-        self._root = root
+        self._root, self._together = root, together
         self._processes: dict[str, subprocess.Popen[bytes]] = {}
         self._ports = {
             f"node-{index + 1}": first_port + index if first_port else free_port() for index in range(count)
@@ -74,11 +79,14 @@ class Cluster:
 
     def stop(self, name: str) -> None:
         """End the process without warning, as a power cut would."""
+        if self._together:
+            raise RuntimeError("Nodes that run together end with this process.")
         process = self._processes.pop(name)
         process.kill()
         process.wait()
 
     def close(self) -> None:
+        # Those that share this process have none of their own, and end with it.
         for name in list(self._processes):
             self.stop(name)
 
@@ -89,6 +97,12 @@ class Cluster:
             probe.settimeout(0.2)
             if probe.connect_ex((HOST, port)) == 0:
                 raise CannotStart(f"Port {port} is already in use, so {name} cannot start there.")
+        if self._together:
+            secret = SecretStr(self.secret)
+            node = create_node(NodeSettings(name=name, secret=secret, data=self.folder(name), faults=True))
+            config = uvicorn.Config(node, host=HOST, port=port, log_level="warning", access_log=False)
+            threading.Thread(target=uvicorn.Server(config).run, name=name, daemon=True).start()
+            return
         settings = {
             "AFTERLIFE_NODE_NAME": name,
             "AFTERLIFE_NODE_SECRET": self.secret,
@@ -106,7 +120,7 @@ class Cluster:
         headers = {"authorization": f"Bearer {self.secret}"}
         deadline = time.monotonic() + 30
         while time.monotonic() < deadline:
-            if self._processes[name].poll() is not None:
+            if name in self._processes and self._processes[name].poll() is not None:
                 raise CannotStart(f"{name} stopped as it was starting. Its message is above.")
             try:
                 url = f"http://{HOST}:{self._ports[name]}/health"

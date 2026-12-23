@@ -46,6 +46,8 @@ main:focus {
 /* The label holder on the front of an archive box. */
 .plate {
   display: grid;
+  color: inherit;
+  text-decoration: none;
   gap: 0.0625rem;
   padding: 0.75rem 0.875rem;
   border: 1px solid var(--line-strong);
@@ -332,8 +334,10 @@ main:focus {
 }
 
 .assets .title {
-  color: var(--ink);
-  text-decoration: none;
+  color: var(--blue);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
 }
 
 .assets .title:focus-visible {
@@ -1637,4 +1641,62 @@ textarea.mono {
     border: 1pt solid #000;
     font: 600 18pt / 1.5 var(--mono);
   }
+}
+
+/* --- where to start ------------------------------------------------------------------------------------- */
+
+.guide {
+  display: grid;
+  gap: 1rem;
+  padding: 1.25rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+}
+
+.guide-head {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.guide-head .button {
+  flex: none;
+}
+
+.guide h2 {
+  margin: 0;
+}
+
+.guide ol {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 1rem 2rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.guide li a {
+  font-weight: 600;
+}
+
+.guide p {
+  margin-top: 0.25rem;
+  color: var(--ink-2);
+}
+
+.ledger .private ol {
+  margin: 0;
+  padding: 0 0 0 1.5rem;
+  list-style: none;
+}
+
+.split aside .more {
+  margin-top: 1.25rem;
+}
+
+/* The list of uploads lies over the corner. This leaves room to scroll what is under it into the clear. */
+.shell:has(.tray) .page {
+  padding-bottom: 24rem;
 }

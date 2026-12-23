@@ -108,6 +108,9 @@ class Settings(BaseSettings):
         default=False, description="Whether visitors may ask for an account, which an admin then approves"
     )
     demo: bool = False
+    demo_read_only: bool = Field(
+        default=False, description="Whether visitors of a demo may only look, as they should on the internet"
+    )
     web_root: Path | None = None
     measurements: Path | None = None
     samples: Path | None = None

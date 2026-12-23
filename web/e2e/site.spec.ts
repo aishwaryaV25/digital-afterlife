@@ -10,21 +10,21 @@ test.describe("a visitor", () => {
   test("sees what the site is, and can open the demonstration from there", async ({ page }) => {
     await page.goto("/");
     await expect(page).toHaveURL(/\/welcome$/);
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("outlast the disks");
-    await page.getByRole("link", { name: "What it survives" }).click();
-    await expect(page.getByRole("heading", { name: "How much it can lose" })).toBeInViewport();
-    await page.getByRole("button", { name: "Open the demonstration" }).first().click();
-    await expect(page.getByRole("button", { name: "Preserve files" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("even when computers break");
+    await page.getByRole("link", { name: "How it works" }).click();
+    await expect(page.getByRole("heading", { name: "How it works" })).toBeInViewport();
+    await page.getByRole("button", { name: "Look inside the demo" }).first().click();
+    await expect(page.getByRole("button", { name: "Add files" })).toBeVisible();
     await page.goto("/welcome");
-    await expect(page.getByRole("link", { name: "Go to the vault" }).first()).toBeVisible();
+    await expect(page.getByRole("link", { name: "Go to the files" }).first()).toBeVisible();
   });
 
   test("who signed out in another tab does not see the files flash by", async ({ page, baseURL }) => {
     await page.goto("/welcome");
-    await page.getByRole("button", { name: "Open the demonstration" }).first().click();
+    await page.getByRole("button", { name: "Look inside the demo" }).first().click();
     await expect(page.getByRole("link", { name: "Harbour website, opening animation" })).toBeVisible();
     await page.goBack();
-    const back = page.getByRole("link", { name: "Go to the vault" }).first();
+    const back = page.getByRole("link", { name: "Go to the files" }).first();
     await expect(back).toBeVisible();
     await page.request.delete("/api/session", { headers: { origin: baseURL! } });
     await page.evaluate(() => {
@@ -35,37 +35,56 @@ test.describe("a visitor", () => {
       }).observe(document.body, { childList: true, subtree: true });
     });
     await back.click();
-    await expect(page.getByRole("button", { name: "Open the demonstration" }).first()).toBeVisible();
+    await expect(page.getByRole("button", { name: "Look inside the demo" }).first()).toBeVisible();
     // Still the same page, so it is not just that the observer is gone.
     expect(await page.evaluate(() => (window as unknown as { files?: boolean }).files)).toBe(false);
   });
 
-  test("can damage copies, and only losing all of them loses the text", async ({ page }) => {
+  test("destroys computers with a file of their own, which stays on their device", async ({ page }) => {
     await page.goto("/welcome");
-    const status = page.locator(".five").getByRole("status");
-    await page.getByLabel("Something worth keeping").fill("Grandmother's recipes");
-    await page.getByRole("button", { name: "Damage copy 3" }).click();
-    await expect(page.locator(".five .lane.broken")).toHaveCount(1);
-    await expect(status).toContainText("One bit of copy 3 changed");
-    await expect(page.locator(".five .lane.broken")).toHaveCount(0);
-    await expect(status).toContainText("was replaced");
+    await page.getByRole("link", { name: /try it with your own file/ }).click();
+    const sent: string[] = [];
+    page.on("request", (request) => request.method() !== "GET" && sent.push(request.url()));
+    const words = "Grandmother's recipes, all of them.";
+    await page.locator("input[type=file]").setInputFiles({ name: "recipes.txt", mimeType: "text/plain", buffer: Buffer.from(words) });
+    const outcome = page.locator(".outcome");
+    for (const computer of [1, 3]) await page.getByRole("button", { name: `Destroy computer ${computer}` }).click();
+    await expect(outcome).toContainText("Your file survived");
+    await expect(outcome).toContainText(words);
+    await expect(outcome).toContainText("Exactly the same as your original");
+    await accessible(page);
+    await fits(page);
+    const download = page.waitForEvent("download");
+    await page.getByRole("link", { name: "Download the rebuilt file" }).click();
+    expect((await download).suggestedFilename()).toBe("recipes.txt");
 
-    // All in one go, before the first one is repaired.
-    await page.locator(".five-copies").evaluate(async (list) => {
-      for (const button of list.querySelectorAll("button")) {
-        button.click();
-        await new Promise((done) => setTimeout(done, 20));
-      }
+    await page.getByRole("button", { name: "Destroy computer 5" }).click();
+    await expect(outcome).toContainText("Your file is gone");
+    await expect(outcome).not.toContainText(words);
+    await page.getByRole("button", { name: "Bring back computer 1" }).click();
+    await expect(outcome).toContainText(words);
+    expect(sent).toEqual([]);
+  });
+
+  test("can watch the video", async ({ page }) => {
+    await page.goto("/welcome");
+    const film = await page.request.get("/demo.mp4", { headers: { Range: "bytes=0-99" } });
+    expect([film.status(), film.headers()["content-type"]]).toEqual([206, "video/mp4"]);
+    // The browser without patented formats, which the automatic checks use, cannot play it.
+    if (!(await page.evaluate(() => document.createElement("video").canPlayType('video/mp4; codecs="avc1.42E01E"')))) return;
+    const lasts = await page.locator("video").evaluate(async (video: HTMLVideoElement) => {
+      video.muted = true;
+      await video.play();
+      return video.duration;
     });
-    await expect(status).toContainText("nothing left to repair from");
-    await page.getByRole("button", { name: "Start again" }).click();
-    await expect(page.locator(".five .lane.broken")).toHaveCount(0);
+    expect(lasts).toBeGreaterThan(20);
   });
 
   for (const [name, path, ready] of [
     ["the home page", "/welcome", ".how-steps"],
     ["asking for an account", "/join", "#join-name"],
     ["signing in", "/sign-in", ".demo-door"],
+    ["trying it", "/try", ".file-button"],
   ] as const) {
     test(`${name}: accessible in light and dark, and fits every width`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
@@ -137,7 +156,7 @@ test("a visitor asks for an account, an admin approves, and the key starts to wo
   await expect(page.locator(".table")).toContainText(name);
 
   await signIn(key);
-  await expect(visitor.getByRole("button", { name: "Preserve files" })).toBeVisible();
+  await expect(visitor.getByRole("button", { name: "Add files", exact: true })).toBeVisible();
   await visitor.getByRole("button", { name }).click();
   await visitor.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(visitor).toHaveURL(/sign-in/);
@@ -149,4 +168,22 @@ test("a visitor asks for an account, an admin approves, and the key starts to wo
   await signIn(refused);
   await expect(visitor.getByRole("alert")).toContainText("not recognised");
   await outside.close();
+});
+
+test("the demonstration says where to start, until someone has seen enough", async ({ page }) => {
+  await page.goto("/");
+  const guide = page.getByRole("region", { name: /New here/ });
+  await guide.getByRole("link", { name: "Imagine losing a disk" }).click();
+  await expect(page).toHaveURL(/\/map$/);
+  await page.goBack();
+  await guide.getByRole("link", { name: "Open a file" }).click();
+  await expect(page.getByRole("tab", { name: "Preview" })).toHaveAttribute("aria-selected", "true");
+  await page.goBack();
+  await guide.getByRole("button", { name: "Hide this" }).click();
+  await expect(guide).toBeHidden();
+  await page.reload();
+  await expect(page.locator(".assets")).toBeVisible();
+  await expect(guide).toBeHidden();
+  await page.getByRole("link", { name: /Digital Afterlife/ }).click();
+  await expect(page).toHaveURL(/\/welcome$/);
 });

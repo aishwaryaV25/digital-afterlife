@@ -10,8 +10,8 @@ import { RecoverySection } from "./Recovery";
 
 function headline(all: NodeInfo[]): string {
   const down = all.filter((node) => !node.up).map((node) => node.name);
-  if (down.length === 0) return `All ${all.length} nodes are answering`;
-  if (down.length === all.length) return "No node is answering";
+  if (down.length === 0) return `All ${all.length} storage nodes are working`;
+  if (down.length === all.length) return "No storage node is answering";
   return `${list(down)} ${down.length === 1 ? "is" : "are"} not answering`;
 }
 
@@ -43,9 +43,9 @@ export function NodesPage() {
     <div className="page">
       <div className="page-head">
         <div>
-          <Heading title={data ? headline(data) : "Nodes"} />
+          <Heading title={data ? headline(data) : "Storage"} />
           <p className="quiet">
-            Each node is a separate service with its own disk. Copies of one file go to different zones, so that one
+            A storage node is a separate service with its own disk. Copies of one file go to different places, so that one
             fire or one bad disk takes at most one of them.
             {demo && " In this demonstration they all run on one computer, which shows the mechanism but not the distance."}
           </p>
@@ -167,7 +167,7 @@ function NodeTable({ rows, summary, canDrill }: TableProps) {
             <th scope="col">State</th>
             <th scope="col">Holds</th>
             <th scope="col">Free space</th>
-            <th scope="col">Ledger entries witnessed</th>
+            <th scope="col">History entries signed</th>
             {canDrill && (
               <th scope="col">
                 <span className="hidden">Drill</span>
@@ -241,16 +241,17 @@ function NodeTable({ rows, summary, canDrill }: TableProps) {
 
 function Outage({ node }: { node: NodeInfo }) {
   const drill = useMutation({
-    mutationFn: () => post(`/nodes/${node.name}/drill`, { action: node.up ? "offline" : "online" }),
-    onSuccess: () => {
+    mutationFn: (action: "offline" | "online") => post(`/nodes/${node.name}/drill`, { action }),
+    // Says what was asked for. By now the node itself may already be shown in its new state.
+    onSuccess: (_, action) => {
       refresh("nodes");
-      if (node.up) tell(`${node.name} is offline`, "Files stay readable from the other nodes. Open one and try.");
+      if (action === "offline") tell(`${node.name} is offline`, "Files stay readable from the other nodes. Open one and try.");
       else tell(`${node.name} is back`, "Whatever it missed will be repaired in the next round.");
     },
     onError: complain,
   });
   return (
-    <Button slim busy={drill.isPending} onClick={() => drill.mutate()}>
+    <Button slim busy={drill.isPending} onClick={() => drill.mutate(node.up ? "offline" : "online")}>
       {!drill.isPending && (node.up ? <PlugsIcon size={16} aria-hidden /> : <PlugsConnectedIcon size={16} aria-hidden />)}
       {node.up ? "Take offline" : "Bring back"}
       <span className="hidden"> {node.name}</span>

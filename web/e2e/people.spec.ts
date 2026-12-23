@@ -18,7 +18,7 @@ test("a new person sees only what is shared with them, until they are suspended"
   await theirs.getByLabel("Access key").fill(key);
   await theirs.getByRole("button", { name: "Sign in" }).click();
   await expect(theirs.getByRole("heading", { name: "Nothing is kept here yet" })).toBeVisible();
-  await expect(theirs.getByRole("button", { name: "Preserve files" })).toHaveCount(0);
+  await expect(theirs.getByRole("button", { name: "Add files" })).toHaveCount(0);
   await expect(theirs.getByRole("link", { name: "People" })).toHaveCount(0);
 
   await page.goto(`${path}?tab=sharing`);
@@ -27,9 +27,9 @@ test("a new person sees only what is shared with them, until they are suspended"
   await expect(page.getByRole("button", { name: `Stop sharing with ${name}` })).toBeVisible();
   // Their page is told, without reloading.
   await theirs.getByRole("link", { name: "A shared note" }).click();
-  await expect(theirs.getByRole("button", { name: "Withdraw" })).toHaveCount(0);
+  await expect(theirs.getByRole("button", { name: "Delete" })).toHaveCount(0);
   await theirs.goto("/ledger");
-  await expect(theirs.getByText("Sealed, about something you cannot see").first()).toBeVisible();
+  await expect(theirs.getByText("not shared with you").first()).toBeVisible();
 
   await page.goto("/people");
   await page.getByRole("button", { name: `Suspend ${name}` }).click();

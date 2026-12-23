@@ -6,12 +6,14 @@ import asyncio
 import hashlib
 import io
 import json
+import os
 import shutil
 import subprocess
 import sys
 import threading
 import time
 import zipfile
+from collections import defaultdict
 from pathlib import Path
 
 import pytest
@@ -20,6 +22,7 @@ from fastapi.testclient import TestClient
 
 from afterlife.core import canonical, merkle
 from afterlife.core.checkpoint import Checkpoint, Verifier
+from afterlife.demo import seed
 from afterlife.vault import verify_capsule
 from afterlife.vault.app import COOKIE, SMALL_BODY, Guard, Topics, create_app
 from afterlife.vault.archive import Rejected
@@ -28,6 +31,7 @@ from afterlife.vault.db import User
 from afterlife.vault.kit import key_from, open_kit
 
 HOST = "http://vault.test"
+SAMPLES = Path(__file__).parents[2] / "samples"
 
 
 class Api:
@@ -128,6 +132,52 @@ def test_the_demo_door_is_closed_unless_this_is_a_demo(api):
     assert visitor.post("/api/session/demo").status_code == 404
     api.world.vault.settings.demo = True
     assert visitor.post("/api/session/demo").json()["name"] == "Demo curator"
+
+
+def test_visitors_of_a_public_demo_see_everything_and_change_nothing(api):
+    vault = api.world.vault
+    vault.settings.demo = vault.settings.demo_read_only = True
+    vault.settings.secure_cookies = False  # These requests are plain HTTP.
+    seed(vault, SAMPLES)
+    visitor = api.client(origin=HOST)
+    assert visitor.post("/api/session/demo").json()["role"] == "reader"
+    assert visitor.get("/api/me").json()["faults"] is False
+    assert visitor.get("/api/stream").status_code == 204
+    # Another copy of the same archive knows this visitor too, and one leaving does not sign out the others.
+    other = api.client(origin=HOST, cookie=f"{COOKIE}=Visitor")
+    assert other.delete("/api/session").status_code == 200
+    assert visitor.get("/api/me").status_code == 200
+    shown = visitor.get("/api/assets").json()["items"]
+    assert len(shown) == 6
+    for asset in shown:
+        assert visitor.get(f"/api/assets/{asset['id']}/versions/1/content").status_code == 200
+    changing = [
+        (method.upper(), path.format_map(defaultdict(lambda: "x", asset_id=shown[0]["id"], number=1)))
+        for path, methods in api.app.openapi()["paths"].items()
+        for method in methods
+        if method != "get"
+    ]
+    ways_in_and_out = {"/api/session", "/api/session/demo", "/api/requests"}
+    tried = [(method, path) for method, path in changing if path not in ways_in_and_out]
+    assert len(tried) > 10
+    before = visitor.get("/api/ledger/checkpoint").json()
+    for method, path in tried:
+        # Anyone may have the copies looked at. That only reads.
+        expected = 200 if path.endswith("/verify") else 403
+        assert visitor.request(method, path).status_code == expected, (method, path)
+    assert visitor.get("/api/ledger/checkpoint").json() == before
+
+
+def test_a_public_demo_does_not_let_visitors_in_as_the_admin_of_older_data(api):
+    api.world.vault.people.add("Demo curator", "admin")
+    api.world.vault.settings.demo = api.world.vault.settings.demo_read_only = True
+    assert api.client(origin=HOST).post("/api/session/demo").status_code == 404
+
+
+def test_the_name_of_the_visitors_opens_nothing_but_a_public_demo(api):
+    api.world.vault.people.add("Visitor", "reader")
+    api.world.vault.settings.demo = True
+    assert api.client(cookie=f"{COOKIE}=Visitor").get("/api/me").status_code == 401
 
 
 def test_people_are_managed_by_admins_only(api):
@@ -912,3 +962,15 @@ def test_versions_that_a_recovery_did_not_find_are_not_passed_over(api):
         api.world.vault.ledger.append(session, "version.added", asset="lost", version=1)
     assert ada.get("/api/overview").json()["missing"] == 1
     assert ada.get("/api/placement").json()["missing"] == 1
+
+
+def test_browsers_notice_a_new_website_even_if_its_files_look_as_old_and_as_large(api, tmp_path):
+    page = tmp_path / "index.html"
+    api.world.vault.settings.web_root = tmp_path
+    tags = []
+    for words in ("<html>one</html>", "<html>two</html>"):
+        page.write_text(words)
+        os.utime(page, (1_540_000_000, 1_540_000_000))
+        browser = TestClient(create_app(api.world.vault, Topics()), base_url=HOST)
+        tags.append(browser.get("/").headers["etag"])
+    assert tags[0] != tags[1]

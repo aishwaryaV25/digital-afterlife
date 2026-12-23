@@ -47,7 +47,7 @@ from .metrics import Metrics
 from .nodes import NodeRefused, Unreachable
 from .objects import NotEnoughNodes, Unrecoverable
 from .once import Once
-from .people import BadName, has_key
+from .people import VISITOR, BadName, has_key
 from .requests import TooMany, code_of
 from .service import Vault
 from .views import Views, visible_events
@@ -302,7 +302,10 @@ def create_app(vault: Vault, topics: Topics) -> FastAPI:
             user = vault.people.by_key(key.strip())
         else:
             token = request.cookies.get(COOKIE)
-            user = vault.people.by_session(token) if token else None
+            if settings.demo_read_only and token == VISITOR:
+                user = vault.people.by_name(VISITOR)
+            else:
+                user = vault.people.by_session(token) if token else None
             if user and request.method not in {"GET", "HEAD"}:
                 same_site(request)
         if user is None:
@@ -382,6 +385,7 @@ def create_app(vault: Vault, topics: Topics) -> FastAPI:
             "name": settings.name,
             "version": __version__,
             "demo": settings.demo,
+            "demo_read_only": settings.demo_read_only,
             "account_requests": settings.account_requests,
         }
 
@@ -399,7 +403,13 @@ def create_app(vault: Vault, topics: Topics) -> FastAPI:
 
     @api.post("/session/demo", dependencies=[Depends(same_site)])
     def sign_in_to_demo() -> JSONResponse:
-        opened = vault.people.sign_in_as("Demo curator") if settings.demo else None
+        if settings.demo_read_only:
+            # The same for everyone, and nothing to remember. A hosting service may run several copies of the
+            # demo, and any of them can answer the next request. Nobody gains anything by knowing it.
+            visitor = vault.people.by_name(VISITOR) if settings.demo else None
+            opened = (visitor, VISITOR) if visitor else None
+        else:
+            opened = vault.people.sign_in_as("Demo curator") if settings.demo else None
         if opened is None:
             raise HTTPException(404, "This vault is not a demo.")
         return begin(*opened)
@@ -994,7 +1004,11 @@ def create_app(vault: Vault, topics: Topics) -> FastAPI:
         return vault.ledger.recheck()
 
     @api.get("/stream")
-    async def stream(request: Request, _user: Anyone) -> StreamingResponse:
+    async def stream(request: Request, _user: Anyone) -> Response:
+        if settings.demo_read_only:
+            # Nothing will change, and an open line costs money. After a 204 the browser stops asking.
+            return Response(status_code=204)
+
         async def lines() -> AsyncIterator[str]:
             async for changed in topics.listen():
                 try:
@@ -1048,6 +1062,12 @@ def create_app(vault: Vault, topics: Topics) -> FastAPI:
     if settings.web_root:
         root = settings.web_root.resolve()
 
+        def asked_for_each_time(path: Path) -> FileResponse:
+            # Usually the tag comes from a file's date and size. Some builders give every file the same date,
+            # and then browsers would keep the old website after an update.
+            tag = hashlib.sha256(path.read_bytes()).hexdigest()
+            return FileResponse(path, headers={"Cache-Control": "no-cache", "ETag": f'"{tag}"'})
+
         @app.api_route("/{rest:path}", methods=["GET", "HEAD"], include_in_schema=False)
         def console(rest: str) -> FileResponse:
             """The built console. Addresses that are not files belong to its own router."""
@@ -1057,8 +1077,11 @@ def create_app(vault: Vault, topics: Topics) -> FastAPI:
             wanted = (root / rest).resolve() if plain else root
             if root in wanted.parents and wanted.is_file():
                 fixed = rest.startswith("assets/")
-                caching = "public, max-age=31536000, immutable" if fixed else "no-cache"
-                return FileResponse(wanted, headers={"Cache-Control": caching})
-            return FileResponse(root / "index.html", headers={"Cache-Control": "no-cache"})
+                if fixed:
+                    return FileResponse(
+                        wanted, headers={"Cache-Control": "public, max-age=31536000, immutable"}
+                    )
+                return asked_for_each_time(wanted)
+            return asked_for_each_time(root / "index.html")
 
     return app

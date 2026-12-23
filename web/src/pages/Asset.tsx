@@ -6,7 +6,7 @@ import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router"
 import { type ReactNode, useState } from "react";
 
 import { ApiError, type Asset, post, type Version } from "../api";
-import { bytes, dateTime, list, sentence } from "../lib/format";
+import { bytes, dateTime, list, plainFormat, sentence } from "../lib/format";
 import { asset as assetQuery, refresh, useMe } from "../live";
 import { Bones, Button, Confirm, Failure, Heading, HealthMark, Notice } from "../ui/kit";
 import { complain, tell } from "../ui/toast";
@@ -24,9 +24,9 @@ export function AssetPage() {
   if (error) {
     return (
       <div className="page">
-        <Heading title={error instanceof ApiError && error.status === 404 ? "This asset is not here" : "Asset"} />
+        <Heading title={error instanceof ApiError && error.status === 404 ? "This file is not here" : "File"} />
         <Failure error={error} retry={() => void refetch()} />
-        <Link to="/">Go to the vault</Link>
+        <Link to="/">Go to the files</Link>
       </div>
     );
   }
@@ -41,13 +41,17 @@ export function AssetPage() {
 }
 
 function Kept({ asset }: { asset: Asset }) {
-  const { version: chosen, tab = "copies" } = useSearch({ from: "/shell/asset/$id" });
+  const { version: chosen, tab: asked } = useSearch({ from: "/shell/asset/$id" });
   const navigate = useNavigate({ from: "/asset/$id" });
   const person = useMe();
   const [adding, setAdding] = useState(false);
   const [withdrawing, setWithdrawing] = useState(false);
   const latest = asset.versions[0]!;
   const version = asset.versions.find((item) => item.number === chosen) ?? latest;
+  // What is inside comes first, unless there is something wrong with the copies.
+  // Decided once, because a repair that finishes must not turn the page someone is reading.
+  const [usual] = useState(version.health.state === "safe" ? "preview" : "copies");
+  const tab = asked ?? usual;
   const base = `/api/assets/${asset.id}`;
   const mine = asset.can_manage && person.role !== "reader";
 
@@ -57,10 +61,10 @@ function Kept({ asset }: { asset: Asset }) {
       setWithdrawing(false);
       refresh("assets");
       tell(
-        "Withdrawn",
+        "Deleted",
         recorded
           ? "Nobody can open it any more. The nodes delete their copies now, or when they are back."
-          : "Too few nodes are up to back up this decision. If the catalogue were lost now, the asset could return.",
+          : "Too few nodes are up to back up this decision. If the catalogue were lost now, the file could return.",
       );
     },
     onError: complain,
@@ -68,14 +72,14 @@ function Kept({ asset }: { asset: Asset }) {
 
   const panels: { id: string; label: string; content: ReactNode }[] = [
     {
-      id: "copies",
-      label: asset.policy.k > 1 ? "Pieces" : "Copies",
-      content: <CopiesPanel key={version.number} asset={asset} version={version} />,
-    },
-    {
       id: "preview",
       label: "Preview",
       content: <PreviewPanel key={version.number} asset={asset} version={version} />,
+    },
+    {
+      id: "copies",
+      label: asset.policy.k > 1 ? "Pieces" : "Copies",
+      content: <CopiesPanel key={version.number} asset={asset} version={version} />,
     },
     { id: "history", label: "History", content: <HistoryPanel id={asset.id} /> },
     { id: "versions", label: "Versions", content: <VersionsPanel asset={asset} shown={version.number} /> },
@@ -91,7 +95,7 @@ function Kept({ asset }: { asset: Asset }) {
       <div className="page-head">
         <div>
           <Link to="/" className="back">
-            Vault
+            All files
           </Link>
           <Heading title={asset.title} />
           {asset.description && <p>{asset.description}</p>}
@@ -111,7 +115,7 @@ function Kept({ asset }: { asset: Asset }) {
               </Button>
               <Button look="plain" onClick={() => setWithdrawing(true)}>
                 <TrashIcon size={18} aria-hidden />
-                Withdraw
+                Delete
               </Button>
             </>
           )}
@@ -129,9 +133,9 @@ function Kept({ asset }: { asset: Asset }) {
 
       <div className="split">
         <Tabs.Root
-          value={panels.some((panel) => panel.id === tab) ? tab : "copies"}
+          value={panels.some((panel) => panel.id === tab) ? tab : usual}
           onValueChange={(next: string) =>
-            void navigate({ search: (old) => ({ ...old, tab: next === "copies" ? undefined : next }), replace: true })
+            void navigate({ search: (old) => ({ ...old, tab: next === usual ? undefined : next }), replace: true })
           }
         >
           <Tabs.List className="tabs">
@@ -154,8 +158,8 @@ function Kept({ asset }: { asset: Asset }) {
       <Confirm
         open={withdrawing}
         onOpenChange={setWithdrawing}
-        title="Withdraw this asset?"
-        action="Withdraw and delete"
+        title="Delete this file?"
+        action="Delete for good"
         busy={withdraw.isPending}
         onConfirm={() => withdraw.mutate()}
       >
@@ -163,7 +167,7 @@ function Kept({ asset }: { asset: Asset }) {
           {asset.versions.length > 1 ? `All ${asset.versions.length} versions` : "The content"} of {asset.title} will
           be deleted from the nodes. This cannot be undone.
         </p>
-        <p>The ledger keeps a record that an asset existed and was withdrawn, without its name.</p>
+        <p>The history keeps a record that a file existed and was deleted, without its name.</p>
       </Confirm>
     </div>
   );
@@ -172,8 +176,8 @@ function Kept({ asset }: { asset: Asset }) {
 function ExportMenu({ base, version }: { base: string; version: Version }) {
   const here = `${base}/versions/${version.number}`;
   const files = [
-    { href: `${base}/capsule`, name: "Capsule", hint: "Every version, with proof that can be checked offline" },
-    { href: `${here}/manifest`, name: "Preservation manifest", hint: "The exact record the ledger refers to" },
+    { href: `${base}/capsule`, name: "Everything, as one zip", hint: "Every version, with proof that can be checked offline" },
+    { href: `${here}/manifest`, name: "Preservation manifest", hint: "The exact record the history refers to" },
   ];
   if (version.environment) files.push({ href: `${here}/sbom`, name: "List of components", hint: "CycloneDX" });
   return (
@@ -225,22 +229,20 @@ function Facts({ asset, version }: { asset: Asset; version: Version }) {
           {version.filename}, {bytes(version.size)}
         </Fact>
         {format && (
-          <Fact name="Format">
-            {format.name} {format.version}
-            {format.puid && <span className="quiet"> ({format.puid})</span>}
+          <Fact name="Kind">
+            {plainFormat(format.name)}
           </Fact>
         )}
         {format?.risk && (
-          <Fact name="Risk of the format becoming unreadable">
+          <Fact name="Risk that nothing can open it later">
             <span className={`risk ${format.risk.level}`}>{sentence(format.risk.level)}</span>
             {format.risk.plan !== "Retain" && <span className="block">Advice: {format.risk.plan}</span>}
-            <span className="quiet small block">{format.risk.source}</span>
           </Fact>
         )}
-        <Fact name="Stored as">
-          {asset.policy.label}. Survives losing any {asset.policy.tolerates} nodes.
+        <Fact name="Kept as">
+          {asset.policy.label}. Survives losing any {asset.policy.tolerates} storage nodes.
         </Fact>
-        <Fact name="Preserved">
+        <Fact name="Added">
           {dateTime(version.created_at)} by {version.created_by}
         </Fact>
         {version.source && <Fact name="Came from">{version.source}</Fact>}
@@ -254,16 +256,28 @@ function Facts({ asset, version }: { asset: Asset; version: Version }) {
             ))}
           </Fact>
         )}
-        <Fact name="SHA-256 of the file">
+      </dl>
+      <details className="more small">
+        <summary>Technical details</summary>
+        <dl className="facts">
+        {format && (
+          <Fact name="Exact format">
+            {format.name} {format.version}
+            {format.puid && <span className="quiet"> ({format.puid})</span>}
+            {format.risk && <span className="quiet block">Risk from {format.risk.source}</span>}
+          </Fact>
+        )}
+        <Fact name="Fingerprint (SHA-256)">
           <span className="mono">{version.sha256}</span>
         </Fact>
         <Fact name="Compared with the sender's fingerprint">
           {version.checksum_supplied ? "Yes, on arrival" : "No, none was sent"}
         </Fact>
-        <Fact name="Asset ID">
+        <Fact name="File ID">
           <span className="mono">{asset.id}</span>
         </Fact>
-      </dl>
+        </dl>
+      </details>
     </aside>
   );
 }
@@ -274,9 +288,9 @@ function Withdrawn({ asset, at }: { asset: Asset; at: string }) {
       <div className="page-head">
         <div>
           <Link to="/" className="back">
-            Vault
+            All files
           </Link>
-          <Heading title="Withdrawn asset" />
+          <Heading title="Deleted file" />
           <p>The content was deleted on {dateTime(at)}. What remains is the record that it was here.</p>
         </div>
       </div>

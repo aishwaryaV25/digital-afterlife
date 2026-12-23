@@ -27,21 +27,25 @@ python -m venv .venv
 ```
 
 This starts a vault and five real storage nodes on your computer, with sample content, at <http://localhost:8400>.
-Choose *Open the demonstration* on the home page.
+Choose *Look inside the demo* on the home page.
+It is also online, to look at but not to change: <https://digital-afterlife-azure.vercel.app>. The front page has a one-minute
+video, and [a page to try the idea with a file of your own](https://digital-afterlife-azure.vercel.app/try), which stays in the browser.
 To use Docker instead, copy `.env.example` to `.env`, fill in its two values, and run
 `docker compose -f compose.yaml -f compose.demo.yaml up --build`.
 
 ### Ten minutes of breaking things
 
-1. **Open a file and damage a copy.** On *Lighthouse at dusk*, open the menu beside a copy and choose *Change one bit
-   of this copy*. Press *Check every copy*. The damaged one stands out, and the vault repairs it from the others.
-2. **Take nodes offline.** On *Nodes*, take two down. Every file still opens. Bring them back and watch them catch up.
+1. **Open a file and damage a copy.** On *Lighthouse at dusk*, choose *Copies*, open the menu beside
+   a copy and choose *Change one bit of this copy*. Press *Check every copy*. The damaged one stands out, and the vault
+   repairs it from the others.
+2. **Take nodes offline.** On *Storage*, take two down. Every file still opens. Bring them back and watch them catch up.
 3. **Bring software back to life.** On *Tide table program*, open *Environment* and press *Rebuild it*. The vault
    recreates its Python environment from what was archived, runs it, and compares the output with the record.
-4. **Check the history yourself.** On *Ledger*, your browser verifies the signatures. Open any entry and press
+4. **Check the history yourself.** On *History*, your browser verifies the signatures. Open any entry and press
    *Prove it is in the history*.
 5. **Find anything.** Press Ctrl+K or ⌘K and type. *Map* shows every copy of every file at a glance.
-6. **Take a file with you.** Export a *capsule*, unpack it, and run `python verify.py`. It needs none of this software.
+6. **Take a file with you.** Under *Export*, choose *Everything, as one zip*, unpack it, and run
+   `python verify.py`. It needs none of this software.
 
 ![A damaged copy stands out beside two intact ones](docs/images/damage-light.png)
 
@@ -116,6 +120,8 @@ cd web && npm run check && npm test && npm run e2e
 python deploy/smoke.py           # starts the containers, stops a node, damages a disk, checks nothing is lost
 python deploy/smoke.py public    # HTTPS and monitoring, then loses the vault and recovers it with the paper key
 python deploy/smoke_shared.py    # kills, freezes and replaces three vaults while people store files
+python deploy/smoke_site.py      # the public demonstration, with as little memory and processor as a free plan
+cd web && npm run film            # films the demo video again, after the console has changed (needs Edge)
 python deploy/smoke_cluster.py   # installs the Helm chart in a throwaway Kubernetes cluster
 ```
 

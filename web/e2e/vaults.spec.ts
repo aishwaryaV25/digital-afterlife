@@ -49,11 +49,11 @@ test("an upload is repeated by itself if its vault goes away", async ({ page }) 
     return route.fulfill({ status: 502, body: "" });
   });
   await page.goto("/");
-  await page.getByRole("button", { name: "Preserve files" }).click();
+  await page.getByRole("button", { name: "Add files" }).click();
   const dialog = page.locator(".dialog");
   const file = { name: "handed-over.txt", mimeType: "text/plain", buffer: Buffer.from("handed over") };
   await dialog.locator("input[type=file]").setInputFiles(file);
-  await dialog.getByRole("button", { name: "Preserve", exact: true }).click();
+  await dialog.getByRole("button", { name: "Add", exact: true }).click();
   await expect(page).toHaveURL(/\/asset\//, { timeout: 30_000 });
   expect(attempts).toHaveLength(2);
   expect(attempts[0]).toBeTruthy();

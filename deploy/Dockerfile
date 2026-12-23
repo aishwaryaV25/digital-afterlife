@@ -1,5 +1,6 @@
 # syntax=docker/dockerfile:1
-# Two images from one recipe: "node" keeps bytes, "vault" runs everything else.
+# Three images from one recipe: "node" keeps bytes, "vault" runs everything else, and "site" is a demonstration
+# for the internet with all of it in one container. It comes last, because hosting services build the last one.
 # Base images are fixed by digest, as this project advises others to do. Renew them with
 #   docker buildx imagetools inspect python:3.11-slim --format '{{json .Manifest.Digest}}'
 
@@ -49,3 +50,16 @@ EXPOSE 8400
 HEALTHCHECK --interval=10s --timeout=4s --start-period=40s --start-interval=1s \
   CMD ["python", "-c", "import urllib.request as r; r.urlopen('http://127.0.0.1:8400/healthz', timeout=3)"]
 CMD ["afterlife", "serve", "--host", "0.0.0.0"]
+
+# Visitors can look and change nothing. The archive is made here, once, so that every copy of this image shows the
+# same one and starts quickly. That puts its signing key in the image: it protects made-up content and nothing else.
+FROM vault AS filled
+# Unusual ports, because some services build on a network where the usual ones are taken.
+RUN ["afterlife", "demo", "--public", "--prepare", "--no-open", "--data", "/tmp/site", "--port", "28400"]
+
+FROM vault AS site
+COPY --from=filled --chown=10001:10001 /tmp/site /app/site
+# Some services let a container write to /tmp only.
+CMD ["sh", "-c", "rm -rf /tmp/site && cp -r /app/site /tmp/site && exec afterlife demo --public --no-open --data /tmp/site --port ${PORT:-8400}"]
+HEALTHCHECK --interval=10s --timeout=4s --start-period=60s --start-interval=1s \
+  CMD ["python", "-c", "import os, urllib.request as r; r.urlopen('http://127.0.0.1:' + os.environ.get('PORT', '8400') + '/healthz', timeout=3)"]

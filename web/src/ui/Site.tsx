@@ -24,8 +24,8 @@ export function Site({ children }: { children: ReactNode }) {
           <Link to="/welcome" hash="how" className="site-section">
             How it works
           </Link>
-          <Link to="/welcome" hash="survives" className="site-section">
-            What it survives
+          <Link to="/try" className="site-section">
+            Try your own file
           </Link>
           <Door />
         </nav>
@@ -47,7 +47,7 @@ function Door() {
   const person = useQuery(me).data;
   return person ? (
     <Link to="/" className="button">
-      Go to the vault
+      Go to the files
     </Link>
   ) : (
     <Link to="/sign-in" className="button">
@@ -66,7 +66,7 @@ export function Start() {
     <div className="start">
       {person ? (
         <Link to="/" className="button primary large">
-          Go to the vault
+          Go to the files
         </Link>
       ) : (
         <>
@@ -105,7 +105,7 @@ function OpenDemo() {
 
   return (
     <Button look="primary" className="large" busy={busy} onClick={() => void open()}>
-      Open the demonstration
+      Look inside the demo
     </Button>
   );
 }

@@ -68,3 +68,21 @@ export function healthText({ state, good, k, n }: Health): string {
 export function list(items: string[]): string {
   return new Intl.ListFormat("en-GB", { type: "conjunction" }).format(items);
 }
+
+const PLAIN: [RegExp, string][] = [
+  [/portable network graphics/i, "PNG picture"],
+  [/jpeg|exchangeable image/i, "JPEG picture"],
+  [/graphics interchange/i, "GIF picture"],
+  [/portable document format|acrobat pdf/i, "PDF document"],
+  [/plain text/i, "Text"],
+  [/comma separated/i, "Table (CSV)"],
+  [/waveform audio/i, "Sound (WAV)"],
+  [/macromedia flash|shockwave/i, "Flash animation"],
+  [/^zip format/i, "Zip archive"],
+  [/hypertext markup/i, "Web page"],
+];
+
+/** What people call a format. The registry's own name is among the technical details. */
+export function plainFormat(name: string | null | undefined): string {
+  return PLAIN.find(([pattern]) => name && pattern.test(name))?.[1] ?? name ?? "";
+}

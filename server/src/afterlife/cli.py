@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import os
 import sys
 import tempfile
 import threading
@@ -235,24 +236,35 @@ def demo(
     port: Annotated[int, typer.Option(help="Port for the console. Nodes take the five after it")] = 8400,
     open_browser: Annotated[bool, typer.Option("--open/--no-open", help="Open the console")] = True,
     docker: Annotated[bool, typer.Option("--docker", help="Rebuild any project, in containers")] = False,
+    public: Annotated[
+        bool, typer.Option("--public", help="Let visitors only look, and listen to other computers as well")
+    ] = False,
+    prepare: Annotated[
+        bool, typer.Option("--prepare", help="Only make the sample content, then exit")
+    ] = False,
 ) -> None:
     """Run a vault and five real storage nodes on this computer, with sample content.
 
+    With --public it can go on the internet, behind something that speaks HTTPS. It then needs a data folder
+    of its own, because the visitors' account is made together with the samples.
+
     Without --docker, the only software it will rebuild is the sample that comes with it.
     """
+    from .demo import seed
     from .local import CannotStart, Cluster
 
-    site = REPOSITORY / "web" / "dist"
+    # In a container these are elsewhere, and its image says where.
+    site = Path(os.environ.get("AFTERLIFE_WEB_ROOT", REPOSITORY / "web" / "dist"))
     if not (site / "index.html").is_file():
         raise fail("The console has not been built. Run `npm ci` and `npm run build` in the web folder.")
     try:
-        cluster = Cluster(data / "nodes", first_port=port + 1)
+        cluster = Cluster(data / "nodes", first_port=port + 1, together=public)
     except CannotStart as error:
         raise fail(str(error)) from error
     try:
         address = f"http://localhost:{port}"
         typer.echo(f"The console will be at {address}. Press Ctrl+C to stop everything.")
-        if open_browser:
+        if open_browser and not prepare:
             webbrowser.open(address)
         rebuilds: Literal["off", "docker"] = "docker" if docker else "off"
         settings = Settings(
@@ -260,17 +272,26 @@ def demo(
             rebuilds=rebuilds,
             nodes=cluster.addresses,
             demo=True,
-            account_requests=True,
+            account_requests=not public,
+            demo_read_only=public,
             allow_faults=True,
-            secure_cookies=False,
-            tick_seconds=5,
-            audit_every_seconds=60,
+            secure_cookies=public,
+            # Nobody breaks anything on the internet, so there it can take its time on a small computer.
+            tick_seconds=60 if public else 5,
+            audit_every_seconds=3600 if public else 60,
             relocate_after_seconds=120,
             web_root=site,
-            samples=REPOSITORY / "samples",
-            measurements=REPOSITORY / "docs" / "measurements.json",
+            samples=Path(os.environ.get("AFTERLIFE_SAMPLES", REPOSITORY / "samples")),
+            measurements=Path(
+                os.environ.get("AFTERLIFE_MEASUREMENTS", REPOSITORY / "docs" / "measurements.json")
+            ),
         )
-        serve_app(settings, "127.0.0.1", port)
+        if prepare:
+            with _opened(settings, None, alone=True) as vault:
+                seed(vault, settings.samples)
+            return
+        # Visitors of a public one can change nothing, so it may listen to everyone.
+        serve_app(settings, "0.0.0.0" if public else "127.0.0.1", port)  # noqa: S104
     except AlreadyRunning as error:
         raise fail(f"Stop the other demo first: {error}.") from error
     finally:

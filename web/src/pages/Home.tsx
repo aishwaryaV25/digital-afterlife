@@ -1,49 +1,60 @@
-import { FiveCopies } from "../ui/FiveCopies";
+import { Link } from "@tanstack/react-router";
+
 import { Heading } from "../ui/kit";
 import { Site, Start } from "../ui/Site";
 
 const STEPS = [
   {
-    title: "It goes to several places",
-    text: "A file is copied to three or five storage nodes, or cut into five coded pieces of which any three are enough. They are spread over different places.",
+    title: "You add a file",
+    text: "A photo, a document, or even an old program. Anything you would hate to lose.",
   },
   {
-    title: "Every copy is read back",
-    text: "On a schedule, each copy is read from its disk and compared with the SHA-256 fingerprint taken when the file arrived.",
+    title: "It is copied to several computers",
+    text: "They stand in different places, so one fire or one broken disk cannot take them all.",
   },
   {
-    title: "Damage is repaired",
-    text: "A copy that no longer matches is replaced from the ones that do. If a node stays away too long, its copies are rebuilt on another.",
+    title: "Every copy is checked, again and again",
+    text: "If a copy is damaged or missing, it is replaced from a good one. Nobody has to notice first.",
   },
-  {
-    title: "All of it is written down",
-    text: "Every event goes into a signed history that the storage nodes vouch for. Your own browser can check it.",
-  },
+];
+
+const FOR = [
+  { title: "Families", text: "Photos, letters and recordings that should reach the grandchildren." },
+  { title: "Researchers", text: "Data that must still be the same, and still be there, in twenty years." },
+  { title: "Museums and archives", text: "Collections that have to outlive the software they were made with." },
 ];
 
 const POLICIES = [
   { name: "Three copies", storage: "3 times the file", lose: "any two" },
   { name: "Five copies", storage: "5 times the file", lose: "any four" },
-  { name: "Five coded pieces", storage: "1.67 times the file", lose: "any two" },
+  { name: "Five pieces, of which three are enough", storage: "1.67 times the file", lose: "any two" },
 ];
 
 const MORE = [
   {
-    title: "Software that still runs",
-    text: "It records what a Python program needs, rebuilds that environment later, and compares the output with the original.",
+    title: "Nobody can quietly change the past",
+    text: "Everything that happens to a file is written in a signed history, which your own browser can check.",
   },
   {
-    title: "Formats that are fading",
-    text: "Each file's format is identified, and those at risk of becoming unreadable are marked.",
+    title: "Old programs can run again",
+    text: "For Python programs it also keeps what they need, builds that again later, and checks that the result is the same.",
   },
   {
-    title: "A copy to take with you",
-    text: "Export a file with its whole history as one zip. The checker inside needs none of this software.",
+    title: "It warns about old file types",
+    text: "Some files survive, but nothing can open them any more. Types at risk are marked early.",
   },
   {
     title: "Private unless you share",
-    text: "Files are shared person by person. Withdrawing one deletes its content from every node and keeps only the record.",
+    text: "You choose, person by person, who may see a file. You can take a file with you at any time.",
   },
+];
+
+const STORY = [
+  "A picture is added. It is kept on three computers.",
+  "One copy is damaged on purpose.",
+  "The check finds the damaged copy and replaces it from a good one.",
+  "Two of the five computers are switched off. The picture still opens.",
+  "The history shows everything that happened.",
 ];
 
 export function HomePage() {
@@ -51,18 +62,39 @@ export function HomePage() {
     <Site>
       <section className="hero">
         <div className="hero-words">
-          <Heading title="Files that outlast the disks they sit on" />
+          <Heading title="Keep your files safe, even when computers break" />
           <p>
-            Digital Afterlife keeps several copies of every file, checks them, and repairs the ones that go bad. It can
-            lose disks, machines and even its own database, and still give your files back unchanged.
+            Disks fail and copies go bad without anyone noticing. Digital Afterlife keeps each file on several
+            computers, checks every copy, and repairs the damaged ones by itself.
           </p>
           <Start />
+          <Link to="/try" className="try-link">
+            Or try it with your own file, right here
+          </Link>
         </div>
-        <FiveCopies />
+        <figure id="video" className="film">
+          <video controls playsInline preload="none" poster="/demo.jpg" width={1280} height={720} aria-label="Demo video, about one minute, without sound">
+            <source src="/demo.mp4" type="video/mp4" />
+          </video>
+          <figcaption>
+            <strong>Watch it lose a copy and repair it</strong>
+            <span>
+              About one minute, no sound needed. In the demo, five programs on one machine play the five computers.
+            </span>
+            <details className="more">
+              <summary>Read it instead</summary>
+              <ol>
+                {STORY.map((part) => (
+                  <li key={part}>{part}</li>
+                ))}
+              </ol>
+            </details>
+          </figcaption>
+        </figure>
       </section>
 
       <section id="how" className="site-part" aria-labelledby="how-title">
-        <h2 id="how-title">What happens to a file</h2>
+        <h2 id="how-title">How it works</h2>
         <ol className="how-steps">
           {STEPS.map(({ title, text }) => (
             <li key={title}>
@@ -73,30 +105,40 @@ export function HomePage() {
         </ol>
       </section>
 
+      <section className="site-part" aria-labelledby="for-title">
+        <h2 id="for-title">Who it is for</h2>
+        <ul className="more-list three">
+          {FOR.map(({ title, text }) => (
+            <li key={title}>
+              <h3>{title}</h3>
+              <p>{text}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+
       <section id="survives" className="site-part" aria-labelledby="survives-title">
         <div className="two-up">
           <div>
-            <h2 id="survives-title">How much it can lose</h2>
-            <p>
-              You choose for each file. Whatever you choose, a file that does not match its fingerprint is never served.
-            </p>
+            <h2 id="survives-title">How much can break?</h2>
+            <p>You choose for each file. More copies take more space and survive more.</p>
           </div>
           <table className="table stacks">
             <thead>
               <tr>
                 <th scope="col">Kept as</th>
-                <th scope="col">Storage used</th>
-                <th scope="col">Nodes it can lose</th>
+                <th scope="col">Space it takes</th>
+                <th scope="col">Computers it can lose</th>
               </tr>
             </thead>
             <tbody>
               {POLICIES.map(({ name, storage, lose }) => (
                 <tr key={name}>
                   <th scope="row">{name}</th>
-                  <td data-label="Storage used">
+                  <td data-label="Space it takes">
                     <span>{storage}</span>
                   </td>
-                  <td data-label="Nodes it can lose">
+                  <td data-label="Computers it can lose">
                     <span>{lose}</span>
                   </td>
                 </tr>
@@ -107,7 +149,7 @@ export function HomePage() {
       </section>
 
       <section className="site-part" aria-labelledby="more-title">
-        <h2 id="more-title">More than copies</h2>
+        <h2 id="more-title">What else it does</h2>
         <ul className="more-list">
           {MORE.map(({ title, text }) => (
             <li key={title}>
@@ -120,17 +162,17 @@ export function HomePage() {
 
       <section className="site-part" aria-labelledby="not-title">
         <div className="two-up">
-          <h2 id="not-title">What it does not promise</h2>
+          <h2 id="not-title">What it cannot do</h2>
           <ul className="plain-list">
-            <li>It cannot bring back a file once too many of its copies are gone at the same time.</li>
-            <li>It does not hide files from the people who run the storage nodes. They can read what is on their disks.</li>
+            <li>It cannot bring back a file when too many of its copies are gone at the same time.</li>
+            <li>It does not hide files from the people who run the computers they are kept on.</li>
             <li>It is a working prototype. Do not make it the only home of something you cannot lose.</li>
           </ul>
         </div>
       </section>
 
       <section className="site-end" aria-labelledby="end-title">
-        <h2 id="end-title">See it lose a disk and carry on</h2>
+        <h2 id="end-title">See it for yourself</h2>
         <Start />
       </section>
     </Site>

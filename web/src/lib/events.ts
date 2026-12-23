@@ -21,25 +21,25 @@ export function describe(event: LedgerEvent): { text: string; tone: Tone } {
   const say = (text: string, tone: Tone = "off") => ({ text, tone });
   switch (event.type) {
     case "asset.created":
-      return say("Asset created");
+      return say("File added");
     case "version.added":
-      return say(`Version ${data.version} preserved on ${list(data.nodes!)}`, "good");
+      return say(`Version ${data.version} stored on ${list(data.nodes!)}`, "good");
     case "asset.withdrawn":
-      return say("Asset withdrawn and its content deleted", "bad");
+      return say("File deleted from every node", "bad");
     case "access.granted":
       return say("Access given to someone");
     case "access.removed":
       return say("Access taken away from someone");
     case "capsule.exported":
-      return say("Capsule exported");
+      return say("File exported with its history");
     case "drill.run":
       return say(
         {
-          corrupt: `Drill: one bit changed in the copy on ${data.node}`,
-          delete: `Drill: the copy on ${data.node} deleted`,
-          offline: `Drill: ${data.node} taken offline`,
-          online: `Drill over: ${data.node} back online`,
-        }[String(data.action)] ?? "Drill",
+          corrupt: `Test: one bit changed in the copy on ${data.node}`,
+          delete: `Test: the copy on ${data.node} deleted`,
+          offline: `Test: ${data.node} taken offline`,
+          online: `Test over: ${data.node} back online`,
+        }[String(data.action)] ?? "Test",
       );
     case "fragment.damaged":
       return say(

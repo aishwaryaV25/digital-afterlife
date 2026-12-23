@@ -85,7 +85,7 @@ export function MapPage() {
 
 function consequence(assets: Placed[], lost: ReadonlySet<string>, missing: boolean): string {
   const all = missing ? "Everything that was found" : "Every file";
-  if (assets.length === 0) return "Once something is preserved, you can see here where every copy of it is.";
+  if (assets.length === 0) return "Once there is a file, you can see here where every copy of it is.";
   const gone = assets.filter((asset) => !readable(asset, lost));
   if (gone.length) {
     const names = gone.slice(0, 3).map((asset) => asset.title);

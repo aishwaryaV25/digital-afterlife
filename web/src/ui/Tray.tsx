@@ -8,11 +8,11 @@ import { Button, StateMark } from "./kit";
 
 function headline(jobs: Job[]): string {
   const busy = jobs.filter(active).length;
-  if (busy) return `Preserving ${many(busy, "file")}`;
+  if (busy) return `Adding ${many(busy, "file")}`;
   const failed = jobs.filter((job) => job.stage === "failed").length;
   if (failed) return `${many(failed, "file")} did not arrive`;
   const added = jobs.filter((job) => job.stage === "done").length;
-  return added ? `${many(added, "file")} preserved` : "Nothing new to preserve";
+  return added ? `${many(added, "file")} added` : "Nothing new to add";
 }
 
 /** What is being uploaded, on every page. */
@@ -65,7 +65,7 @@ function Row({ job }: { job: Job }) {
         )}
         {stage === "done" ? (
           <StateMark tone={job.recorded ? "good" : "warn"}>
-            {job.recorded ? "Preserved" : "Preserved, but too few nodes have the record yet"}
+            {job.recorded ? "Added" : "Added, but too few nodes have the record yet"}
           </StateMark>
         ) : stage === "known" ? (
           <StateMark tone="off">Already here</StateMark>
