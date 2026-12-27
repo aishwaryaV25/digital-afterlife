@@ -139,3 +139,8 @@ freezes them at chosen moments and at random.
 - Nodes hold plain originals. Anyone with access to a node's disk can read them.
 - Only Python projects can be rebuilt and run. Dependencies of other languages are recorded, not rebuilt.
 - Tested on one computer, with nodes as separate processes and as containers. Not yet across real machines.
+
+## Licence
+
+[MIT](LICENSE). The libraries, typefaces and tools it uses keep their own licences, listed in
+[sources and credits](docs/references.md).
