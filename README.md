@@ -14,7 +14,8 @@ failures it survives. It does not claim that anything lasts for ever.
 
 ## Try it
 
-You need Python 3.11 or later and Node 22 or later.
+You need Python 3.11 or later and Node 22 or later. One sample, *Tide table program*, can be rebuilt only with Python
+3.11, because that is what its record asks for.
 
 ```sh
 cd web

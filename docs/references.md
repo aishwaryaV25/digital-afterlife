@@ -26,6 +26,7 @@ Star counts are from 18 and 19 December 2026 and only show how widely something 
 | [mui/base-ui](https://github.com/mui/base-ui) | 11,678 | MIT | Accessible dialogs, menus, tabs and tooltips |
 | [TanStack/router](https://github.com/TanStack/router), [query](https://github.com/TanStack/query) | 15,469, 50,749 | MIT | Pages and data in the console |
 | [phosphor-icons/react](https://github.com/phosphor-icons/react) | | MIT | Icons |
+| [mrdoob/three.js](https://github.com/mrdoob/three.js) | | MIT | The 3D picture on the front page |
 | [Omnibus-Type/Archivo](https://github.com/Omnibus-Type/Archivo) | 168 | OFL-1.1 | Text typeface |
 | [eigilnikolajsen/commit-mono](https://github.com/eigilnikolajsen/commit-mono) | | OFL-1.1 | Typeface for digests and code |
 | [paulmillr/noble-ed25519](https://github.com/paulmillr/noble-ed25519), [noble-hashes](https://github.com/paulmillr/noble-hashes) | | MIT | Checking signatures in the browser |

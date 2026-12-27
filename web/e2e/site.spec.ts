@@ -66,6 +66,33 @@ test.describe("a visitor", () => {
     expect(sent).toEqual([]);
   });
 
+  for (const without of [false, true]) {
+    test(`destroys computers on the front page${without ? ", in a browser that cannot draw in 3D" : ""}`, async ({ page }) => {
+      if (without) {
+        await page.addInitScript(() => {
+          HTMLCanvasElement.prototype.getContext = () => null;
+        });
+      }
+      await page.goto("/welcome");
+      const five = page.locator(".five");
+      await expect(five.locator("canvas")).toHaveCount(without ? 0 : 1);
+      const says = five.getByRole("status");
+      await five.getByRole("button", { name: "Destroy computer 1" }).click();
+      await expect(says).toContainText("A new one is being made");
+      await expect(says).toContainText("three good copies again");
+      await expect(five.getByRole("button", { name: "Destroy computer 2" })).toContainText("Has a copy");
+
+      // Faster than anything could be repaired.
+      await five.getByRole("list").evaluate((list) => {
+        for (const at of [1, 2, 4]) list.querySelectorAll("button")[at]!.click();
+      });
+      await expect(says).toContainText("The picture is gone");
+      await accessible(page);
+      await five.getByRole("button", { name: "Start again" }).click();
+      await expect(says).toContainText("Destroy one");
+    });
+  }
+
   test("can watch the video, also after it was refused at first", async ({ page }) => {
     let refuse = true;
     await page.route("**/demo.mp4", (route) => (refuse ? route.fulfill({ status: 403, body: "no" }) : route.continue()));

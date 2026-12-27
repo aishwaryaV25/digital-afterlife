@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 
+import { Computers } from "../ui/Computers";
 import { Film } from "../ui/Film";
 import { Heading } from "../ui/kit";
 import { Site, Start } from "../ui/Site";
@@ -73,11 +74,15 @@ export function HomePage() {
             Or try it with your own file, right here
           </Link>
         </div>
-        <figure id="video" className="film">
+        <Computers />
+      </section>
+
+      <section id="video" className="site-part" aria-labelledby="video-title">
+        <h2 id="video-title">Watch the real thing do it</h2>
+        <figure className="film">
           <Film />
           <figcaption>
-            <strong>Watch it lose a copy and repair it</strong>
-            <span>
+                        <span>
               About one minute, no sound needed. In the demo, five programs on one machine play the five computers.
             </span>
             <details className="more">
