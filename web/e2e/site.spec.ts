@@ -77,9 +77,19 @@ test.describe("a visitor", () => {
       const five = page.locator(".five");
       await expect(five.locator("canvas")).toHaveCount(without ? 0 : 1);
       const says = five.getByRole("status");
+      // Some messages are short. All are written down, because a slow computer would look too late.
+      await says.evaluate((status) => {
+        const said: string[] = [];
+        new MutationObserver(() => said.push(status.textContent)).observe(status, { childList: true, characterData: true, subtree: true });
+        Object.assign(window, { said });
+      });
       await five.getByRole("button", { name: "Destroy computer 1" }).click();
-      await expect(says).toContainText("A new one is being made");
       await expect(says).toContainText("three good copies again");
+      expect(await page.evaluate(() => (window as unknown as { said: string[] }).said)).toEqual([
+        "Two good copies are left. A new one is being made.",
+        "The picture is safe. A new copy is on its way to computer 2.",
+        "The picture is safe, with three good copies again.",
+      ]);
       await expect(five.getByRole("button", { name: "Destroy computer 2" })).toContainText("Has a copy");
 
       // Faster than anything could be repaired.
