@@ -14,6 +14,7 @@ What the system defends against, what it does not, and where each defence is tes
 | What happens | What stops it | Test |
 | --- | --- | --- |
 | A disk changes a bit | Every file on a node is named by its SHA-256 and re-read on a schedule | `test_damage_is_found_repaired_and_recorded` |
+| The vault's own disk changes an upload before it is stored | It is hashed again after it was cut into pieces, and refused if it is not what arrived | `test_an_upload_that_went_bad_on_this_server_is_refused_not_stored` |
 | A node lies about a file it lost | The vault can fetch the bytes and hash them itself, and always does before serving | `test_the_vault_checks_bytes_itself_when_asked` |
 | As many nodes disappear as the policy allows | Any `k` pieces rebuild the file | `test_reads_survive_exactly_the_losses_the_policy_promises` |
 | The database is lost | It is rebuilt from the nodes and a backup of the vault's key | `test_a_vault_from_its_first_day_to_its_worst` |

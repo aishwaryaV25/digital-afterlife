@@ -45,7 +45,7 @@ from .ledger import count_unrecovered
 from .members import PRIVATE
 from .metrics import Metrics
 from .nodes import NodeRefused, Unreachable
-from .objects import NotEnoughNodes, Unrecoverable
+from .objects import ChangedOnTheWay, NotEnoughNodes, Unrecoverable
 from .once import Once
 from .people import VISITOR, BadName, has_key
 from .requests import TooMany, code_of
@@ -334,6 +334,7 @@ def create_app(vault: Vault, topics: Topics) -> FastAPI:
         (NotFound, 404, "There is nothing here, or it is not shared with you."),
         (Unrecoverable, 503, None),
         (NotEnoughNodes, 503, None),
+        (ChangedOnTheWay, 503, None),
         (capsule.NotWitnessedYet, 409, "The newest history is still being witnessed. Try again in a moment."),
         (Rejected, 422, None),
         (KitTooLarge, 422, None),

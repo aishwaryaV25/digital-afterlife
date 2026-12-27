@@ -93,7 +93,8 @@ class World:
 
     def submission(self, data=b"hello", filename="note.txt", **more):
         sha256 = hashlib.sha256(data).hexdigest()
-        path = self.root / f"upload-{sha256[:12]}"
+        # A file of its own, as each upload has. Threads would otherwise empty it while another reads it.
+        path = self.root / f"upload-{secrets.token_hex(8)}"
         path.write_bytes(data)
         return Submission(path=path, filename=filename, sha256=sha256, size=len(data), **more)
 

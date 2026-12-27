@@ -65,6 +65,10 @@ class Superseded(NotEnoughNodes):
     """The copies are no longer promised to this job, so someone may have deleted them already."""
 
 
+class ChangedOnTheWay(Exception):
+    """An upload is no longer what arrived. Sending it again is safe, because nothing was kept."""
+
+
 class Unrecoverable(Exception):
     """Fewer than k good fragments can be reached right now."""
 
@@ -278,6 +282,13 @@ class Objects:
     def _store(self, job: str, source: Path, sha256: str, size: int, policy: Policy) -> Stored:
         with self.workspace() as folder:
             fragments = erasure.encode(source, policy, folder)
+            # The upload was hashed as it came in, and has waited on a disk of ours since. If that changed it,
+            # the pieces would match their own digests and still be of the wrong file. Nobody would know until
+            # it was read.
+            length = policy.fragment_size(size)
+            actual = fragments[0].sha256 if policy.k == 1 else erasure.digest_file(source)
+            if actual != sha256 or any(fragment.size != length for fragment in fragments):
+                raise ChangedOnTheWay("the upload changed on this server before it was stored")
             up = self._up()
             with self._db.write() as session:
                 known = session.scalar(select(Object).filter_by(sha256=sha256, k=policy.k, n=policy.n))

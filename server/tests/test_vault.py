@@ -17,7 +17,7 @@ from afterlife.core.checkpoint import Verifier
 from afterlife.only_one import AlreadyRunning, OnlyOne
 from afterlife.vault.archive import NotFound, Rejected, clean_filename, health
 from afterlife.vault.db import Deletion, Event, Fragment, NodeState, Object, Version
-from afterlife.vault.objects import NotEnoughNodes, Unrecoverable
+from afterlife.vault.objects import ChangedOnTheWay, NotEnoughNodes, Unrecoverable
 from afterlife.vault.resurrect import CannotResurrect, resurrect
 
 DATA = random.Random(11).randbytes(40_000)
@@ -52,6 +52,22 @@ def test_reads_survive_exactly_the_losses_the_policy_promises(world, policy, see
     world.fault(node, "corrupt", sha256)
     with pytest.raises(Unrecoverable):
         world.read(ada, asset_id)
+
+
+@pytest.mark.parametrize("policy", EVERY_POLICY)
+@pytest.mark.parametrize("damage", ["one bit", "cut short", "emptied"])
+def test_an_upload_that_went_bad_on_this_server_is_refused_not_stored(world, policy, damage):
+    """It was hashed on its way in. The disk it waited on may have changed it since."""
+    ada, submission = world.person(), world.submission(DATA, policy_id=policy)
+    changed = {"one bit": bytes([DATA[0] ^ 1]) + DATA[1:], "cut short": DATA[:-9], "emptied": b""}[damage]
+    submission.path.write_bytes(changed)
+    with pytest.raises(ChangedOnTheWay):
+        world.vault.archive.ingest(ada, submission)
+    with world.vault.db.read() as session:
+        assert session.scalars(select(Version)).all() == []
+
+    submission.path.write_bytes(DATA)
+    assert world.read(ada, world.vault.archive.ingest(ada, submission).id) == DATA
 
 
 def test_copies_go_to_different_zones(world):
