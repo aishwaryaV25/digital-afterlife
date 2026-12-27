@@ -8,6 +8,7 @@ import random
 import re
 import shutil
 import subprocess
+import sys
 import zipfile
 
 import pytest
@@ -21,6 +22,11 @@ from afterlife.vault.archive import Submission
 from afterlife.vault.capsule import build
 from afterlife.vault.config import Settings
 from afterlife.vault.service import Vault
+
+# The sample asks for Python 3.11. Any other refuses it, which has a test of its own in test_environments.py.
+on_the_samples_python = pytest.mark.skipif(
+    sys.version_info[:2] != (3, 11), reason="the sample needs Python 3.11"
+)
 
 DATA = random.Random(3).randbytes(200_000)
 PROJECT = tide_table(cli.REPOSITORY / "samples")
@@ -248,6 +254,7 @@ def test_version():
     assert run("version").output.strip() == __version__
 
 
+@on_the_samples_python
 def test_a_project_is_rebuilt_from_a_capsule(world, tmp_path):
     """Everything needed is in the capsule. The vault that made it is not asked."""
     ada = world.person()

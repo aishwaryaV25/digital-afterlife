@@ -525,6 +525,19 @@ def test_timeout_releases_grandchild(tmp_path: Path) -> None:
                 time.sleep(0.02)
 
 
+def test_another_python_than_the_one_asked_for_is_refused(tmp_path: Path) -> None:
+    path = tmp_path / "old.zip"
+    with zipfile.ZipFile(path, "w") as archive:
+        for file in SAMPLE.rglob("*"):
+            if file.is_file():
+                content = b"3.6" if file.name == ".python-version" else file.read_bytes()
+                archive.writestr((Path("old") / file.relative_to(SAMPLE)).as_posix(), content)
+    result = rebuild(path, inspect(path), runner="venv", timeout=120)
+    assert not result.ok and result.stdout_sha256 is None
+    assert "does not match the requested 3.6" in result.log
+
+
+@pytest.mark.skipif(sys.version_info[:2] != (3, 11), reason="the sample needs Python 3.11")
 def test_real_venv_rebuild_of_archived_sample(tmp_path: Path) -> None:
     path = tmp_path / "tide-table.zip"
     files = [

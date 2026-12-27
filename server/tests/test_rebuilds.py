@@ -27,6 +27,11 @@ from afterlife.vault.archive import NotFound
 from afterlife.vault.db import Rebuild, Version
 from afterlife.vault.rebuilds import CannotRebuild
 
+# The sample asks for Python 3.11. Any other refuses it, which has a test of its own in test_environments.py.
+on_the_samples_python = pytest.mark.skipif(
+    sys.version_info[:2] != (3, 11), reason="the sample needs Python 3.11"
+)
+
 DIGEST = "ab" * 32
 DECLARATION = f'[rebuild]\ncommand = ["python", "main.py"]\nexpected_stdout_sha256 = "{DIGEST}"'
 
@@ -81,6 +86,7 @@ def docker(world, monkeypatch):
 # --- for real -------------------------------------------------------------------------------------------
 
 
+@on_the_samples_python
 def test_the_sample_comes_back_to_life_despite_damage_and_an_outage(world):
     """The whole promise at once. Nothing is faked: the program is installed, run and compared."""
     ada, project = world.person(), tide_table(REPOSITORY / "samples")
@@ -103,7 +109,7 @@ def test_the_sample_comes_back_to_life_despite_damage_and_an_outage(world):
     assert all(step["ok"] for step in steps)
     assert done.stdout_sha256 == done.expected_sha256 and done.runner == "venv"
     assert done.output.startswith("Lantern Harbour")
-    assert done.python_version.startswith(f"3.{sys.version_info.minor}.")
+    assert done.python_version.startswith("3.11.")
     (entry,) = world.events("rebuild.finished")
     assert entry["data"]["outcome"] == "reconstructed" and entry["actor"] == ada.id
     assert "corrupt" in world.states(asset), "the bad copy was noticed on the way"
