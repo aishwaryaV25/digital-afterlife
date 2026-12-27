@@ -66,16 +66,24 @@ test.describe("a visitor", () => {
     expect(sent).toEqual([]);
   });
 
-  test("can watch the video", async ({ page }) => {
+  test("can watch the video, also after it was refused at first", async ({ page }) => {
+    let refuse = true;
+    await page.route("**/demo.mp4", (route) => (refuse ? route.fulfill({ status: 403, body: "no" }) : route.continue()));
     await page.goto("/welcome");
-    const film = await page.request.get("/demo.mp4", { headers: { Range: "bytes=0-99" } });
-    expect([film.status(), film.headers()["content-type"]]).toEqual([206, "video/mp4"]);
+    await page.getByRole("button", { name: "Play the video" }).click();
+    await expect(page.getByRole("alert")).toContainText("The video did not load");
+    refuse = false;
     // The browser without patented formats, which the automatic checks use, cannot play it.
     if (!(await page.evaluate(() => document.createElement("video").canPlayType('video/mp4; codecs="avc1.42E01E"')))) return;
-    const lasts = await page.locator("video").evaluate(async (video: HTMLVideoElement) => {
-      video.muted = true;
-      await video.play();
-      return video.duration;
+    await page.getByRole("button", { name: "Try again" }).click();
+    const video = page.locator("video");
+    // It starts by itself, can jump, and gets to the end.
+    await expect.poll(() => video.evaluate((film: HTMLVideoElement) => film.currentTime)).toBeGreaterThan(0.5);
+    const lasts = await video.evaluate(async (film: HTMLVideoElement) => {
+      const ended = new Promise((resolve) => film.addEventListener("ended", resolve, { once: true }));
+      film.currentTime = film.duration - 2;
+      await ended;
+      return film.duration;
     });
     expect(lasts).toBeGreaterThan(20);
   });

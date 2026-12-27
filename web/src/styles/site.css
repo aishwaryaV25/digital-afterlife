@@ -130,6 +130,28 @@ html:has(.site) {
   background: var(--sheet);
 }
 
+.film-cover {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.film-cover > * {
+  grid-area: 1 / 1;
+}
+
+.film-cover img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 6px;
+}
+
+.film-cover .button {
+  min-width: 11rem;
+  box-shadow: var(--shadow);
+}
+
 .film figcaption {
   display: grid;
   gap: 0.125rem;

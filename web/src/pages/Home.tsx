@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 
+import { Film } from "../ui/Film";
 import { Heading } from "../ui/kit";
 import { Site, Start } from "../ui/Site";
 
@@ -73,9 +74,7 @@ export function HomePage() {
           </Link>
         </div>
         <figure id="video" className="film">
-          <video controls playsInline preload="none" poster="/demo.jpg" width={1280} height={720} aria-label="Demo video, about one minute, without sound">
-            <source src="/demo.mp4" type="video/mp4" />
-          </video>
+          <Film />
           <figcaption>
             <strong>Watch it lose a copy and repair it</strong>
             <span>

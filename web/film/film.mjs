@@ -9,6 +9,8 @@ import { join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { chromium } from "@playwright/test";
 
+import { whole } from "./whole.mjs";
+
 const PORT = 8700;
 const HOME = `http://localhost:${PORT}`;
 const WIDTH = 1280;
@@ -30,7 +32,7 @@ try {
   }
   const { frames, captions, end } = await play();
   const film = await develop(frames, captions, end);
-  await writeFile("public/demo.mp4", Buffer.from(film.video, "base64"));
+  await writeFile("public/demo.mp4", whole(Buffer.from(film.video, "base64")));
   await writeFile("public/demo.jpg", Buffer.from(film.poster, "base64"));
   console.log(`${film.seconds.toFixed(0)} s, ${(film.video.length * 0.75 / 1e6).toFixed(1)} MB, ${frames.length} frames`);
 } finally {
