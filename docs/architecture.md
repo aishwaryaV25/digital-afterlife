@@ -154,7 +154,14 @@ during that time stops it. After it, the heirs can read what they were left. Not
 The page *Lock a file* encrypts a file in the browser and splits the key among people, so that any few of them can open it
 together. Fewer learn nothing. The vault only ever gets the locked file, and only if somebody adds it.
 
-It uses two published standards, and nothing of its own, because it has to work when this project is forgotten. The cards
+The locked file may be needed when this website is gone. So people can save *the opening page* with it: one HTML file of
+less than half a megabyte, which opens locked files from a disk, without internet.
+[`vite.open.config.ts`](../web/vite.open.config.ts) makes it from the same code as the website, with script and styles
+inside. The page's own content policy allows that one script and no connection at all. It first tries itself on a tiny
+locked file. Where that fails, it says what to do instead. That is so in browsers that are too old, in the previews of
+some phones, and on the website itself, whose policy refuses scripts inside a page.
+
+All of this uses two published standards, and nothing of its own, in case that page is lost as well. The cards
 are [SLIP-39](https://github.com/satoshilabs/slips/blob/master/slip-0039.md): 128 random bits, split with Shamir's scheme
 into cards of 20 words, with a checksum that finds any three wrong words. The file is [age](https://age-encryption.org) with a
 passphrase, which is the secret on the cards in hexadecimal. So this opens it too:
