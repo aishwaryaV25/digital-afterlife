@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
 
 import type { Page } from "@playwright/test";
 
@@ -224,6 +225,113 @@ test.describe("a visitor", () => {
     });
   }
 
+  test("answers four questions and is told the one thing to do first", async ({ page }) => {
+    await page.goto("/welcome");
+    const part = page.getByRole("region", { name: "How safe are your files right now?" });
+    const says = part.getByRole("status");
+    const answer = (question: RegExp, name: string) => part.getByRole("group", { name: question }).getByRole("radio", { name }).check({ force: true });
+    await answer(/two places/, "Yes");
+    await expect(says).toHaveText("3 to go.");
+    await answer(/outside your home/, "Yes");
+    await answer(/last year/, "No");
+    await answer(/somebody else/, "No");
+    await expect(says).toContainText("2 of 4. Here is what to do first.");
+    await expect(says.getByRole("link", { name: "Check your copy" })).toBeVisible();
+    await answer(/last year/, "Yes");
+    await answer(/somebody else/, "Yes");
+    await expect(says).toContainText("All four.");
+    // The dots must say the same as the number beside them.
+    for (const [number, all, lost] of [["1 in 74", 74, 1], ["38 of 100", 100, 38]] as const) {
+      const fact = page.locator(".facts-list > li").filter({ hasText: number });
+      await expect(fact.locator(".dots span")).toHaveCount(all);
+      await expect(fact.locator(".dots .lost")).toHaveCount(lost);
+    }
+  });
+
+  test("checks a folder, and later sees what is missing or damaged", async ({ page }, info) => {
+    const folder = (name: string, files: Record<string, string>) => {
+      mkdirSync(info.outputPath(name, "sub"), { recursive: true });
+      for (const [file, words] of Object.entries(files)) writeFileSync(info.outputPath(name, file), words);
+      return info.outputPath(name);
+    };
+    await page.goto("/welcome");
+    await page.getByRole("region", { name: "Start with something small, today" }).getByRole("link", { name: /Check a folder/ }).click();
+    const sent: string[] = [];
+    page.on("request", (request) => request.method() !== "GET" && sent.push(request.url()));
+    const start = page.getByLabel(/Choose (a|another) folder/);
+    const original = folder("photos", { "a.jpg": "one", "b.jpg": "two", "c.jpg": "three", "sub/d.jpg": "four", "again.jpg": "one" });
+    await start.setInputFiles(original);
+    await expect(page.getByRole("region", { name: "What is in photos" })).toContainText("5 files, 18 bytes.");
+    await expect(page.getByText("1 file there more than once")).toBeVisible();
+    const download = page.waitForEvent("download");
+    await page.getByRole("link", { name: "Save the list for next time" }).click();
+    expect((await download).suggestedFilename()).toMatch(/^file-list-\d{4}-\d\d-\d\d\.txt$/);
+    const list = info.outputPath("list.txt");
+    await (await download).saveAs(list);
+
+    await start.setInputFiles(folder("stick", { "a.jpg": "one", "b.jpg": "twX", "sub/d.jpg": "four", "again.jpg": "one", "new.jpg": "" }));
+    const compare = page.getByRole("region", { name: "Compare it" });
+    await compare.getByLabel("Choose a saved list").setInputFiles({ name: "x.txt", mimeType: "text/plain", buffer: Buffer.from("no") });
+    await expect(page.getByRole("alert")).toContainText("x.txt is not a list that was saved here");
+    await compare.getByLabel("Choose a saved list").setInputFiles(list);
+    await expect(compare).toContainText("Not everything from list.txt is here as it was.");
+    for (const [title, name] of [["1 file missing", "c.jpg"], ["1 file changed", "b.jpg"], ["1 file new", "new.jpg"]] as const) {
+      await compare.getByText(title).click();
+      await expect(compare.getByText(name, { exact: true })).toBeVisible();
+    }
+    await expect(compare).toContainText("3 files exactly the same");
+    await accessible(page);
+    await fits(page);
+
+    await start.setInputFiles(folder("full copy", { "a.jpg": "one", "b.jpg": "two", "c.jpg": "three", "sub/d.jpg": "four", "again.jpg": "one" }));
+    await compare.getByLabel("Choose the original folder").setInputFiles(original);
+    await expect(compare).toContainText("Everything from photos is here and unchanged.");
+    expect(sent).toEqual([]);
+  });
+
+  test("makes a page with photos and a story, which opens by itself", async ({ page, context }, info) => {
+    await page.goto("/memory");
+    await page.getByLabel("What is it about?").fill("Nani’s <b>kitchen</b>");
+    await expect(page.getByRole("link", { name: "Save the page" })).toHaveCount(0);
+    await page.getByLabel("The story").fill("She cooked for eleven people.\n\nEvery day. <script>document.title = 'bad'</script>");
+    await page.getByLabel("Add photos").setInputFiles(["public/demo.jpg", "public/icon.svg"]);
+    await expect(page.getByRole("alert")).toContainText("icon.svg is not a photo that every browser can show");
+    await page.getByLabel("Words for photo 1").fill("The stove");
+    await accessible(page);
+    await fits(page);
+    const download = page.waitForEvent("download");
+    await page.getByRole("link", { name: "Save the page" }).click();
+    const saved = info.outputPath("memory.html");
+    await (await download).saveAs(saved);
+
+    const alone = await context.newPage();
+    await alone.goto(pathToFileURL(saved).href);
+    await expect(alone).toHaveTitle("Nani’s <b>kitchen</b>");
+    await expect(alone.getByRole("heading")).toHaveText("Nani’s <b>kitchen</b>");
+    await expect(alone.getByText("Every day.")).toBeVisible();
+    expect(await alone.getByRole("img", { name: "The stove" }).evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(100);
+  });
+
+  test("writes a sheet for the family, with only the lines that say something", async ({ page, context }, info) => {
+    await page.goto("/plan");
+    await page.getByLabel("Whose things are these?").fill("Asha");
+    await page.getByRole("group", { name: "Line 1" }).getByLabel("Where it is").fill("Blue folder");
+    await page.getByRole("button", { name: "Add a line" }).click();
+    const last = page.getByRole("group", { name: "Line 6" });
+    await last.getByLabel("What").fill("Garden shed");
+    await last.getByLabel("Who can help").fill("Ravi");
+    await accessible(page);
+    await fits(page);
+    const download = page.waitForEvent("download");
+    await page.getByRole("link", { name: "Save the sheet" }).click();
+    expect((await download).suggestedFilename()).toBe("Where everything is Asha.html");
+    const saved = info.outputPath("sheet.html");
+    await (await download).saveAs(saved);
+    const alone = await context.newPage();
+    await alone.goto(pathToFileURL(saved).href);
+    await expect(alone.getByRole("row")).toHaveText([/What.*Where it is.*Who can help/, "House and property papersBlue folder", "Garden shedRavi"]);
+  });
+
   test("compares the ways to keep a file by switching computers off", async ({ page }) => {
     await page.goto("/welcome");
     const part = page.getByRole("region", { name: "How much can break?" });
@@ -273,6 +381,10 @@ test.describe("a visitor", () => {
     ["signing in", "/sign-in", ".demo-door"],
     ["trying it", "/try", ".file-button"],
     ["keeping a file", "/keep", "#save-title"],
+    ["checking a folder", "/check", "#check-know"],
+    ["saving a memory", "/memory", "#memory-know"],
+    ["a sheet for the family", "/plan", "#plan-know"],
+    ["a year of dots", "/year", "#day-title"],
   ] as const) {
     test(`${name}: accessible in light and dark, and fits every width`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });

@@ -1,10 +1,11 @@
 import { CheckCircleIcon, DownloadSimpleIcon } from "@phosphor-icons/react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { type ChangeEvent, createContext, type DragEvent, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 
 import { ENGLISH, fill, pick, read, RIGHT_TO_LEFT, size as inBytes, type Words } from "../lib/languages";
 import { ENOUGH, PIECES } from "../lib/pieces";
 import { harmless, MOST, open, pack, type Piece, restore } from "../lib/saved";
+import { dropped, FileButton } from "../ui/files";
 import { Button, Heading, Notice } from "../ui/kit";
 import { LanguagePicker } from "../ui/LanguagePicker";
 import { Rebuilt } from "../ui/Rebuilt";
@@ -133,29 +134,6 @@ function Page() {
     </>
   );
 }
-
-function FileButton({ label, many, onFiles }: { label: string; many?: boolean; onFiles: (files: File[]) => void }) {
-  function pick(event: ChangeEvent<HTMLInputElement>) {
-    const files = [...(event.target.files ?? [])];
-    event.target.value = "";
-    if (files.length > 0) onFiles(files);
-  }
-  return (
-    <label className="button primary large file-button">
-      {label}
-      <input type="file" className="hidden" multiple={many} onChange={pick} />
-    </label>
-  );
-}
-
-/** Files can be dropped anywhere on a part of the page. */
-const dropped = (onFiles: (files: File[]) => void) => ({
-  onDragOver: (event: DragEvent) => event.preventDefault(),
-  onDrop: (event: DragEvent) => {
-    event.preventDefault();
-    if (event.dataTransfer.files.length > 0) onFiles([...event.dataTransfer.files]);
-  },
-});
 
 interface Ready {
   name: string;
