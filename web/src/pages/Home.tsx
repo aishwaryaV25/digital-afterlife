@@ -1,35 +1,79 @@
+import { Link } from "@tanstack/react-router";
+
 import { Film } from "../ui/Film";
 import { Site, Start } from "../ui/Site";
 import { Story } from "../ui/Story";
+import { Strength } from "../ui/Strength";
+
+const TROUBLES = [
+  {
+    what: "A disk breaks",
+    answer: "The file still opens from another computer. The lost copy is made again by itself.",
+  },
+  {
+    what: "A copy goes bad, and nobody notices",
+    answer: "Every file has a fingerprint. Copies are compared with it again and again, and a bad one is replaced.",
+  },
+  {
+    what: "The computer that runs it all is lost",
+    answer: "The others still have everything. With the recovery key that you wrote down, a new one takes over.",
+  },
+  {
+    what: "Someone changes something in secret",
+    answer: "Everything that happens to a file goes into a signed history. Your own browser can check that it is still true.",
+  },
+  {
+    what: "Nothing opens this type of file any more",
+    answer: "File types that are dying out are marked early, while there is still a program to convert them.",
+  },
+  {
+    what: "An old program no longer starts",
+    answer: "For Python programs it also keeps what they need, builds that again, and checks that the result is the same.",
+  },
+];
 
 const FOR = [
-  { title: "Families", text: "Photos, letters and recordings that should reach the grandchildren." },
-  { title: "Researchers", text: "Data that must still be the same, and still be there, in twenty years." },
-  { title: "Museums and archives", text: "Collections that have to outlive the software they were made with." },
+  {
+    who: "Families",
+    text: "Wedding photos, letters, a grandmother’s voice. Nobody can make them a second time.",
+    keep: "Small and precious: keep five copies.",
+  },
+  {
+    who: "Researchers",
+    text: "Measurements that others must be able to check in twenty years, with the program that worked them out.",
+    keep: "Large: five pieces take the least space.",
+  },
+  {
+    who: "Museums and archives",
+    text: "Scans, films and recordings that have to outlive the software they were made with.",
+    keep: "Mixed: choose for each file.",
+  },
 ];
 
-const POLICIES = [
-  { name: "Three copies", storage: "3 times the file", lose: "any two" },
-  { name: "Five copies", storage: "5 times the file", lose: "any four" },
-  { name: "Five pieces, of which three are enough", storage: "1.67 times the file", lose: "any two" },
-];
-
-const MORE = [
+const ANSWERS = [
   {
-    title: "Nobody can quietly change the past",
-    text: "Everything that happens to a file is written in a signed history, which your own browser can check.",
+    question: "Can a file still be lost?",
+    answer: "Yes, if too many computers with a copy fail before new copies are made. Above you can see how many that is.",
   },
   {
-    title: "Old programs can run again",
-    text: "For Python programs it also keeps what they need, builds that again later, and checks that the result is the same.",
+    question: "Who can see my files?",
+    answer: "Only you, until you share one with somebody. But whoever runs the computers could read what is stored on them.",
   },
   {
-    title: "It warns about old file types",
-    text: "Some files survive, but nothing can open them any more. Types at risk are marked early.",
+    question: "Can I get my files out again?",
+    answer: "Yes, at any time, and exactly as they went in. They are not locked into this project.",
   },
   {
-    title: "Private unless you share",
-    text: "You choose, person by person, who may see a file. You can take a file with you at any time.",
+    question: "Can I delete something?",
+    answer: "Yes. The content is deleted from every computer. The history keeps only the fact that there was a file.",
+  },
+  {
+    question: "Are there really five computers?",
+    answer: "In the demo, five separate programs on one machine play them. Set up for real, each runs on its own computer.",
+  },
+  {
+    question: "Should I trust it with my only copy?",
+    answer: "Not yet. It is a working prototype. Keep another copy of anything you cannot lose.",
   },
 ];
 
@@ -66,75 +110,61 @@ export function HomePage() {
         </figure>
       </section>
 
+      <section id="survives" className="site-part" aria-labelledby="survives-title">
+        <div className="lead">
+          <h2 id="survives-title">How much can break?</h2>
+          <p>You decide for each file. Choose a way to keep it, then switch computers off and see if it still opens.</p>
+        </div>
+        <Strength />
+      </section>
+
+      <section className="site-part" aria-labelledby="troubles-title">
+        <div className="lead">
+          <h2 id="troubles-title">What can go wrong, and what happens then</h2>
+          <p>Broken disks are only one way to lose a file.</p>
+        </div>
+        <dl className="troubles">
+          {TROUBLES.map(({ what, answer }) => (
+            <div key={what}>
+              <dt>{what}</dt>
+              <dd>{answer}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+
       <section className="site-part" aria-labelledby="for-title">
         <h2 id="for-title">Who it is for</h2>
         <ul className="more-list three">
-          {FOR.map(({ title, text }) => (
-            <li key={title}>
-              <h3>{title}</h3>
+          {FOR.map(({ who, text, keep }) => (
+            <li key={who}>
+              <h3>{who}</h3>
               <p>{text}</p>
+              <p className="keep">{keep}</p>
             </li>
           ))}
         </ul>
       </section>
 
-      <section id="survives" className="site-part" aria-labelledby="survives-title">
-        <div className="two-up">
-          <div>
-            <h2 id="survives-title">How much can break?</h2>
-            <p>You choose for each file. More copies take more space and survive more.</p>
-          </div>
-          <table className="table stacks">
-            <thead>
-              <tr>
-                <th scope="col">Kept as</th>
-                <th scope="col">Space it takes</th>
-                <th scope="col">Computers it can lose</th>
-              </tr>
-            </thead>
-            <tbody>
-              {POLICIES.map(({ name, storage, lose }) => (
-                <tr key={name}>
-                  <th scope="row">{name}</th>
-                  <td data-label="Space it takes">
-                    <span>{storage}</span>
-                  </td>
-                  <td data-label="Computers it can lose">
-                    <span>{lose}</span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <section className="site-part" aria-labelledby="more-title">
-        <h2 id="more-title">What else it does</h2>
+      <section className="site-part" aria-labelledby="answers-title">
+        <h2 id="answers-title">Straight answers</h2>
         <ul className="more-list">
-          {MORE.map(({ title, text }) => (
-            <li key={title}>
-              <h3>{title}</h3>
-              <p>{text}</p>
+          {ANSWERS.map(({ question, answer }) => (
+            <li key={question}>
+              <h3>{question}</h3>
+              <p>{answer}</p>
             </li>
           ))}
         </ul>
-      </section>
-
-      <section className="site-part" aria-labelledby="not-title">
-        <div className="two-up">
-          <h2 id="not-title">What it cannot do</h2>
-          <ul className="plain-list">
-            <li>It cannot bring back a file when too many of its copies are gone at the same time.</li>
-            <li>It does not hide files from the people who run the computers they are kept on.</li>
-            <li>It is a working prototype. Do not make it the only home of something you cannot lose.</li>
-          </ul>
-        </div>
       </section>
 
       <section className="site-end" aria-labelledby="end-title">
         <h2 id="end-title">See it for yourself</h2>
         <Start />
+        <p>
+          Or <Link to="/try">try it with your own file</Link>. That happens in your browser, and the file never leaves your
+          device.
+        </p>
       </section>
     </Site>
   );

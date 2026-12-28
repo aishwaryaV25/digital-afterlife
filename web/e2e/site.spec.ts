@@ -42,7 +42,7 @@ test.describe("a visitor", () => {
 
   test("destroys computers with a file of their own, which stays on their device", async ({ page }) => {
     await page.goto("/welcome");
-    await page.getByRole("link", { name: "Try it with your own file" }).click();
+    await page.getByRole("link", { name: "Try it with your own file" }).first().click();
     const sent: string[] = [];
     page.on("request", (request) => request.method() !== "GET" && sent.push(request.url()));
     const words = "Grandmother's recipes, all of them.";
@@ -113,6 +113,27 @@ test.describe("a visitor", () => {
       await expect(says).toContainText("Destroy one");
     });
   }
+
+  test("compares the ways to keep a file by switching computers off", async ({ page }) => {
+    await page.goto("/welcome");
+    const part = page.getByRole("region", { name: "How much can break?" });
+    const says = part.getByRole("status");
+    const press = (name: string) => part.getByRole("button", { name }).click();
+    await press("Switch off computer 1");
+    await press("Switch off computer 3");
+    await expect(says).toHaveText("The photo still opens. 1 of 3 copies is left.");
+    await part.getByRole("radio", { name: /Five pieces/ }).check();
+    await expect(says).toHaveText("The photo still opens. 3 of 5 pieces are left, and 3 are enough.");
+    await press("Switch off computer 5");
+    await expect(says).toHaveText("The photo is gone. Only 2 of 5 pieces are left, and it takes 3.");
+    await accessible(page);
+    await part.getByRole("radio", { name: /Three copies/ }).check();
+    await expect(says).toHaveText("The photo is gone. No copy of it is left.");
+    await part.getByRole("radio", { name: /Five copies/ }).check();
+    await expect(says).toHaveText("The photo still opens. 2 of 5 copies are left.");
+    await press("Switch on computer 5");
+    await expect(says).toHaveText("The photo still opens. 3 of 5 copies are left.");
+  });
 
   test("can watch the video, also after it was refused at first", async ({ page }) => {
     let refuse = true;
