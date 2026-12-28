@@ -157,7 +157,11 @@ class Grant(Base):
 
 
 class Object(Base):
-    """One sequence of bytes under one policy. Versions with identical content share it."""
+    """One sequence of bytes under one policy. Versions with identical content share it.
+
+    Encrypted content is shared only between the files of one person. Each has a key of its own, so nobody can
+    tell from what they are shown that someone else has the same file.
+    """
 
     __tablename__ = "objects"
 
@@ -166,6 +170,12 @@ class Object(Base):
     size: Mapped[int] = mapped_column(BigInteger)
     k: Mapped[int]
     n: Mapped[int]
+    # Who may share it: a person, or nobody else if it is the object's own ID. Empty if it is not encrypted.
+    scope: Mapped[str] = mapped_column(String(19), default="")
+    # What the pieces make up, if that is not the content itself but its encrypted form. See core/sealed.py.
+    sealed_sha256: Mapped[str | None] = mapped_column(Digest)
+    sealed_size: Mapped[int | None] = mapped_column(BigInteger)
+    locked_key: Mapped[str | None] = mapped_column(String(100))
     # False until a version refers to it, so an upload that crashed can be found and cleaned up.
     committed: Mapped[bool] = mapped_column(default=False)
     created_at: Mapped[str] = mapped_column(Time, default=now)
@@ -174,7 +184,15 @@ class Object(Base):
         order_by="Fragment.position", cascade="all, delete-orphan", back_populates="object"
     )
 
-    __table_args__ = (UniqueConstraint("sha256", "k", "n", name="one_object_per_policy"),)
+    __table_args__ = (UniqueConstraint("sha256", "k", "n", "scope", name="one_object_per_policy"),)
+
+    @property
+    def stored(self) -> tuple[str, int]:
+        """Digest and size of what the pieces make up."""
+        if self.locked_key is None:
+            return self.sha256, self.size
+        assert self.sealed_sha256 is not None and self.sealed_size is not None
+        return self.sealed_sha256, self.sealed_size
 
 
 class Version(Base):
@@ -678,7 +696,7 @@ class Database:
 
         Vaults that start together do this one after the other, and all but the first find it done.
         """
-        with self.engine.begin() as connection:
+        with self._upgrading() as connection:
             if self.shared:
                 connection.execute(text("SET LOCAL lock_timeout = 0"))
                 connection.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": WRITING})
@@ -686,6 +704,32 @@ class Database:
                 command.upgrade(self.migrations(connection), "head")
             except CommandError as error:
                 raise Unavailable(f"a newer version has changed this database ({error})") from error
+
+    @contextmanager
+    def _upgrading(self) -> Iterator[Connection]:
+        """One transaction for all of it.
+
+        SQLite changes a table by dropping it and putting a copy in its place. With foreign keys on, that
+        would also delete whatever refers to it. They can only be turned off outside of a transaction.
+        """
+        if self.engine.dialect.name != "sqlite":
+            with self.engine.begin() as connection:
+                yield connection
+            return
+        with self.engine.connect() as connection:
+            raw = connection.connection.driver_connection
+            assert raw is not None
+            raw.execute("PRAGMA foreign_keys=OFF")
+            try:
+                # Python would otherwise begin one only before the first change to a row.
+                raw.execute("BEGIN IMMEDIATE")
+                yield connection
+                if raw.execute("PRAGMA foreign_key_check").fetchone():
+                    raise Unavailable("the catalogue could not be brought up to date without losing records")
+                connection.commit()
+            finally:
+                raw.rollback()
+                raw.execute("PRAGMA foreign_keys=ON")
 
     @staticmethod
     def migrations(connection: Connection) -> Config:

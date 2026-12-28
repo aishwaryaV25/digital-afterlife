@@ -83,6 +83,12 @@ class Settings(BaseSettings):
     name: str = Field(default="vault.afterlife.local", pattern=r"^[a-z0-9][a-z0-9.-]{0,62}$")
 
     max_upload: int = Field(default=512 << 20, gt=0)
+    encrypt: bool = Field(
+        default=True, description="Whether to encrypt new files before they are sent to the nodes"
+    )
+    room_per_person: int = Field(
+        default=0, ge=0, description="How many bytes the files of one person may have. 0 for no limit"
+    )
     node_timeout: float = 30.0
     tick_seconds: float = Field(default=15.0, gt=0, description="How often the monitor wakes")
     audit_every_seconds: float = Field(default=300.0, gt=0, description="Longest time between checks")

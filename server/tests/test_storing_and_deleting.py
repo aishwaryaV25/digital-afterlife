@@ -23,6 +23,9 @@ from afterlife.vault.objects import NotEnoughNodes, Objects, Superseded
 DATA = b"wanted again a moment later" * 40
 SHA = hashlib.sha256(DATA).hexdigest()
 
+# What is stored here is looked for by its digest, and people share what is the same.
+pytestmark = pytest.mark.plain
+
 
 def holders(world, sha256=SHA):
     return {name for name in world.names if world.blob(name, sha256).exists()}
@@ -36,7 +39,8 @@ def count(world, table, *where):
 def another_vault(world, number=2):
     vault = world.vault
     scratch = world.root / f"scratch-{number}"
-    objects = Objects(vault.db, vault.nodes, vault.ledger, scratch, vault.settings.relocate_after_seconds)
+    grace = vault.settings.relocate_after_seconds
+    objects = Objects(vault.db, vault.nodes, vault.ledger, scratch, grace, encrypt=False)
     return Archive(vault.settings, vault.db, vault.nodes, vault.ledger, objects)
 
 

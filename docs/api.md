@@ -66,6 +66,7 @@ Only for admins, except where it says otherwise.
 | | |
 | --- | --- |
 | `GET /api/me` | Who you are (everyone) |
+| `GET /api/me/room` | How many bytes your files have, as `used`, and may have, as `room`. 0 is no limit (everyone) |
 | `GET /api/me/login` | The email address you sign in with, or null (everyone) |
 | `PUT /api/me/login` | Set your `email` and `password` (everyone). The `proof` is the password or access key you have now. Ends your other sessions |
 | `POST /api/me/login/remove` | Delete both (everyone). Takes your access key as `key`, the only way in afterwards |

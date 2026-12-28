@@ -872,6 +872,7 @@ def test_bringing_back_what_is_missing_is_tried_again(world, monkeypatch):
     assert owners(world) == {asset: "Ada"}
 
 
+@pytest.mark.plain
 def test_withdrawing_reaches_versions_that_are_still_missing(world):
     """Their content has to go as well, although the catalogue does not know yet where it is."""
     ada = world.person("Ada", "admin")

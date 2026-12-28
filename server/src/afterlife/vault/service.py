@@ -69,6 +69,7 @@ class Vault:
             settings.data / "scratch",
             settings.relocate_after_seconds,
             self.members,
+            encrypt=settings.encrypt,
         )
         self.kits = Kits(
             settings.data,

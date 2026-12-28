@@ -16,7 +16,7 @@ from sqlalchemy import Select, delete, exists, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from afterlife import __version__
-from afterlife.core import canonical
+from afterlife.core import canonical, sealed
 from afterlife.core.erasure import Policy
 from afterlife.environments.capture import capture
 from afterlife.formats.identify import identifier
@@ -236,6 +236,8 @@ class Archive:
                 policy = self._settings.option(submission.policy_id).policy
             related = self._related(session, user, submission.related)
 
+            self._make_sure_there_is_room(session, user, submission.size)
+
         found_format = identifier().identify(submission.path, filename)
         environment = capture(submission.path, filename)
 
@@ -244,7 +246,7 @@ class Archive:
                 locks.enter_context(self._objects.locked(asset_id))
             locks.enter_context(self._objects.locked(submission.sha256))
             stored = locks.enter_context(
-                self._objects.store(submission.path, submission.sha256, submission.size, policy)
+                self._objects.store(submission.path, submission.sha256, submission.size, policy, user.id)
             )
             with self._db.write() as session:
                 held = self._objects.commit(session, stored)
@@ -270,6 +272,8 @@ class Archive:
                 number, previous = self._next_version(session, asset.id)
                 if previous.get("sha256") == submission.sha256:
                     raise Rejected("This file is identical to the current version, so nothing was added.")
+                # Again, because others of theirs may have arrived meanwhile. Here they come one by one.
+                self._make_sure_there_is_room(session, user, submission.size)
                 note = clean_text(submission.note, 2000)
                 created_at = now()
                 manifest = canonical.encode(
@@ -301,8 +305,9 @@ class Archive:
                             "k": policy.k,
                             "n": policy.n,
                             "code": "copies" if policy.k == 1 else "reed-solomon/gf256-11d/cauchy",
-                            "fragment_size": policy.fragment_size(submission.size),
+                            "fragment_size": policy.fragment_size(held.stored[1]),
                             "fragments": [f.sha256 for f in held.fragments],
+                            **_sealed(held),
                         },
                         "environment": environment,
                     }
@@ -354,6 +359,24 @@ class Archive:
                     )
                 created = asset.id
         return self._hand_out(created, number, manifest)
+
+    @staticmethod
+    def used(session: Session, user_id: str) -> int:
+        """How many bytes the files of one person have, every version counted in full.
+
+        What they take up on the nodes is something else. That would tell people what others have stored.
+        """
+        sizes = select(func.coalesce(func.sum(Version.size), 0)).join(Asset, Asset.id == Version.asset_id)
+        theirs = Asset.owner_id == user_id, Asset.withdrawn_at.is_(None)
+        return int(session.scalar(sizes.where(*theirs)) or 0)
+
+    def _make_sure_there_is_room(self, session: Session, user: User, size: int) -> None:
+        room = self._settings.room_per_person
+        if room and (used := self.used(session, user.id)) + size > room:
+            raise Rejected(
+                f"There is no room for this file. It has {_mb(size)}, and {_mb(max(0, room - used))} of your "
+                f"{_mb(room)} is left. Withdraw something you no longer need, or ask an admin for more."
+            )
 
     @staticmethod
     def _next_version(session: Session, asset_id: str) -> tuple[int, dict[str, Any]]:
@@ -604,6 +627,18 @@ class Archive:
             manifests = {version.manifest_sha256 for version in asset.versions}
             self._objects.forget(session, "manifests", manifests, asset.id)
             self._ledger.append(session, "asset.withdrawn", actor=user.id, asset=asset.id)
+
+
+def _mb(size: int) -> str:
+    return f"{size / (1 << 20):.1f} MB".replace(".0 MB", " MB")
+
+
+def _sealed(held: Object) -> dict[str, Any]:
+    """What it takes to open the content, next to this vault's key. Without that it is of no use to anyone."""
+    if held.locked_key is None:
+        return {}
+    sha256, size = held.stored
+    return {"sealed": {"form": sealed.FORM, "sha256": sha256, "size": size, "key": held.locked_key}}
 
 
 def may_see(user: User, owner_id: str, event: Event) -> bool:

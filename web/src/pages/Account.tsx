@@ -3,7 +3,8 @@ import { Link } from "@tanstack/react-router";
 import type { SyntheticEvent } from "react";
 
 import { post, put, type Recorded } from "../api";
-import { about, myLogin, refresh, useMe } from "../live";
+import { bytes } from "../lib/format";
+import { about, myLogin, myRoom, refresh, useMe } from "../live";
 import { EmailField, NEW_PASSWORD, ONLY_A_NAME, PasswordField, typed } from "../ui/Credentials";
 import { Bones, Button, Failure, Heading, Notice } from "../ui/kit";
 import { ROLES } from "../ui/roles";
@@ -26,6 +27,7 @@ export function AccountPage() {
           </p>
         </div>
       </div>
+      <Room />
       {vault?.demo_read_only ? (
         <Notice>
           Everyone who looks at this demonstration shares one account, so there is nothing to change here. In a vault of
@@ -42,6 +44,32 @@ export function AccountPage() {
         <Bones lines={5} />
       )}
     </div>
+  );
+}
+
+/** How much this person has stored, and how it is kept. */
+function Room() {
+  const { encrypted } = useMe();
+  const { data } = useQuery(myRoom);
+  if (!data) return null;
+  const { used, room } = data;
+  return (
+    <section className="account-room" aria-labelledby="account-room">
+      <h2 id="account-room">Your storage</h2>
+      {room > 0 && (
+        <meter aria-labelledby="account-room" min={0} max={room} high={room * 0.9} value={Math.min(used, room)} />
+      )}
+      <p>
+        {used === 0 ? "You have not stored anything yet." : `Your files have ${bytes(used)}.`}
+        {room > 0 && ` You can store up to ${bytes(room)}, counting every version.`}
+      </p>
+      {encrypted && (
+        <p className="quiet">
+          New files are encrypted before they are stored. Whoever runs this vault has the key. For something that only
+          you should be able to open, <Link to="/seal">lock the file</Link> first.
+        </p>
+      )}
+    </section>
   );
 }
 

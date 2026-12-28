@@ -19,6 +19,8 @@ export interface Me {
   role: Role;
   faults: boolean;
   max_upload: number;
+  /** Whether the vault encrypts new files. */
+  encrypted: boolean;
   policies: (Policy & { id: string })[];
 }
 

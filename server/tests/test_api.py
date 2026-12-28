@@ -977,3 +977,15 @@ def test_browsers_notice_a_new_website_even_if_its_files_look_as_old_and_as_larg
         browser = TestClient(create_app(api.world.vault, Topics()), base_url=HOST)
         tags.append(browser.get("/").headers["etag"])
     assert tags[0] != tags[1]
+
+
+def test_people_see_how_much_room_they_have_left(world):
+    world.open("vault", room_per_person=1000)
+    api = Api(world)
+    ada, ben = api.person("Ada"), api.person("Ben")
+    add(ada, b"a" * 900)
+    assert ada.get("/api/me/room").json() == {"used": 900, "room": 1000}
+    assert ben.get("/api/me/room").json() == {"used": 0, "room": 1000}
+    refused = ada.post("/api/assets", files={"file": ("more.txt", b"b" * 101)})
+    assert refused.status_code == 422 and "no room" in refused.json()["detail"]
+    assert ada.get("/api/me").json()["encrypted"] is True

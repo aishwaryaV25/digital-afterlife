@@ -57,4 +57,7 @@ ignore = ["B008", "RUF001", "RUF002", "RUF003", "S101", "S311", "S603", "S607"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q --strict-markers"
-markers = ["cluster: starts real storage-node processes on localhost"]
+markers = [
+    "cluster: starts real storage-node processes on localhost",
+    "plain: stores files without encryption, so that the test knows what they are called on the nodes",
+]

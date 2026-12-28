@@ -304,9 +304,9 @@ def demo(
 SITE_KEY = "AFTERLIFE_SITE_KEY"
 SITE_NOTICE = (
     "This is a small, free site. Everything is kept in one database, which protects against a damaged copy "
-    "but not against losing the database itself. Whoever runs the site could read what is kept here. Do not "
-    "put the only copy of anything here. The site sleeps when nobody visits, so passing files on after a "
-    "silence can take much longer than you choose."
+    "but not against losing the database itself. Files are encrypted, but whoever runs the site has the key "
+    "and could read them. Do not put the only copy of anything here. The site sleeps when nobody visits, so "
+    "passing files on after a silence can take much longer than you choose."
 )
 
 
@@ -327,6 +327,9 @@ def site(
         str | None, typer.Option(help="Only add the first admin, show their key once, then exit")
     ] = None,
     room: Annotated[int, typer.Option(help="How many MB the database may hold", min=50)] = 900,
+    room_per_person: Annotated[
+        int, typer.Option(help="How many MB the files of one person may have. 0 for no limit", min=0)
+    ] = 50,
 ) -> None:
     """Run a site with real accounts where there is no lasting disk, such as on Vercel.
 
@@ -370,6 +373,7 @@ def site(
                 notice=SITE_NOTICE,
                 # Vercel takes no request above 4.5 MB.
                 max_upload=4 << 20,
+                room_per_person=room_per_person << 20,
                 tick_seconds=60,
                 audit_every_seconds=6 * 3600,
                 web_root=os.environ.get("AFTERLIFE_WEB_ROOT", REPOSITORY / "web" / "dist"),
@@ -379,7 +383,9 @@ def site(
                     add_first_admin(vault, first_admin)
                 # A recovery brings a vault back from its nodes. Here they would be lost together with it.
                 typer.echo(
-                    "Only backups of the database help if it is lost. There is no recovery key for that."
+                    "Only backups of the database help if it is lost. There is no recovery key for that.\n"
+                    f"Files are encrypted with a key that is worked out from {SITE_KEY}. Keep a copy of it "
+                    "somewhere else: without it, nobody can open them, backups or not."
                 )
                 return
             serve_app(settings, "0.0.0.0", port)  # noqa: S104

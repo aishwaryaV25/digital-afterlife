@@ -86,8 +86,11 @@ Know what this is not:
 - **The nodes are not independent.** All of them are in one database. A copy that goes bad is found and repaired, but if the
   database is lost, everything is. There is no recovery key for that, so make backups with `pg_dump` and keep them elsewhere,
   together with `AFTERLIFE_SITE_KEY`.
+- **Without `AFTERLIFE_SITE_KEY` nobody can open the files.** They are encrypted with keys that depend on it, and the
+  database does not have it. Vercel would otherwise hold the only copy, so keep one somewhere else too.
 - **It is small.** A file can have 4 MB, because Vercel accepts no larger request. By default a file is cut into pieces that
-  need 1.7 times its size. New files are refused once the database holds 900 MB, which `--room` changes.
+  need 1.7 times its size, or less if it can be compressed. New files are refused once the database holds 900 MB, which `--room` changes.
+  One person can store 50 MB, which `--room-per-person` changes.
 - **It is only looked after while it runs.** Between visits the container is paused, and so are the checks and repairs.
 - **"Pass on" is slow there.** Time in which the site is paused counts for ten minutes at most, so that nobody is taken for
   gone because of it. On a site with few visitors, ninety days of silence can take years.
@@ -358,6 +361,8 @@ Set as environment variables. A list or an object is written as JSON.
 | `AFTERLIFE_NAME` | `vault.afterlife.local` | Name in signatures. Do not change it later |
 | `AFTERLIFE_POLICIES` | three | Storage policies to offer: `[{"id", "label", "k", "n"}]` |
 | `AFTERLIFE_MAX_UPLOAD` | 512 MB | In bytes |
+| `AFTERLIFE_ENCRYPT` | `true` | Whether new files are encrypted before they go to the nodes |
+| `AFTERLIFE_ROOM_PER_PERSON` | 0 | How many bytes the files of one person may have, all versions counted. 0 is no limit |
 | `AFTERLIFE_TICK_SECONDS` | 15 | How often the monitor wakes |
 | `AFTERLIFE_AUDIT_EVERY_SECONDS` | 300 | How often each copy is checked |
 | `AFTERLIFE_RELOCATE_AFTER_SECONDS` | 900 | How long a node may be away before its pieces move |

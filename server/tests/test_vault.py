@@ -309,6 +309,7 @@ def test_withdrawal_reaches_a_node_that_was_away(world):
     assert not any(b"iary" in raw or b"Ada" in raw for raw in world.raw_entries())
 
 
+@pytest.mark.plain
 def test_identical_uploads_at_once_make_one_object_and_all_succeed(world):
     people = [world.person(f"Person {index}") for index in range(6)]
     submission = world.submission(DATA)
@@ -347,6 +348,7 @@ def test_withdrawing_while_the_same_content_arrives_and_is_repaired(world):
         assert world.states(second) == {"intact"}
 
 
+@pytest.mark.plain
 def test_an_upload_that_died_half_way_is_cleaned_up(world):
     ada = world.person()
     submission = world.submission(DATA)

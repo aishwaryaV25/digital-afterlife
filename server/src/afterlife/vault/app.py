@@ -521,10 +521,17 @@ def create_app(vault: Vault, topics: Topics) -> FastAPI:
         return me(user) | {
             "faults": settings.allow_faults and user.role == "admin",
             "max_upload": settings.max_upload,
+            "encrypted": settings.encrypt,
             "policies": [
                 {"id": option.id, **settings.describe(option.k, option.n)} for option in settings.policies
             ],
         }
+
+    @api.get("/me/room")
+    def my_room(user: Anyone) -> dict[str, int]:
+        """How much this person has stored, and how much they may. 0 means that there is no limit."""
+        with vault.db.read() as session:
+            return {"used": vault.archive.used(session, user.id), "room": settings.room_per_person}
 
     @api.get("/me/login")
     def my_login(user: Anyone) -> dict[str, str | None]:
