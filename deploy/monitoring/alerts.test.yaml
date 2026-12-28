@@ -126,6 +126,15 @@ tests:
           - { labels: '{alertname="ChecksStopped"}', value: 1 }
           - { labels: '{alertname="RecoveryKitNotKept"}', value: 1 }
 
+  - name: Someone has been silent for long, and then signs in
+    interval: 1m
+    input_series:
+      - { series: 'afterlife_handovers_started{instance="v"}', values: "0x60 1x120 0x60" }
+    promql_expr_test:
+      - { expr: 'count(ALERTS{alertname="SomeoneMayBeGone", alertstate="firing"}) or vector(0)', eval_time: 90m, exp_samples: [{ labels: "{}", value: 0 }] }
+      - { expr: 'count(ALERTS{alertname="SomeoneMayBeGone", alertstate="firing"})', eval_time: 150m, exp_samples: [{ labels: "{}", value: 1 }] }
+      - { expr: 'count(ALERTS{alertname="SomeoneMayBeGone", alertstate="firing"}) or vector(0)', eval_time: 200m, exp_samples: [{ labels: "{}", value: 0 }] }
+
   - name: The kit was confirmed long ago
     interval: 1m
     input_series:

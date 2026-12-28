@@ -33,6 +33,7 @@
   "noMatch": "Z tych części nie da się odzyskać pliku. Zacznij od nowa z innymi.",
   "know": "Warto wiedzieć",
   "notLocked": "Części nie są zabezpieczone. Ktoś może odczytać fragment pliku. Dawaj je tylko osobom, którym ufasz.",
+  "lockFirst": "Najpierw zabezpiecz plik (po angielsku)",
   "apart": "Pięć części w jednym miejscu nic nie da. Przenieś je w różne miejsca.",
   "original": "Zachowaj też oryginał.",
   "offline": "Działa to także bez tej strony. Przechowuj ten mały program razem z częściami.",

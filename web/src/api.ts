@@ -284,12 +284,70 @@ export interface Person {
   created_at?: string;
   /** After a recovery, for someone whose key was replaced shortly before. */
   locked_out?: boolean;
+  /** When their files go to their people, unless they sign in. Only admins get to know. */
+  passed_on_at?: string | null;
 }
 
 /** What taking something away answers. */
 export interface Recorded {
   /** False while too few nodes know of it, so that a recovery right now would undo it. */
   recorded: boolean;
+}
+
+/** What someone wants to happen to their files once they are gone. */
+export interface Plan {
+  /** Tells one version of a plan from another. */
+  revision: number;
+  silent_days: number;
+  grace_days: number;
+  needed: number;
+  state: "resting" | "started" | "done";
+  reason: "silence" | "helpers" | null;
+  seen_at: string;
+  /** When the silence is long enough, if they do not sign in before. */
+  silent_at: string;
+  started_at: string | null;
+  opens_at: string | null;
+  /** When they last came back in time, until they have read that. */
+  stopped_at: string | null;
+  /** Some files had been passed on already when it was stopped. */
+  partly: boolean;
+  /** Gifts for files that were not found again since a recovery. They are not among the gifts below. */
+  missing: number;
+  /** Whether there was any file to pass on, once the wait was over. */
+  gave: boolean;
+  done_at: string | null;
+  helpers: { id: string; name: string; confirmed_at: string | null }[];
+  gifts: {
+    id: string;
+    person: { id: string; name: string };
+    /** Null stands for everything. */
+    asset: { id: string; title: string } | null;
+    /** Null stands for the day they are gone. */
+    opens_on: string | null;
+    given_at: string | null;
+  }[];
+}
+
+export interface Wishes {
+  /** Of the plan that this replaces, or null if there was none. */
+  revision: number | null;
+  silent_days: number;
+  grace_days: number;
+  needed: number;
+  helpers: string[];
+  gifts: { person: string; asset: string | null; opens_on: string | null }[];
+}
+
+/** Someone who trusts this person to say that they are gone. */
+export interface Asked {
+  owner: { id: string; name: string };
+  state: Plan["state"];
+  opens_at: string | null;
+  needed: number;
+  helpers: number;
+  said: number;
+  mine: boolean;
 }
 
 export interface AccountRequest {
@@ -351,10 +409,10 @@ export async function getBytes(path: string): Promise<Uint8Array<ArrayBuffer>> {
 
 /** With a person, the vault refuses if somebody else has signed in next to this tab. */
 export const get = <T>(path: string, person?: string) => call<T>("GET", path, undefined, person);
-export const post = <T = void>(path: string, body?: unknown) => call<T>("POST", path, body);
-export const put = (path: string) => call<void>("PUT", path);
+export const post = <T = void>(path: string, body?: unknown, person?: string) => call<T>("POST", path, body, person);
+export const put = <T = void>(path: string, body?: unknown, person?: string) => call<T>("PUT", path, body, person);
 export const patch = <T = void>(path: string, body: unknown) => call<T>("PATCH", path, body);
-export const remove = <T = void>(path: string) => call<T>("DELETE", path);
+export const remove = <T = void>(path: string, person?: string) => call<T>("DELETE", path, undefined, person);
 
 export interface Received {
   id: string;

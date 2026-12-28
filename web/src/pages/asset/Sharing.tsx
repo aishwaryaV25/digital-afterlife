@@ -1,4 +1,5 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { type Asset, put, type Recorded, remove } from "../../api";
@@ -72,6 +73,12 @@ export function SharingPanel({ asset }: { asset: Asset }) {
       ) : (
         <p className="quiet">Everyone here can already see it.</p>
       )}
+      <p>
+        Should someone get it later?{" "}
+        <Link to="/pass-on" search={{ file: asset.id }}>
+          Choose who gets it one day
+        </Link>
+      </p>
     </section>
   );
 }

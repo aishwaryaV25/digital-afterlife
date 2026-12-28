@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Any
 
 from sqlalchemy import select
@@ -11,7 +12,8 @@ from afterlife.core import canonical
 
 from .archive import Archive, health, may_see
 from .config import Settings
-from .db import Asset, Check, Deletion, Event, Fragment, NodeState, User, Version
+from .db import Asset, Check, Deletion, Event, Fragment, Gift, NodeState, Plan, User, Version
+from .handover import later, missing_gifts
 from .nodes import Nodes
 from .rebuilds import CannotRebuild, runner_for
 
@@ -153,6 +155,60 @@ class Views:
             "versions": [self.version(version, user) for version in reversed(asset.versions)],
         }
 
+    def plan(self, plan: Plan) -> dict[str, Any]:
+        """A plan, for whoever made it."""
+
+        def shown(gift: Gift) -> bool:
+            return gift.asset is None or gift.asset.withdrawn_at is None
+
+        order = sorted(plan.gifts, key=lambda gift: (gift.opens_on or "9999", gift.user.name, gift.id))
+        return {
+            "revision": plan.revision,
+            "silent_days": plan.silent_days,
+            "grace_days": plan.grace_days,
+            "needed": plan.needed,
+            "state": plan.state,
+            "reason": plan.reason,
+            "seen_at": plan.seen_at,
+            "silent_at": later(plan.seen_at, timedelta(days=plan.silent_days)),
+            "started_at": plan.started_at,
+            "opens_at": plan.opens_at,
+            "stopped_at": plan.stopped_at,
+            "partly": plan.partly,
+            "missing": len(missing_gifts(plan)),
+            # Whether there was anything left to pass on.
+            "gave": any(gift.reached for gift in plan.gifts if gift.opens_on is None),
+            "done_at": plan.done_at,
+            "helpers": [
+                {"id": helper.user_id, "name": helper.user.name, "confirmed_at": helper.confirmed_at}
+                for helper in sorted(plan.helpers, key=lambda helper: helper.user.name)
+            ],
+            "gifts": [
+                {
+                    "id": gift.id,
+                    "person": {"id": gift.user_id, "name": gift.user.name},
+                    "asset": {"id": gift.asset.id, "title": gift.asset.title} if gift.asset else None,
+                    "opens_on": gift.opens_on,
+                    "given_at": gift.given_at,
+                }
+                for gift in order
+                if shown(gift)
+            ],
+        }
+
+    def asked(self, plan: Plan, user: User) -> dict[str, Any]:
+        """What someone may know about a plan that names them as a helper. Not what it leaves, or to whom."""
+        said = {helper.user_id for helper in plan.helpers if helper.confirmed_at}
+        return {
+            "owner": {"id": plan.owner_id, "name": plan.owner.name},
+            "state": plan.state,
+            "opens_at": plan.opens_at,
+            "needed": plan.needed,
+            "helpers": len(plan.helpers),
+            "said": len(said),
+            "mine": user.id in said,
+        }
+
     def event(self, event: Event) -> dict[str, Any]:
         """A readable entry, with the exact text that was hashed so that a browser can check it."""
         body = canonical.decode(event.entry)
@@ -205,6 +261,9 @@ def visible_events(
     def visible(event: Event) -> bool:
         if event.asset_id:
             return event.asset_id in owners and may_see(user, owners[event.asset_id], event)
+        if event.type.startswith("handover."):
+            said = canonical.decode(event.entry)
+            return user.id in {said["actor"], said["data"].get("owner")}
         # Entries about stored bytes name no asset, because several may share them. Readers find those in the
         # asset's own history. Entries about people are for admins.
         return event.type.startswith("node.")

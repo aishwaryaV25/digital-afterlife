@@ -25,6 +25,7 @@ What the system defends against, what it does not, and where each defence is tes
 | Two people replace the recovery key at the same moment | Each answer names the key it carries, and only the newest can be confirmed | `test_a_new_key_comes_with_its_own_name` |
 | Someone begins a new vault on the nodes of a lost one | `afterlife init` refuses, and a vault deletes kits only where its own history is vouched for | `test_a_new_vault_does_not_begin_on_the_nodes_of_a_lost_one`, `test_the_kits_of_another_vault_are_left_alone` |
 | A node claims to have the recovery kit | The vault reads it back before it counts | `test_a_node_that_only_says_it_has_the_kit_does_not_count` |
+| A node was away when the kits were handed out | It gets one as soon as it is back, even if enough others have it | `test_a_node_that_was_away_gets_the_kit_as_soon_as_it_is_back` |
 | A right is taken away, and the vault is lost a moment later | It is on the nodes before the answer is sent, and the answer says if it is not | `test_taking_something_away_is_on_record_at_once` |
 | Nodes offer a recovery an older history than there was | The kit says how long it was at least | `test_a_history_older_than_the_kit_is_not_believed` |
 | Someone else signs in while files are being uploaded in the same browser | Uploads belong to the person who began them, and the vault refuses them from anyone else | `test_an_upload_is_only_taken_from_the_person_who_began_it`, [`console.spec.ts`](../web/e2e/console.spec.ts) |
@@ -52,9 +53,28 @@ What the system defends against, what it does not, and where each defence is tes
 | A vault brings in witnesses of its own making | Most of the nodes your browser knew before must sign as well | [`trust.test.ts`](../web/src/lib/trust.test.ts) |
 | A node in the Docker setup is taken over | It can reach the vault, but no other node | [`smoke.py`](../deploy/smoke.py) |
 
+| Files are passed on although their owner is alive | Months of silence, then a waiting time, and signing in stops it. No order of events may cut that time short | `test_nothing_is_passed_on_unless_the_owner_had_the_whole_waiting_time_to_stop_it` |
+| The vault was switched off for a year, its clock jumps ahead, or the owner was suspended | Time in which the owner could not sign in is not silence. A pause of the vault counts for ten minutes at most, however long it was | `test_time_without_a_vault_is_not_silence`, `test_a_pause_counts_for_ten_minutes_at_most`, `test_a_clock_that_goes_back_and_forth_starts_nothing`, `test_somebody_who_cannot_sign_in_is_not_silent` |
+| An heir says that the owner is gone, to get the files sooner | Only the people whom the owner named can, only together if the owner wants that, and it goes on record. The waiting time still runs | `test_only_those_who_were_named_have_a_say`, `test_enough_trusted_people_start_it_and_the_owner_can_still_stop_it` |
+| Someone learns from a plan what they, or others, will get | Only its owner and the admins can see it. Those who are trusted see that they are, and how many agree | `test_the_api_tells_each_person_only_their_part` |
+| The vault is lost, and with it everyone's wishes | The whole plan is in the ledger, as numbers, and a recovery puts it back | `test_a_plan_survives_the_loss_of_the_vault` |
+| Someone finds one card of a locked file | Fewer cards than needed say nothing about the key, not even a part of it | [`slip39.test.ts`](../web/src/lib/slip39.test.ts) |
+| This project is gone when a locked file is needed | File and cards follow public standards, and each card says how to open the file without it | [`seal.test.ts`](../web/src/lib/seal.test.ts) |
+
 ## What it does not protect against
 
-- **The people who run the nodes.** Nodes hold plain originals. Anyone with access to a node's disk can read them.
+- **Being wrong about a death.** Nobody can prove one to a computer. Someone who does not sign in for the whole silence and
+  the whole waiting time, in hospital or without their key, is taken for gone. Their heirs can then read files, but
+  not change or delete them. Longer times make this less likely, and later.
+- **A clock that is wrong on the day of a dated gift.** A gift for a date opens when the vault's clock says so. Whoever runs
+  the vault can set that clock, but can read the files anyway.
+- **The people who run the nodes.** Nodes hold plain originals. Anyone with access to a node's disk can read them. Lock a
+  file [with cards](architecture.md#a-file-can-be-locked-with-cards) before adding it, and they cannot.
+- **A stolen access key.** Whoever has it is that person, for everything: they can read and delete files, change a plan, or
+  say in their name that someone else is gone. A new key, from an admin, ends that at once. The ledger shows what was done.
+- **Lost cards.** If fewer are left than it takes, a locked file stays locked for ever. Nothing here can open it.
+- **A website that was tampered with while a file is being locked.** The page that locks it comes from the vault. For the
+  greatest secrets, make the file and the cards with other programs that follow the same standards, offline.
 - **A stolen node secret.** It opens everything on that node to anyone who can reach it. In the Docker setup all five
   share one secret and rely on their separate networks. On separate machines, give each its own.
 - **An operator who controls the vault and a node.** Together they can show different histories to different people.
@@ -83,6 +103,8 @@ What the system defends against, what it does not, and where each defence is tes
 - A manifest goes whole to everyone who may read the asset. Related assets are listed in it by ID. The console
   hides links to assets a reader cannot open, but the downloaded manifest still contains the IDs.
 - Archivists see the names of everyone who can be shared with. Only admins see roles.
+- Admins see from the ledger who has a plan to pass files on, who is named in it, and for which assets, by number. Once a
+  waiting time runs, *People* shows them whose, so that they can ask.
 
 ## Running archived software
 

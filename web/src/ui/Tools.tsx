@@ -17,6 +17,12 @@ export const TOOLS = [
     picture: <Pieces />,
   },
   {
+    to: "/seal",
+    name: "Lock a file",
+    text: "Give five people a card with 20 words. Any three open it together. Fewer cannot.",
+    picture: <Cards />,
+  },
+  {
     to: "/check",
     name: "Check a folder",
     text: "Find what is damaged, missing or there twice, and see if your backup is complete.",
@@ -94,6 +100,20 @@ function Pieces() {
     <Picture>
       {[0, 1, 2, 3, 4].map((at) => (
         <rect key={at} className={at === 1 || at === 4 ? "lost" : "whole"} x={22 + at * 41} y={at % 2 ? 26 : 14} width="32" height="80" rx="3" />
+      ))}
+    </Picture>
+  );
+}
+
+/** Five cards. Three have come together. */
+function Cards() {
+  return (
+    <Picture>
+      {[0, 1, 2, 3, 4].map((at) => (
+        <g key={at} transform={`translate(${17 + at * 42} ${at % 2 ? 34 : 14})`}>
+          <rect className={at % 2 ? "lost" : "blank"} width="38" height="68" rx="3" />
+          {at % 2 === 0 && <path className="line" d="M8 14 H30 M8 27 H24 M8 40 H30 M8 53 H20" />}
+        </g>
       ))}
     </Picture>
   );

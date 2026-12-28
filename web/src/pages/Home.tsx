@@ -52,7 +52,13 @@ const ANSWERS = [
   },
   {
     question: "Who can see my files?",
-    answer: "Only you, until you share one with somebody. But whoever runs the computers could read what is stored on them.",
+    answer:
+      "Only you, until you share one with somebody. But whoever runs the computers could read what is stored on them. If they should not, lock the file first, under “Lock a file” at the top.",
+  },
+  {
+    question: "Who gets my files when I am gone?",
+    answer:
+      "The people you choose. If you stop signing in for months, we wait a while longer, and then they can open what you left them. If you sign in meanwhile, nothing opens.",
   },
   {
     question: "Can I get my files out again?",
