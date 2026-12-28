@@ -44,7 +44,7 @@ export function Strength() {
           </label>
         ))}
       </fieldset>
-      <div className="switches">
+      <div className="outage">
         <ol className="computers">
           {COMPUTERS.map((at) => {
             const gone = off.has(at);

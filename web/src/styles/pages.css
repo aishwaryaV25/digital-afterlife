@@ -616,6 +616,44 @@ progress:indeterminate::-webkit-progress-bar {
   height: 2rem;
 }
 
+.time {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.time .racks {
+  height: clamp(16rem, 48vh, 25rem);
+}
+
+.time .slots {
+  grid-template-columns: repeat(auto-fit, minmax(3.5rem, 1fr));
+}
+
+.time-words {
+  display: grid;
+  gap: 0.25rem;
+  /* Two lines and the date, so that the slider does not move while it is pulled. */
+  min-height: 4.5rem;
+  align-content: start;
+  font-size: var(--t-l);
+}
+
+.time-controls {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+}
+
+.time-controls input {
+  flex: 1;
+  min-width: 0;
+  height: 2.75rem;
+  accent-color: var(--blue);
+  cursor: pointer;
+}
+
 .events {
   display: grid;
 }

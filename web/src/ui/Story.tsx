@@ -111,6 +111,7 @@ export function Story() {
             checks every copy, and repairs the damaged ones by itself.
           </p>
           <Start />
+          <Link to="/keep">Or keep one file safe right now, free and without an account</Link>
           <a href="#how" className="onward">
             <ArrowDownIcon size={20} aria-hidden />
             Scroll to see how
