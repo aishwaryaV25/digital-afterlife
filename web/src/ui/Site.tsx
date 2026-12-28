@@ -30,6 +30,9 @@ export function Site({ children }: { children: ReactNode }) {
           <Link to="/keep" className="site-section">
             Keep a file
           </Link>
+          <Link to="/seal" className="site-section">
+            Lock a file
+          </Link>
           <Door />
         </nav>
       </header>

@@ -39,6 +39,12 @@ const keep = createRoute({
   component: lazyRouteComponent(() => import("./pages/Keep"), "KeepPage"),
 });
 
+const seal = createRoute({
+  getParentRoute: () => root,
+  path: "/seal",
+  component: lazyRouteComponent(() => import("./pages/Seal"), "SealPage"),
+});
+
 const join = createRoute({
   getParentRoute: () => root,
   path: "/join",
@@ -104,6 +110,15 @@ const measurements = createRoute({
   component: lazyRouteComponent(() => import("./pages/Measurements"), "MeasurementsPage"),
 });
 
+const passOn = createRoute({
+  getParentRoute: () => shell,
+  path: "/pass-on",
+  // A file that somebody wants to leave to someone, from its own page.
+  validateSearch: (search: Record<string, unknown>): { file?: string } =>
+    typeof search.file === "string" ? { file: search.file } : {},
+  component: lazyRouteComponent(() => import("./pages/PassOn"), "PassOnPage"),
+});
+
 const people = createRoute({
   getParentRoute: () => shell,
   path: "/people",
@@ -116,8 +131,9 @@ export const router = createRouter({
     welcome,
     tryIt,
     keep,
+    seal,
     join,
-    shell.addChildren([vault, asset, map, nodes, ledger, measurements, people]),
+    shell.addChildren([vault, asset, map, nodes, ledger, measurements, passOn, people]),
   ]),
   defaultPreload: "intent",
   scrollRestoration: true,

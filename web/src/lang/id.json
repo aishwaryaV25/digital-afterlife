@@ -33,6 +33,7 @@
   "noMatch": "Bagian-bagian ini tidak mengembalikan berkas. Mulai lagi dengan bagian lain.",
   "know": "Perlu diketahui",
   "notLocked": "Bagian-bagian ini tidak dikunci. Seseorang mungkin bisa membaca sebagian berkas Anda. Berikan hanya kepada orang yang Anda percaya.",
+  "lockFirst": "Kunci berkas Anda dahulu (dalam bahasa Inggris)",
   "apart": "Lima bagian di satu tempat tidak ada gunanya. Pindahkan ke tempat berbeda.",
   "original": "Simpan juga berkas aslinya.",
   "offline": "Ini juga berfungsi tanpa situs ini. Simpan program kecil ini bersama bagian-bagian Anda.",

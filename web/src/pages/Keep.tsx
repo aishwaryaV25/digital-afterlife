@@ -1,5 +1,5 @@
 import { CheckCircleIcon, DownloadSimpleIcon } from "@phosphor-icons/react";
-import { useNavigate, useSearch } from "@tanstack/react-router";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { type ChangeEvent, createContext, type DragEvent, useContext, useEffect, useRef, useState } from "react";
 
 import { ENGLISH, fill, pick, read, RIGHT_TO_LEFT, size as inBytes, type Words } from "../lib/languages";
@@ -115,6 +115,7 @@ function Page() {
         <ul className="more-list">
           <li>
             <p>{say("notLocked")}</p>
+            <Link to="/seal">{say("lockFirst")}</Link>
           </li>
           <li>
             <p>{say("apart")}</p>

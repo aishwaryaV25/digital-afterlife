@@ -304,6 +304,8 @@ class Event(Base):
     asset_id: Mapped[str | None] = mapped_column(Id, index=True)
     object_id: Mapped[str | None] = mapped_column(Id, index=True)
 
+    __table_args__ = (Index("ix_events_type_asset_seq", "type", "asset_id", "seq"),)
+
 
 class Head(Base):
     """A signed tree head and the cosignatures collected for it."""
@@ -328,6 +330,80 @@ class Attempt(Base):
     asset_id: Mapped[str] = mapped_column(Id)
     number: Mapped[int]
     at: Mapped[str] = mapped_column(Time, default=now, index=True)
+
+
+class Plan(Base):
+    """What someone wants to happen to their files once they are gone. See handover.py."""
+
+    __tablename__ = "plans"
+
+    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    silent_days: Mapped[int]
+    grace_days: Mapped[int]
+    # How many helpers have to agree that the owner is gone. Zero if only silence counts.
+    needed: Mapped[int]
+    state: Mapped[str] = mapped_column(String(8), default="resting")
+    # Moved along by the time in which the owner could not have signed in, so not always a real moment.
+    seen_at: Mapped[str] = mapped_column(Time, default=now)
+    # Up to when the time that passed was taken into account.
+    counted_at: Mapped[str] = mapped_column(Time, default=now)
+    reason: Mapped[str | None] = mapped_column(String(8))
+    started_at: Mapped[str | None] = mapped_column(Time)
+    opens_at: Mapped[str | None] = mapped_column(Time)
+    # When the owner last came back in time, until they have been told.
+    stopped_at: Mapped[str | None] = mapped_column(Time)
+    done_at: Mapped[str | None] = mapped_column(Time)
+    # Whether some files have been passed on since the waiting time was over, but not yet all.
+    partly: Mapped[bool] = mapped_column(default=False)
+    # The ledger entry that says all this, or that it was carried out.
+    written: Mapped[int]
+    # Grows whenever the owner would see something else. With an older one, nothing can be changed.
+    revision: Mapped[int] = mapped_column(BigInteger)
+    # The ledger entry that began the waiting time. What was given is on record after it.
+    run: Mapped[int | None]
+    # Gifts for files that are missing since a recovery, as they are in the ledger.
+    missing: Mapped[str] = mapped_column(Text, default="[]")
+
+    owner: Mapped[User] = relationship()
+    helpers: Mapped[list[Helper]] = relationship(cascade="all, delete-orphan", order_by="Helper.user_id")
+    gifts: Mapped[list[Gift]] = relationship(cascade="all, delete-orphan", order_by="Gift.id")
+
+    __table_args__ = (
+        CheckConstraint("state IN ('resting', 'started', 'done')", name="known_plan_state"),
+        CheckConstraint("reason IN ('silence', 'helpers')", name="known_plan_reason"),
+    )
+
+
+class Helper(Base):
+    """Someone who is trusted to say that the owner of a plan is gone."""
+
+    __tablename__ = "helpers"
+
+    owner_id: Mapped[str] = mapped_column(ForeignKey("plans.owner_id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    confirmed_at: Mapped[str | None] = mapped_column(Time)
+
+    user: Mapped[User] = relationship()
+
+
+class Gift(Base):
+    """One file, or everything, that one person is to receive: on a date, or once the owner is gone."""
+
+    __tablename__ = "gifts"
+
+    id: Mapped[str] = mapped_column(Id, primary_key=True, default=new_id)
+    owner_id: Mapped[str] = mapped_column(ForeignKey("plans.owner_id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    # Nothing here stands for everything the owner has at that moment.
+    asset_id: Mapped[str | None] = mapped_column(ForeignKey("assets.id", ondelete="CASCADE"))
+    # A date in UTC. Nothing here stands for the day the owner is gone.
+    opens_on: Mapped[str | None] = mapped_column(String(10))
+    given_at: Mapped[str | None] = mapped_column(Time)
+    # How far it got, while it is given in parts: every file up to this one, by id.
+    reached: Mapped[str | None] = mapped_column(Id)
+
+    user: Mapped[User] = relationship()
+    asset: Mapped[Asset | None] = relationship()
 
 
 class Member(Base):

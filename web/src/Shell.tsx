@@ -5,6 +5,7 @@ import {
   ChartBarHorizontalIcon,
   DesktopIcon,
   FlameIcon,
+  HandHeartIcon,
   HardDrivesIcon,
   MagnifyingGlassIcon,
   MoonIcon,
@@ -26,11 +27,13 @@ import { Upload } from "./pages/Upload";
 import { Failure, Heading } from "./ui/kit";
 import { type Command, Palette, SHORTCUT, useShortcut } from "./ui/Palette";
 import { complain, tell } from "./ui/toast";
+import { StillHere } from "./ui/StillHere";
 import { Tray } from "./ui/Tray";
 import { ask, belongTo, useAsking } from "./uploads";
 
 const PAGES = [
   { to: "/", label: "Files", Icon: ArchiveIcon },
+  { to: "/pass-on", label: "Pass on", Icon: HandHeartIcon },
   { to: "/nodes", label: "Computers", Icon: HardDrivesIcon },
   { to: "/map", label: "What if", Icon: FlameIcon },
   { to: "/ledger", label: "History", Icon: ScrollIcon },
@@ -79,6 +82,7 @@ export function Shell() {
         <Account name={person.name} role={person.role} />
       </header>
       <main id="main" tabIndex={-1}>
+        {person.role !== "reader" && <StillHere />}
         <Outlet />
       </main>
       <Tray />

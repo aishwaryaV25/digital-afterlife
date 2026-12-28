@@ -33,6 +33,7 @@
   "noMatch": "These pieces do not give back the file. Start again with other ones.",
   "know": "Good to know",
   "notLocked": "The pieces are not locked. Someone may be able to read a part of your file. Give them only to people you trust.",
+  "lockFirst": "Lock your file first",
   "apart": "Five pieces in one place do not help. Move them to different places.",
   "original": "Keep your original too.",
   "offline": "It also works without this website. Keep this small program with your pieces.",

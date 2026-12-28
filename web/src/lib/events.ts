@@ -1,7 +1,7 @@
 /** One plain sentence for each kind of ledger entry. */
 
 import type { LedgerEvent, SealedEvent } from "../api";
-import { computer, computers, sentence } from "./format";
+import { computer, computers, date, sentence } from "./format";
 import { leafHash } from "./proof";
 
 export type Tone = "good" | "warn" | "bad" | "off";
@@ -28,12 +28,27 @@ export function describe(event: LedgerEvent): { text: string; tone: Tone } {
     case "asset.withdrawn":
       return say("File deleted from every computer", "bad");
     case "access.granted":
-      return say("Access given to someone");
+      return data.gift ? say("Access passed on to someone, as its owner had planned", "good") : say("Access given to someone");
     case "access.removed":
       return say("Access taken away from someone");
     case "capsule.exported":
       return say("File exported with its history");
+    case "handover.planned":
+      return say("Someone chose who gets their files one day");
+    case "handover.removed":
+      return say("Someone decided not to pass their files on");
+    case "handover.confirmed":
+      return say("Someone trusted said that a person is gone", "warn");
+    case "handover.taken_back":
+      return say("Someone took back that a person is gone");
+    case "handover.started":
+      return say(`Someone's files go to their people on ${date(String(data.opens_at))}, unless they sign in`, "warn");
+    case "handover.stopped":
+      return say("Someone is still here, so their files are not passed on", "good");
+    case "handover.done":
+      return say("Someone's files were passed on, as they had planned");
     case "drill.run":
+      if (data.action === "days") return say(`Test: ${data.days} days passed for one person's plan`);
       return say(
         {
           corrupt: `Test: one bit changed in the copy on ${node}`,

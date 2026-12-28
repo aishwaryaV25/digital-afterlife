@@ -33,6 +33,7 @@
   "noMatch": "Estas partes não trazem o arquivo de volta. Recomece com outras.",
   "know": "Bom saber",
   "notLocked": "As partes não estão protegidas. Alguém pode conseguir ler um pedaço do seu arquivo. Entregue-as só a pessoas de confiança.",
+  "lockFirst": "Proteger antes o arquivo (em inglês)",
   "apart": "Cinco partes no mesmo lugar não ajudam. Leve-as para lugares diferentes.",
   "original": "Guarde também o original.",
   "offline": "Também funciona sem este site. Guarde este pequeno programa junto com as partes.",

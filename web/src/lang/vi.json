@@ -33,6 +33,7 @@
   "noMatch": "Các mảnh này không khôi phục được tệp. Hãy làm lại với những mảnh khác.",
   "know": "Điều nên biết",
   "notLocked": "Các mảnh không được khóa. Người khác có thể đọc được một phần tệp của bạn. Chỉ đưa cho người bạn tin tưởng.",
+  "lockFirst": "Khóa tệp của bạn trước (bằng tiếng Anh)",
   "apart": "Để năm mảnh ở cùng một nơi thì không có ích. Hãy chuyển chúng đến những nơi khác nhau.",
   "original": "Hãy giữ cả bản gốc.",
   "offline": "Cách này vẫn dùng được khi không có trang web. Hãy giữ chương trình nhỏ này cùng các mảnh.",

@@ -40,6 +40,7 @@ from .archive import NotFound, Rejected, Submission
 from .compare import compare
 from .config import Settings
 from .db import Asset, Rebuild, User, Version
+from .handover import Outdated, Wish, Wishes
 from .kit import KitTooLarge, key_from
 from .ledger import count_unrecovered
 from .members import PRIVATE
@@ -237,6 +238,26 @@ class KeySaved(BaseModel):
     recipient: str = Field(max_length=100)
 
 
+class NewGift(BaseModel):
+    person: str = Field(max_length=19)
+    asset: str | None = Field(default=None, max_length=19)
+    opens_on: str | None = Field(default=None, max_length=10)
+
+
+class NewPlan(BaseModel):
+    revision: int | None = Field(default=None, ge=0)
+    """Of the plan that this replaces. None if there was none."""
+    silent_days: int
+    grace_days: int
+    needed: int = 0
+    helpers: list[str] = Field(default_factory=list, max_length=100)
+    gifts: list[NewGift] = Field(max_length=500)
+
+
+class Days(BaseModel):
+    days: int = Field(ge=1, le=2000)
+
+
 class Drill(BaseModel):
     action: Literal["corrupt", "delete", "offline", "online"]
     asset: str | None = None
@@ -326,7 +347,13 @@ def create_app(vault: Vault, topics: Topics) -> FastAPI:
             raise HTTPException(403, "Your account can read but not add or change anything.")
         return user
 
+    def themselves(user: Annotated[User, Depends(signed_in)]) -> User:
+        if settings.demo_read_only:
+            raise HTTPException(403, "Everyone shares this account, so it cannot speak for anyone.")
+        return user
+
     Anyone = Annotated[User, Depends(signed_in)]
+    Themselves = Annotated[User, Depends(themselves)]
     Admin = Annotated[User, Depends(admin)]
     Contributor = Annotated[User, Depends(contributor)]
 
@@ -336,6 +363,7 @@ def create_app(vault: Vault, topics: Topics) -> FastAPI:
         (NotEnoughNodes, 503, None),
         (ChangedOnTheWay, 503, None),
         (capsule.NotWitnessedYet, 409, "The newest history is still being witnessed. Try again in a moment."),
+        (Outdated, 409, "Your plan was changed in another window. Reload the page to see it."),
         (Rejected, 422, None),
         (KitTooLarge, 422, None),
         (BadName, 422, None),
@@ -440,9 +468,11 @@ def create_app(vault: Vault, topics: Topics) -> FastAPI:
             return []
         everyone = vault.people.everyone()
         if user.role == "admin":
+            silent = vault.handover.running()
             return [
                 me(p)
                 | {"active": p.active, "created_at": p.created_at, "locked_out": not has_key(p.key_sha256)}
+                | {"passed_on_at": silent.get(p.id)}
                 for p in everyone
             ]
         return [{"id": p.id, "name": p.name} for p in everyone if p.active]
@@ -550,11 +580,12 @@ def create_app(vault: Vault, topics: Topics) -> FastAPI:
         q: Annotated[str, Query(max_length=200)] = "",
         sha256: Annotated[str | None, Query(pattern="^[0-9a-f]{64}$")] = None,
         withdrawn: bool = False,
+        mine: bool = False,
         limit: Annotated[int, Query(ge=1, le=100)] = 50,
         offset: Annotated[int, Query(ge=0)] = 0,
     ) -> dict[str, Any]:
         found, total = vault.archive.search(
-            user, q, sha256=sha256, withdrawn=withdrawn, limit=limit, offset=offset
+            user, q, sha256=sha256, withdrawn=withdrawn, mine=mine, limit=limit, offset=offset
         )
         with vault.db.read() as session:
             views = Views(session, settings, vault.nodes)
@@ -830,6 +861,67 @@ def create_app(vault: Vault, topics: Topics) -> FastAPI:
             path.unlink(missing_ok=True)
             raise
         return send_and_remove(path, f"capsule-{asset.id}.zip", {})
+
+    # --- passing files on -----------------------------------------------------------------------------
+
+    def plan_for(user: User) -> dict[str, Any] | None:
+        with vault.db.read() as session:
+            plan = vault.handover.plan_of(session, user.id)
+            return Views(session, settings, vault.nodes).plan(plan) if plan else None
+
+    @api.get("/plan")
+    def my_plan(user: Anyone) -> dict[str, Any] | None:
+        """What should happen to your files once you are gone, or null if you have not said."""
+        return plan_for(user)
+
+    @api.put("/plan")
+    def save_plan(body: NewPlan, user: Contributor) -> dict[str, Any]:
+        gifts = [Wish(gift.person, gift.asset, gift.opens_on) for gift in body.gifts]
+        wishes = Wishes(body.silent_days, body.grace_days, body.needed, body.helpers, gifts)
+        revision = vault.handover.save(user, wishes, body.revision)
+        # At once, because only the history can bring a plan back.
+        recorded = vault.ledger.publish_soon()
+        # Not the plan itself, because another window may have saved a newer one while this was recorded.
+        return {"revision": revision, "recorded": recorded}
+
+    @api.delete("/plan")
+    def remove_plan(revision: Annotated[int, Query(ge=0)], user: Contributor) -> dict[str, bool]:
+        vault.handover.remove(user, revision)
+        return {"recorded": vault.ledger.publish_soon()}
+
+    @api.post("/plan/here")
+    def still_here(user: Contributor) -> dict[str, Any] | None:
+        """A sign of life. Signing in with a key counts as one too, but using a key directly does not, because
+        a program may do that for years."""
+        vault.handover.here(user)
+        return plan_for(user)
+
+    @api.post("/plan/told", status_code=204)
+    def told(user: Contributor) -> None:
+        """The message that a plan was stopped in time has been read."""
+        vault.handover.told(user)
+
+    @api.post("/plan/drill")
+    def let_days_pass(body: Days, user: Contributor) -> dict[str, Any] | None:
+        if not settings.allow_faults:
+            raise HTTPException(404, "Drills are switched off for this vault.")
+        vault.handover.pretend(user, body.days)
+        return plan_for(user)
+
+    @api.get("/trusted-by")
+    def trusted_by(user: Anyone) -> list[dict[str, Any]]:
+        """Those who named you as someone who may say that they are gone."""
+        with vault.db.read() as session:
+            views = Views(session, settings, vault.nodes)
+            return [views.asked(plan, user) for plan in vault.handover.asked_of(session, user.id)]
+
+    @api.put("/trusted-by/{owner_id}", status_code=204)
+    def say_gone(owner_id: str, user: Themselves) -> None:
+        vault.handover.confirm(user, owner_id, gone=True)
+
+    @api.delete("/trusted-by/{owner_id}", status_code=204)
+    def take_back(owner_id: str, user: Themselves) -> None:
+        vault.handover.confirm(user, owner_id, gone=False)
 
     # --- the system -----------------------------------------------------------------------------------
 

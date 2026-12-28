@@ -14,12 +14,14 @@ import time
 import wave
 import zipfile
 import zlib
+from datetime import UTC, datetime
 from pathlib import Path
 
 from sqlalchemy import func, select
 
 from .vault.archive import Submission
 from .vault.db import Asset, Fragment, NodeState, User, Version
+from .vault.handover import Wish, Wishes
 from .vault.kit import key_from, write_secret
 from .vault.people import VISITOR
 from .vault.service import Vault
@@ -126,6 +128,10 @@ def seed(vault: Vault, samples: Path | None) -> None:
         owners = {curator.id: curator, maya.id: maya}
         for asset in shown:
             vault.archive.share(owners[asset.owner_id], asset.id, visitor.id, allowed=True)
+    in_five_years = f"{datetime.now(UTC).year + 5}-06-21"
+    gifts = [Wish(maya.id), Wish(ines.id, photo, in_five_years)]
+    vault.handover.save(curator, Wishes(180, 30, needed=2, helpers=[maya.id, ines.id], gifts=gifts))
+    vault.handover.save(maya, Wishes(365, 30, needed=1, helpers=[curator.id], gifts=[Wish(ines.id)]))
     _rehearse_damage(vault, curator, photo)
     vault.monitor.tick(check_everything=True)
 

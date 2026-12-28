@@ -30,7 +30,7 @@ remembered for 7 days. Using it for another file, or with other details, is refu
 
 | | |
 | --- | --- |
-| `GET /api/assets?q=&sha256=&withdrawn=&limit=&offset=` | Search titles, descriptions, filenames and formats, or find exactly one content |
+| `GET /api/assets?q=&sha256=&withdrawn=&mine=&limit=&offset=` | Search titles, descriptions, filenames and formats, or find exactly one content. `mine` leaves out what others own |
 | `POST /api/assets` | Add a file |
 | `POST /api/assets/{id}/versions` | Add a version. Earlier ones stay as they were |
 | `GET /api/assets/{id}` | Everything about an asset: versions, formats, where each copy is |
@@ -65,7 +65,7 @@ Only for admins, except where it says otherwise.
 | | |
 | --- | --- |
 | `GET /api/me` | Who you are (everyone) |
-| `GET /api/people` | Everyone. Archivists get names only. `locked_out` means that a recovery left this person without an access key |
+| `GET /api/people` | Everyone. Archivists get names only. `locked_out` means that a recovery left this person without an access key, and `passed_on_at` is when their files go to their people unless they sign in |
 | `POST /api/people` | Add a person. Their access key is in the answer, and nowhere else |
 | `PATCH /api/people/{id}` | `{"active": false}` suspends, `true` lets back in |
 | `POST /api/people/{id}/key` | Give them a new access key |
@@ -73,6 +73,19 @@ Only for admins, except where it says otherwise.
 | `GET /api/requests` | Who is waiting for an answer, each with their `code`. Anyone can give any name, so check the code with them |
 | `POST /api/requests/{id}/approve` | Make the account, with a `role` and, if needed, another `name`. The key starts to work |
 | `DELETE /api/requests/{id}` | Decline, and delete what they wrote |
+
+## Passing files on
+
+| | |
+| --- | --- |
+| `GET /api/plan` | Your plan, or null |
+| `PUT /api/plan` | Make or replace it, and get the new `revision`. Needs the `revision` of the plan it replaces (null if there is none, otherwise 409), `silent_days` (30 to 1825), `grace_days` (7 to 180), `helpers` (people who may say that you are gone), `needed` (how many of them have to), and `gifts`, each with a `person`, an `asset` or null for everything, and `opens_on` as `YYYY-MM-DD` in UTC or null for when you are gone |
+| `DELETE /api/plan?revision=` | Give it up. What was passed on stays shared |
+| `POST /api/plan/here` | Say that you are still there. Signing in does so too. Using an access key directly does not, because a program may go on doing that for years |
+| `POST /api/plan/told` | The note that a handover was stopped (`stopped_at`) has been read |
+| `GET /api/trusted-by` | Who named you as someone who may say that they are gone |
+| `PUT`, `DELETE /api/trusted-by/{person}` | Say that they are gone, take it back |
+| `POST /api/plan/drill` | `{"days": 30}` lets that much time pass for your own plan (only if drills are allowed) |
 
 ## Software
 

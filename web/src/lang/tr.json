@@ -33,6 +33,7 @@
   "noMatch": "Bu parçalar dosyayı geri getirmiyor. Başka parçalarla baştan başlayın.",
   "know": "Bilmekte fayda var",
   "notLocked": "Parçalar kilitli değildir. Birisi dosyanızın bir bölümünü okuyabilir. Yalnızca güvendiğiniz kişilere verin.",
+  "lockFirst": "Önce dosyanızı kilitleyin (İngilizce)",
   "apart": "Beş parçanın aynı yerde durması işe yaramaz. Farklı yerlere taşıyın.",
   "original": "Asıl dosyayı da saklayın.",
   "offline": "Bu site olmadan da çalışır. Bu küçük programı parçalarınızla birlikte saklayın.",

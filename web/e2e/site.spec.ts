@@ -18,7 +18,7 @@ test.describe("a visitor", () => {
     await page.getByRole("link", { name: "How it works" }).click();
     await expect(page.getByRole("heading", { name: "One file becomes three" })).toBeInViewport();
     await page.getByRole("button", { name: "Look inside the demo" }).first().click();
-    await expect(page.getByRole("button", { name: "Add files" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Add files", exact: true })).toBeVisible();
     await page.goto("/welcome");
     await expect(page.getByRole("link", { name: "Go to the files" }).first()).toBeVisible();
   });
@@ -200,6 +200,8 @@ test.describe("a visitor", () => {
     await second.setInputFiles(saved[2]!);
     await expect(page.locator(".rebuilt")).toContainText("Genau gleich wie das Original");
     await expect(page.locator(".rebuilt pre")).toHaveText("مرحبا");
+    await page.getByRole("link", { name: "Zuerst die Datei verschlüsseln (auf Englisch)" }).click();
+    await expect(page).toHaveURL(/\/seal$/);
   });
 
   test("fits a narrow phone in every language", async ({ page }) => {

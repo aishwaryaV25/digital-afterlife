@@ -1,0 +1,580 @@
+/* Passing files on, and locking them with cards. */
+
+/* --- are you there? ----------------------------------------------------------------------------------- */
+
+.still-here {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  margin: 1rem clamp(1rem, 4vw, 3rem) 0;
+  padding: 0.875rem 1.125rem;
+  border-radius: 8px;
+  background: var(--yellow-tint);
+}
+
+.still-here > svg {
+  flex: none;
+  color: var(--yellow-ink);
+}
+
+.still-here > p {
+  flex: 1 1 18rem;
+}
+
+.still-here.good {
+  background: var(--blue-tint);
+}
+
+.still-here.good > svg {
+  color: var(--blue);
+}
+
+/* --- the page ----------------------------------------------------------------------------------------- */
+
+.trusted {
+  display: grid;
+  gap: 0.625rem;
+}
+
+.trusted li,
+.plan-now {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  padding: 0.875rem 1.125rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.trusted li > div {
+  flex: 1 1 18rem;
+}
+
+.plan-now .state {
+  white-space: normal;
+}
+
+.plan {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: 2rem 2.5rem;
+  align-items: start;
+}
+
+.plan-form {
+  display: grid;
+  gap: 2rem;
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.plan-form > .button.large {
+  justify-self: start;
+}
+
+.time-travel {
+  position: sticky;
+  top: 1.25rem;
+  grid-column: 2;
+}
+
+@media (max-width: 72rem) {
+  .plan {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .time-travel {
+    position: static;
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .plan-form {
+    grid-row: 2;
+  }
+}
+
+.plan-part {
+  display: grid;
+  gap: 1rem;
+  justify-items: start;
+}
+
+.plan-part > * {
+  max-width: 100%;
+}
+
+.plan-part > .field,
+.plan-part > .gifts {
+  width: 100%;
+}
+
+.plan-part > .field > .input {
+  max-width: 18rem;
+}
+
+.plan-part h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  font-size: var(--t-xl);
+}
+
+.plan-number {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: var(--blue-tint);
+  font-size: var(--t-m);
+}
+
+.gifts {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.gifts li {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr));
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.gifts li > .button {
+  justify-self: start;
+}
+
+.trust-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.375rem;
+}
+
+@media (max-width: 40rem) {
+  .plan-now .actions,
+  .plan-now .actions > .button {
+    width: 100%;
+  }
+}
+
+/* --- time ----------------------------------------------------------------------------------------------- */
+
+.time-travel {
+  display: grid;
+  gap: 1.5rem;
+  padding: clamp(1.25rem, 3vw, 2rem);
+  border-radius: 14px;
+  background: radial-gradient(120% 90% at 50% 0%, #1b3442, var(--night) 70%);
+}
+
+.time-now {
+  display: grid;
+  gap: 0.375rem;
+  /* Two lines, so that nothing below moves while time passes. */
+  min-height: 7rem;
+  align-content: start;
+}
+
+.time-date {
+  font-size: clamp(1.75rem, 1.2rem + 2vw, 2.75rem);
+  font-stretch: 114%;
+  font-weight: 640;
+  line-height: 1.1;
+  letter-spacing: -0.018em;
+}
+
+.envelopes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(9.5rem, 42%), 1fr));
+  gap: 1.75rem clamp(0.75rem, 2vw, 1.25rem);
+  padding-top: 1rem;
+}
+
+.envelope {
+  display: grid;
+  align-content: start;
+  gap: 0.625rem;
+}
+
+.envelope > p {
+  color: var(--ink-2);
+}
+
+.envelope.open > p {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.envelope-body {
+  position: relative;
+  height: 6.25rem;
+  border-radius: 6px;
+  background: #b9a982;
+  perspective: 600px;
+}
+
+.envelope-body > * {
+  position: absolute;
+}
+
+.envelope-letter {
+  inset: 0.375rem 0.5rem 0.5rem;
+  padding: 0.5rem 0.625rem;
+  overflow: hidden;
+  border-radius: 3px;
+  background: #fafbfb;
+  color: #12252e;
+  font-size: var(--t-s);
+  font-weight: 600;
+  line-height: 1.25;
+  transition: translate 600ms var(--ease) 0ms;
+}
+
+.envelope-front {
+  inset: 0;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #e0d2ad, #cdbd95);
+  clip-path: polygon(0 0, 50% 46%, 100% 0, 100% 100%, 0 100%);
+}
+
+.envelope-flap {
+  inset: 0 0 auto;
+  height: 56%;
+  background: #d6c79f;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  filter: brightness(0.94);
+  transform-origin: top;
+  transition: transform 500ms var(--ease) 200ms;
+  backface-visibility: visible;
+}
+
+.envelope-name {
+  right: 0.5rem;
+  bottom: 0.4375rem;
+  left: 0.5rem;
+  overflow: hidden;
+  color: #2c2613;
+  font-size: var(--t-s);
+  font-weight: 640;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.envelope.open .envelope-flap {
+  z-index: -1;
+  transform: rotateX(178deg);
+  transition-delay: 0ms;
+}
+
+.envelope.open .envelope-letter {
+  translate: 0 -2.375rem;
+  transition-delay: 260ms;
+}
+
+.time-slider {
+  position: relative;
+  display: grid;
+  gap: 0.375rem;
+}
+
+.time-slider label {
+  font-weight: 600;
+}
+
+.time-slider input {
+  width: 100%;
+  height: 2rem;
+  margin: 0;
+  accent-color: var(--blue);
+  cursor: grab;
+}
+
+.time-marks {
+  position: relative;
+  height: 0.75rem;
+  /* As wide as the way of the slider's knob. */
+  margin: -0.375rem 0.5rem 0;
+}
+
+.time-marks li {
+  position: absolute;
+  width: 3px;
+  height: 0.75rem;
+  border-radius: 2px;
+  background: var(--line-strong);
+  translate: -50%;
+}
+
+.time-marks li.passed {
+  background: var(--yellow);
+}
+
+/* --- locking -------------------------------------------------------------------------------------------- */
+
+.seal-part {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  max-width: 60rem;
+  padding-top: 2rem;
+  border-top: 1px solid var(--line-strong);
+}
+
+.seal-part > h2 {
+  font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2.125rem);
+  font-stretch: 114%;
+}
+
+.seal-form {
+  display: grid;
+  gap: 1.25rem;
+  max-width: 34rem;
+  padding: 1.25rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--sheet);
+}
+
+.seal-form [role="status"] svg {
+  vertical-align: -0.1875rem;
+}
+
+.names {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 0.5rem;
+  padding-top: 0.75rem;
+}
+
+.card-table {
+  display: grid;
+  gap: 1.5rem;
+  padding: clamp(1.25rem, 3vw, 2.25rem);
+  border-radius: 14px;
+  background: radial-gradient(120% 100% at 50% 0%, #1b3442, var(--night) 75%);
+}
+
+.card-table ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.875rem;
+  perspective: 1100px;
+}
+
+.card-table button {
+  display: grid;
+  align-content: start;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 12rem;
+  padding: 0.75rem;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  background: #fafbfb;
+  color: #12252e;
+  text-align: left;
+  cursor: pointer;
+  transform: rotateX(24deg) translateY(0.5rem);
+  transform-origin: bottom;
+  transition:
+    transform 320ms var(--ease),
+    border-color var(--quick),
+    box-shadow 320ms;
+}
+
+.card-table button:hover {
+  transform: rotateX(12deg);
+}
+
+.card-table button[aria-pressed="true"] {
+  border-color: var(--yellow);
+  box-shadow: 0 1.25rem 2.5rem rgb(0 0 0 / 0.5);
+  transform: translateY(-0.5rem);
+}
+
+.card-table strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.card-words {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 0.5rem;
+  color: #445963;
+  font: 400 0.6875rem / 1.4 var(--mono);
+}
+
+.card-words > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 40rem) {
+  .card-table ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .card-table button {
+    min-height: 0;
+  }
+
+  /* Enough to see what is on a card. The rest is for paper. */
+  .card-words {
+    max-height: 5.5rem;
+    overflow: hidden;
+    font-size: 0.625rem;
+    mask-image: linear-gradient(#000 40%, transparent);
+  }
+}
+
+.card-table > p,
+.opened-words {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 3rem;
+  font-size: var(--t-l);
+  font-weight: 600;
+}
+
+.card-table > p > svg,
+.opened-words > svg {
+  flex: none;
+  color: var(--yellow);
+}
+
+.opened {
+  display: grid;
+  gap: 1rem;
+  justify-items: start;
+}
+
+.opened img {
+  max-width: 100%;
+  max-height: 28rem;
+  border-radius: 6px;
+}
+
+.opened pre {
+  max-width: 100%;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--sheet);
+  font-family: var(--sans);
+  white-space: pre-wrap;
+}
+
+.have-both {
+  justify-self: start;
+}
+
+.have-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.have-cards li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.25rem 0.375rem 0.25rem 0.625rem;
+  border-radius: 999px;
+  background: var(--blue-tint);
+  font-weight: 600;
+}
+
+.have-cards button {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+
+.have-cards button:hover {
+  background: color-mix(in srgb, var(--ink) 12%, transparent);
+}
+
+/* --- on paper ------------------------------------------------------------------------------------------- */
+
+.paper-cards {
+  display: none;
+}
+
+@page cards {
+  margin: 2cm;
+}
+
+@media print {
+  body:has(.paper-cards),
+  body:has(.paper-cards) .site {
+    background: #fff;
+  }
+
+  .site:has(.paper-cards) > :not(main),
+  .seal:has(.paper-cards) > :not(:has(.paper-cards)),
+  .seal-part:has(.paper-cards) > :not(:has(.paper-cards)),
+  .stack:has(> .paper-cards) > :not(.paper-cards) {
+    display: none;
+  }
+
+  .seal:has(.paper-cards),
+  .seal-part:has(.paper-cards) {
+    display: block;
+    max-width: none;
+    padding: 0;
+    border: 0;
+  }
+
+  .paper-cards {
+    display: block;
+    page: cards;
+    color: #000;
+    font-size: 11pt;
+  }
+
+  /* One to a page, so that nobody gets to see the card of someone else. */
+  .paper-cards article {
+    break-after: page;
+    break-inside: avoid;
+  }
+
+  .paper-cards article:last-child {
+    break-after: auto;
+  }
+
+  .paper-cards article > * + * {
+    margin-top: 12pt;
+  }
+
+  .paper-cards h2 {
+    font-size: 20pt;
+  }
+
+  .paper-cards ol {
+    display: grid;
+    grid-template-rows: repeat(10, auto);
+    grid-auto-flow: column;
+    gap: 4pt 24pt;
+    padding: 14pt 14pt 14pt 40pt;
+    border: 1pt solid #000;
+    font: 600 14pt / 1.5 var(--mono);
+    list-style: decimal;
+  }
+}

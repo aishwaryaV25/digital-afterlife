@@ -11,6 +11,7 @@ from pydantic import ValidationError
 
 from afterlife.vault.app import Topics, create_app
 from afterlife.vault.config import Settings
+from afterlife.vault.handover import Wish, Wishes
 from afterlife.vault.kit import key_from
 
 TOKEN = "a-token-for-the-monitoring-only"
@@ -115,6 +116,17 @@ def test_made_up_methods_do_not_fill_the_memory(world, scrape):
         scrape.client.request(f"MADEUP{number}", "/api/me")
     methods = {name[1] for name in scrape() if name[0] == "afterlife_http_answer_seconds_count"}
     assert "other" in methods and not any("MADEUP" in method for method in methods)
+
+
+def test_a_wait_that_an_admin_should_know_of_is_counted(world, scrape):
+    ada, eve = world.person("Ada", "archivist"), world.person("Eve", "reader")
+    world.vault.handover.save(ada, Wishes(30, 14, gifts=[Wish(eve.id)]))
+    name = ("afterlife_handovers_started",)
+    assert scrape()[name] == 0
+    world.vault.handover.pretend(ada, 30)
+    assert scrape()[name] == 1
+    world.vault.people.set_active(ada.id, False, "vault")
+    assert scrape()[name] == 0, "nothing happens to someone who cannot sign in, and People says why"
 
 
 def test_metrics_give_nothing_away(world, scrape):
