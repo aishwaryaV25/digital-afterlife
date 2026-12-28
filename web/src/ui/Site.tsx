@@ -34,6 +34,9 @@ export function Site({ children }: { children: ReactNode }) {
           <Link to="/seal" className="site-section">
             Lock a file
           </Link>
+          <Link to="/roles" className="site-section">
+            Accounts
+          </Link>
           <Door />
         </nav>
       </header>

@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session
 from afterlife.core import merkle
 from afterlife.core.checkpoint import SIGNATURE, Signer
 
-from .db import User, now
+from .db import Login, User, now
 from .kit import (
     KEY_CONFIRMED,
     KEY_MADE,
@@ -51,6 +51,7 @@ class Recovered(Report):
     kit_made_at: str = ""
     people: int = 0
     need_a_new_key: list[str] = field(default_factory=list)
+    need_a_new_password: list[str] = field(default_factory=list)
     joined_later: int = 0
     accounts_were_reset: bool = False
     recovery_key_was_replaced: bool = False
@@ -210,10 +211,16 @@ def _bring_back_people(
 ) -> None:
     """Everyone as they were in the kit, except for what the history says happened later."""
     people = {person["id"]: dict(person) for person in kit["people"]}
+    logins = dict(kit.get("logins", {}))
+    outdated = set()
     # Those who only stood in during an earlier recovery are not missed.
     stood_in = {entry["data"]["stand_in"] for entry in history.decoded if entry["type"] == FINISHED}
     for entry in later:
         kind = entry["type"]
+        if kind in {"person.password_set", "person.password_removed"}:
+            # The kit has the password from before. Like a key that was replaced, it must not work again.
+            logins.pop(entry["data"]["person"], None)
+            (outdated.add if kind == "person.password_set" else outdated.discard)(entry["data"]["person"])
         if kind not in {"person.added", "person.key_replaced", "person.suspended", "person.restored"}:
             continue
         person = people.get(entry["data"]["person"])
@@ -227,7 +234,11 @@ def _bring_back_people(
             person["active"] = kind == "person.restored"
     session.add_all(User(**person) for person in people.values())
     session.flush()
+    session.add_all(Login(user_id=person, **login) for person, login in logins.items())
     report.people = len(people)
+    report.need_a_new_password = sorted(
+        people[person]["name"] for person in outdated if person in people and people[person]["active"]
+    )
     report.need_a_new_key = sorted(
         person["name"] for person in people.values() if person["active"] and not has_key(person["key_sha256"])
     )

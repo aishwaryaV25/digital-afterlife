@@ -215,7 +215,7 @@ Each of these needs the vault stopped, because only one process may own the cata
 | --- | --- |
 | `afterlife check` | Checks every copy on every node, repairs what it can. Fails if anything is unreadable, or if a copy could not be asked about |
 | `afterlife check-ledger` | Compares the whole history with what the nodes witnessed |
-| `afterlife new-key NAME` | Replaces a lost access key |
+| `afterlife new-key NAME` | Replaces a lost access key. For a forgotten password, sign in with the key, or let an admin make a link under *People* |
 | `afterlife recovery-key` | Makes a new recovery key. The old one works until you say that you have the new one, when asked or later with `--confirm` |
 | `afterlife recover` | Brings back a lost vault with the recovery key |
 | `afterlife resurrect NAME` | Rebuilds a lost catalogue without a recovery key |
@@ -258,11 +258,11 @@ the old one may still be deleting something that the new one relies on.
    `docker compose run --rm vault afterlife recover`. In Kubernetes: with `paused=true`, as above.
 3. Start the vault.
 
-Everyone signs in with the key they had, and sees what they saw. Only sessions, the results of rebuilds and unanswered
-requests for an account are gone. Whoever got a new access key in the last moments before the loss may need another. The
-command names them, and so does the *People* page. Somebody who was added or approved in those moments has to be added
-again. If no admin has a key that still works, the command prints one. Should it get lost, `afterlife new-key NAME`
-makes another.
+Everyone signs in with the key or the password they had, and sees what they saw. Only sessions, the results of rebuilds
+and unanswered requests for an account are gone. Whoever got a new access key or chose a password in the last moments
+before the loss may need another. The command names them, and the *People* page shows who needs a new key. Somebody who
+was added or approved in those moments has to be added again. If no admin has a key that still works, the command prints
+one. Should it get lost, `afterlife new-key NAME` makes another.
 
 Do not run `afterlife init` on these nodes. It refuses anyway, because a new vault needs nodes of its own.
 

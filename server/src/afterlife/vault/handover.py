@@ -26,12 +26,12 @@ from typing import Any
 
 from sqlalchemy import or_, select, text
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session, object_session, selectinload
 
 from afterlife.core import canonical
 
 from .archive import NotFound, Rejected
-from .db import Asset, Database, Event, Gift, Grant, Helper, Plan, User, stamp
+from .db import Asset, Database, Event, Gift, Grant, Helper, Login, Plan, User, stamp
 from .ledger import Ledger
 from .members import CLOCK
 from .people import has_key
@@ -87,7 +87,11 @@ def later(text: str, by: timedelta) -> str:
 
 
 def can_sign_in(person: User) -> bool:
-    return person.active and has_key(person.key_sha256)
+    """With a key or with a password. The person has to come from an open session of the catalogue."""
+    if not person.active or has_key(person.key_sha256):
+        return person.active
+    session = object_session(person)
+    return session is not None and session.get(Login, person.id) is not None
 
 
 def missing_gifts(plan: Plan) -> list[dict[str, Any]]:

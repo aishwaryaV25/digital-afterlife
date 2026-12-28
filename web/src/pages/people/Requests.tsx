@@ -38,6 +38,7 @@ export function Requests({ roles }: { roles: Roles }) {
           <li key={request.id}>
             <div>
               <strong>{request.name}</strong>
+              {request.email && <span className="quiet small person-email">{request.email}</span>}
               {request.note && <p>{request.note}</p>}
               <span className="quiet small">
                 Asked <Ago at={request.created_at} />. Code <span className="mono">{request.code}</span>
@@ -63,7 +64,7 @@ export function Requests({ roles }: { roles: Roles }) {
         busy={decline.isPending}
         onConfirm={() => declining && decline.mutate(declining)}
       >
-        <p>Their key will never work, and what they wrote is deleted. They can ask again.</p>
+        <p>Their key and password will never work, and what they wrote is deleted. They can ask again.</p>
       </Confirm>
     </section>
   );
@@ -108,7 +109,7 @@ function ApproveDialog({ request, roles, onClose }: ApproveProps) {
         <Dialog.Popup className="dialog">
           <Dialog.Title>Approve this request</Dialog.Title>
           <Dialog.Description>
-            The key they already have starts working at once. Anyone can give any name, so check with them that their
+            Their key and password start working at once. Anyone can give any name, so check with them that their
             code is <strong className="mono">{request?.code}</strong>.
           </Dialog.Description>
           <form onSubmit={submit} className="stack">

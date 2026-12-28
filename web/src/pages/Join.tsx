@@ -5,6 +5,7 @@ import { type SyntheticEvent, useState } from "react";
 
 import { post } from "../api";
 import { about } from "../live";
+import { EmailField, NEW_PASSWORD, PasswordField } from "../ui/Credentials";
 import { Bones, Button, Failure, Heading, Notice } from "../ui/kit";
 import { Site } from "../ui/Site";
 import { complain } from "../ui/toast";
@@ -59,7 +60,12 @@ function Ask({ demo, onAsked }: { demo: boolean; onAsked: (receipt: Receipt) => 
     setBusy(true);
     setProblem(null);
     try {
-      onAsked(await post<Receipt>("/requests", { name, note: String(form.get("note")) }));
+      onAsked(await post<Receipt>("/requests", {
+          name,
+          note: String(form.get("note")),
+          email: String(form.get("email")).trim() || null,
+          password: String(form.get("password")) || null,
+        }));
     } catch (error) {
       setProblem(error instanceof Error ? error.message : String(error));
       setBusy(false);
@@ -71,13 +77,14 @@ function Ask({ demo, onAsked }: { demo: boolean; onAsked: (receipt: Receipt) => 
       <div className="stack">
         <Heading title="Ask for an account" />
         <p>
-          You get a key straight away. It starts working once an admin of this vault has approved your request. You do
-          not need to give an email address.
+          Choose how you want to sign in. It starts working once an admin of this vault has approved your request. You
+          also get a key as a spare, and can leave the email address and password empty to use only that.
         </p>
       </div>
       {demo && (
         <Notice tone="warn">
-          This is a demonstration. Anyone who opens it can read and answer requests, so do not write anything private.
+          This is a demonstration. Anyone who opens it can read and answer requests, so do not write anything private,
+          and do not use your real email address or a password that you use elsewhere.
         </Notice>
       )}
       <form onSubmit={(event) => void submit(event)} className="stack" noValidate>
@@ -85,6 +92,8 @@ function Ask({ demo, onAsked }: { demo: boolean; onAsked: (receipt: Receipt) => 
           <label htmlFor="join-name">Your name</label>
           <input id="join-name" name="name" className="input" maxLength={80} autoComplete="name" required />
         </div>
+        <EmailField hint="Optional. Only used to sign in, and seen by the admins. The vault never sends you anything." />
+        <PasswordField name="password" label="Password" hint={`Optional. ${NEW_PASSWORD}`} fresh />
         <div className="field">
           <label htmlFor="join-note">Message to the admin (optional)</label>
           <textarea id="join-note" name="note" className="input" maxLength={500} aria-describedby="join-hint" />
@@ -123,8 +132,8 @@ function Asked({ accessKey, code }: { accessKey: string; code: string }) {
       <div className="stack">
         <Heading title="Save your key now" />
         <p>
-          This is the only time it is shown, and the vault cannot look it up for you. It starts working once an admin has
-          approved your request.
+          It lets you in if you forget your password, or chose none. This is the only time it is shown, and the vault
+          cannot look it up for you. Everything starts working once an admin has approved your request.
         </p>
       </div>
       <div className="key-row">
@@ -142,7 +151,7 @@ function Asked({ accessKey, code }: { accessKey: string; code: string }) {
       </div>
       <p>
         Tell the admin that your request has the code <strong className="mono">{code}</strong>, so that they know it is
-        yours. Never give them the key.
+        yours. Never give them the key or your password.
       </p>
       <p>
         A request that nobody answers is deleted after 14 days. To see whether yours was approved,{" "}

@@ -417,6 +417,11 @@ def recover(
         typer.echo(f"\nThese people need a new access key: {', '.join(report.need_a_new_key)}.")
     else:
         typer.echo("\nEveryone can sign in with the key they had.")
+    if report.need_a_new_password:
+        typer.echo(
+            "\nThese people chose a password after the kit was made, so it is lost. They can sign in with "
+            f"their key, or with a link from an admin: {', '.join(report.need_a_new_password)}."
+        )
     if report.recovery_key_was_replaced:
         typer.echo(
             "\nThe recovery key you used had been replaced. Make a new one with `afterlife recovery-key`."

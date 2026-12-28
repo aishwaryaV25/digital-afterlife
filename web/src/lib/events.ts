@@ -92,6 +92,12 @@ export function describe(event: LedgerEvent): { text: string; tone: Tone } {
       return say(`Someone joined as ${data.role}`);
     case "person.key_replaced":
       return say("Someone's access key was replaced");
+    case "person.password_set":
+      return say("Someone chose a new password");
+    case "person.password_removed":
+      return say("Someone deleted their password");
+    case "person.link_made":
+      return say("An admin made a link for someone to choose a password");
     case "person.suspended":
       return say("Someone's account was suspended");
     case "person.restored":

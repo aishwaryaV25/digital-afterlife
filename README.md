@@ -67,7 +67,7 @@ To use Docker instead, copy `.env.example` to `.env`, fill in its two values, an
 | **Shows and tells** | A live map of every copy, previews checked against their fingerprints, and alerts that say what to do |
 | **Passes files on** | Choose who gets what, on a date or once you have been silent for months. Signing in stops it, and a slider shows beforehand what would happen |
 | **Locks files with cards** | The browser locks a file and prints cards with 20 words each. Any three of five people open it together, and whoever runs the archive cannot |
-| **Lets people in** | A public home page. Visitors can ask for an account, and their key works once an admin approves |
+| **Lets people in** | A public home page. Visitors can ask for an account and choose a password, which works once an admin approves. Each person is an admin, an archivist or a reader |
 | **Stays private** | Private by default, shared person by person. Withdrawing deletes content everywhere and keeps the fact |
 
 ![The home page, where visitors knock over computers in 3D and watch a new copy fly to another one](docs/images/home-light.png)

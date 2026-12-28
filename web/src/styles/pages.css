@@ -1193,6 +1193,38 @@ progress:indeterminate::-webkit-progress-bar {
   max-width: 56ch;
 }
 
+.sign-in-ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.forgot summary {
+  width: fit-content;
+  cursor: pointer;
+}
+
+.forgot p {
+  margin-top: 0.75rem;
+}
+
+.account-parts {
+  display: grid;
+  gap: 2.5rem;
+  max-width: 36rem;
+}
+
+.account-parts section {
+  display: grid;
+  gap: 1rem;
+}
+
+.person-email {
+  display: block;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
 .demo-door {
   display: grid;
   gap: 0.875rem;

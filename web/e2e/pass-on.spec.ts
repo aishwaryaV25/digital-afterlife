@@ -38,6 +38,7 @@ async function newcomers(page: Page, browser: Browser, ...roles: ("admin" | "arc
         const context = await browser.newContext({ storageState: { cookies: [], origins: [] }, baseURL });
         const tab = await context.newPage();
         await tab.goto("/sign-in");
+        await tab.getByRole("button", { name: "Use an access key" }).click();
         await tab.getByLabel("Access key").fill(key);
         await tab.getByRole("button", { name: "Sign in" }).click();
         await expect(tab.getByRole("navigation", { name: "Main" })).toBeVisible();

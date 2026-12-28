@@ -18,7 +18,7 @@ from afterlife.vault.db import Asset, Database, Gift, Grant, User, new_id
 from afterlife.vault.handover import Handover, Outdated, Wish, Wishes
 from afterlife.vault.ledger import Ledger
 from afterlife.vault.nodes import Nodes
-from afterlife.vault.people import fingerprint
+from afterlife.vault.people import fingerprint, no_key
 from afterlife.vault.views import Views
 from test_api import Api, add
 from test_recovery import lose_everything, only_node_5_has_the_manifests, readers, recovery_key
@@ -43,6 +43,9 @@ class Clock:
     def without_the_vault(self, days):
         self.now += timedelta(days=days)
         self.engine.round()
+
+
+PASSWORD = "a long enough password"
 
 
 @pytest.fixture
@@ -176,6 +179,34 @@ def test_somebody_who_cannot_sign_in_is_not_silent(world, clock, family):
     assert plan_of(world, family.ada).state == "resting"
     clock.days(1)
     assert plan_of(world, family.ada).state == "started"
+
+
+def test_signing_in_with_a_password_is_a_sign_of_life(world, clock, family):
+    make(world, family)
+    world.vault.logins.change(family.ada.id, "ada@example.com", PASSWORD, family.key)
+    clock.days(95)
+    assert plan_of(world, family.ada).state == "started"
+    assert world.vault.logins.sign_in("ada@example.com", PASSWORD)
+    assert plan_of(world, family.ada).state == "resting"
+
+
+def test_silence_counts_only_once_a_password_replaces_a_lost_key(world, clock, family):
+    make(world, family)
+    clock.days(80)
+    # As a recovery leaves someone who had joined after its kit was made.
+    with world.vault.db.write() as session:
+        world.vault.handover.changing(session, family.ada.id)
+        session.get(User, family.ada.id).key_sha256 = no_key()
+    clock.days(500)
+    assert plan_of(world, family.ada).state == "resting"
+    token, _ = world.vault.logins.new_link(family.ada.id, "vault")
+    assert world.vault.logins.use_link(token, "ada@example.com", PASSWORD)
+    # Signing in began the count anew, and from here a password is enough for it to go on.
+    clock.days(89)
+    assert plan_of(world, family.ada).state == "resting"
+    clock.days(1)
+    assert plan_of(world, family.ada).state == "started"
+    assert family.ada.id in world.vault.handover.running()
 
 
 def test_a_vault_whose_clock_is_behind_does_not_shorten_the_wait(world, clock, family):

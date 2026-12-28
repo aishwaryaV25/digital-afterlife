@@ -280,6 +280,8 @@ export interface Person {
   id: string;
   name: string;
   role?: Role;
+  /** What they sign in with, if they chose a password. */
+  email?: string | null;
   active?: boolean;
   created_at?: string;
   /** After a recovery, for someone whose key was replaced shortly before. */
@@ -354,6 +356,8 @@ export interface AccountRequest {
   id: string;
   name: string;
   note: string;
+  /** What they want to sign in with, if they gave one. Nobody has checked that it is theirs. */
+  email: string | null;
   /** What the visitor was shown, to tell two with the same name apart. */
   code: string;
   created_at: string;

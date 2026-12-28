@@ -41,6 +41,12 @@ What the system defends against, what it does not, and where each defence is tes
 | A stranger asks for accounts to learn who has one | A name that is taken is not refused. Only the admin sees the clash | `test_asking_does_not_tell_who_has_an_account` |
 | A stranger asks for an account under the name of someone the admin expects | Each request has a code. The visitor sees it, and the admin is asked to check it before approving | `test_two_visitors_with_the_same_name_can_be_told_apart` |
 | What strangers wrote about themselves stays for ever | It is deleted with the answer, or after 14 days, and never enters the ledger | `test_what_a_visitor_wrote_goes_after_a_while_even_if_nobody_else_asks`, `test_the_vault_keeps_no_key_and_the_ledger_no_name` |
+| Someone guesses a password | Ten wrong ones for an address in 15 minutes, counted for all vaults together and before each is checked. Then even the right one is refused. The access key still works | `test_guessing_stops_after_a_few_tries_and_the_key_still_works`, `test_many_guesses_at_the_same_moment_are_all_counted` |
+| The database is stolen, and with it the passwords | Each is stored with scrypt and a salt of its own, 32 MB of memory for every guess. Weak ones can still be found | `test_a_password_is_stored_only_as_a_slow_hash_and_never_in_the_history` |
+| Sign-in is used to learn who has an account | A wrong password, an unknown address and a suspended person get the same answer after the same work | `test_a_wrong_password_an_unknown_address_and_a_suspended_person_look_alike`, `test_an_unknown_address_costs_as_much_work_as_a_known_one` |
+| Someone sits down at a browser that was left open and takes the account | Changing the password takes the current one or the access key | `test_an_open_browser_is_not_enough_to_take_over_an_account` |
+| A password link is found later | It works once, for 24 hours, and not after a newer link, a new password, a new key or a suspension. The secret is in the part of the address that browsers do not send | `test_a_link_from_an_admin_sets_a_new_password_once`, `test_a_link_stops_working_when` |
+| An old password comes back with a recovery | The history says that it was changed, never what it was. The old one is dropped | `test_a_password_changed_after_the_kit_was_made_does_not_come_back_as_the_old_one` |
 | Another website uses a signed-in browser | Strict same-site cookies and an origin check | `test_another_website_cannot_use_a_signed_in_browser` |
 | A zip that unpacks to terabytes, or outside its folder | Limits on size, count and ratio, and no path may leave the folder | `test_environments.py` |
 | A vault dies in the middle of an upload | The sender repeats it at another vault, and it is there exactly once | `test_an_upload_survives_the_vault_that_was_storing_it`, [`smoke_shared.py`](../deploy/smoke_shared.py) |
@@ -88,11 +94,16 @@ What the system defends against, what it does not, and where each defence is tes
 - **Losing the recovery key, `vault-key.pem` and the database together.** Files stay on the nodes, but the vault will
   not adopt a history it cannot prove it signed.
 - **Someone with the recovery key and a kit.** Together they give the vault's signing key and the hashes of the access
-  keys. Any node can keep an old kit that it was told to delete, so a key that was replaced is still worth guarding.
-  Reading files also takes the secrets of the nodes.
+  keys, and the email addresses and slow hashes of the passwords. Any node can keep an old kit that it was told to
+  delete, so a key that was replaced is still worth guarding. Reading files also takes the secrets of the nodes.
 - **Copies someone already downloaded.** Withdrawal cannot reach them.
-- **A busy attacker.** There is no rate limit on sign-in or uploads. Access keys are long and random, so guessing is
-  hopeless, but flooding is not prevented. Put a reverse proxy in front. If account requests are on, one visitor can
+- **An admin who turns on people.** Admins can make a password link or a new key for anyone, and so sign in as them. The
+  history shows that they did, and it cannot be taken back.
+- **An address that belongs to someone else.** The vault sends no emails, so it never checks an address. It is only a
+  name to sign in with. There is no second step at sign-in either.
+- **A busy attacker.** Passwords have a limit on wrong tries, but whoever knows an address can use the tries up, and its
+  owner then needs the access key for a while. Access keys are long and random, so guessing them is hopeless. Flooding
+  sign-in or uploads is not prevented. Put a reverse proxy in front. If account requests are on, one visitor can
   fill the 100 places in the queue, and nobody else can ask until an admin declines some or 14 days pass.
 
 ## What other users can see by design
