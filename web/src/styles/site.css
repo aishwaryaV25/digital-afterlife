@@ -1080,7 +1080,7 @@ html:has(.site) {
   grid-auto-flow: column;
 }
 
-.dot {
+.day-dot {
   position: relative;
   min-height: 1.5rem;
   aspect-ratio: 1;
@@ -1090,7 +1090,7 @@ html:has(.site) {
   cursor: pointer;
 }
 
-.dot::before {
+.day-dot::before {
   position: absolute;
   inset: 13%;
   border: 1px solid transparent;
@@ -1103,46 +1103,46 @@ html:has(.site) {
     transform var(--quick) var(--ease);
 }
 
-.dot.one::before {
+.day-dot.one::before {
   background: color-mix(in oklab, var(--blue) 50%, var(--board));
 }
 
-.dot.two::before {
+.day-dot.two::before {
   background: var(--blue);
 }
 
-.dot.three::before {
+.day-dot.three::before {
   background: var(--yellow);
   box-shadow: 0 0 0.75rem color-mix(in oklab, var(--yellow) 60%, transparent);
 }
 
-.dot.now::before {
+.day-dot.now::before {
   border-color: var(--ink);
 }
 
-.dot:disabled {
+.day-dot:disabled {
   cursor: default;
 }
 
-.dot:disabled::before {
+.day-dot:disabled::before {
   background: none;
   border-color: var(--line);
 }
 
-button.dot:not(:disabled):hover::before {
+button.day-dot:not(:disabled):hover::before {
   transform: scale(1.2);
 }
 
-.dot[aria-pressed="true"]::before {
+.day-dot[aria-pressed="true"]::before {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
 
-.dot:focus-visible {
+.day-dot:focus-visible {
   outline: none;
 }
 
-.dot:focus-visible::before {
+.day-dot:focus-visible::before {
   outline: 3px solid var(--blue);
   outline-offset: 2px;
 }
@@ -1156,7 +1156,7 @@ button.dot:not(:disabled):hover::before {
   font-size: var(--t-m);
 }
 
-.legend .dot {
+.legend .day-dot {
   width: 1.5rem;
   cursor: default;
 }
@@ -1254,7 +1254,7 @@ button.dot:not(:disabled):hover::before {
 
 /* --- the film and the sky ------------------------------------------------------------------------------ */
 
-.stage {
+.theatre {
   position: fixed;
   inset: 0;
   width: 100%;
@@ -1268,35 +1268,35 @@ button.dot:not(:disabled):hover::before {
   overflow: hidden;
 }
 
-.stage[open] {
+.theatre[open] {
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
   justify-items: center;
 }
 
-.stage canvas {
+.theatre canvas {
   width: 100%;
   height: 100%;
   object-fit: contain;
 }
 
-.stage .sky {
+.theatre .sky {
   cursor: grab;
   touch-action: none;
 }
 
-.stage .sky:active {
+.theatre .sky:active {
   cursor: grabbing;
 }
 
-.stage-close {
+.theatre-close {
   position: absolute;
   top: 1rem;
   right: 1rem;
   z-index: 1;
 }
 
-.stage-end {
+.theatre-end {
   display: flex;
   flex-wrap: wrap;
   gap: 0.75rem 1.5rem;
@@ -1386,7 +1386,7 @@ button.dot:not(:disabled):hover::before {
   object-fit: cover;
 }
 
-.paper {
+.memory-paper {
   display: grid;
   gap: 0.75rem;
   align-content: start;
@@ -1404,23 +1404,23 @@ button.dot:not(:disabled):hover::before {
   overflow-wrap: anywhere;
 }
 
-.paper h2 {
+.memory-paper h2 {
   color: inherit;
   font-family: inherit;
   font-size: var(--t-2xl);
   letter-spacing: normal;
 }
 
-.paper :is(.facts, figcaption) {
+.memory-paper :is(.facts, figcaption) {
   color: #445963;
   font-size: 1rem;
 }
 
-.paper .story-words {
+.memory-paper .story-words {
   white-space: pre-line;
 }
 
-.paper img {
+.memory-paper img {
   max-width: 100%;
 }
 

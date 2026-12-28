@@ -117,7 +117,7 @@ function Sheet({ memory, ready }: { memory: Memory; ready: boolean }) {
   const address = useAddress(useMemo(() => memoryPage(memory, date(new Date().toISOString())), [memory]), "text/html");
   return (
     <div className="maker-side">
-      <div className="paper" aria-label="How it will look" role="region">
+      <div className="memory-paper" aria-label="How it will look" role="region">
         <h2 dir="auto">{title || "Your title"}</h2>
         {[when, who].filter(Boolean).map((text) => (
           <p key={text} className="facts" dir="auto">

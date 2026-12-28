@@ -15,8 +15,8 @@ function Stage({ label, onClose, children }: { label: string; onClose: () => voi
     return () => opened.close();
   }, []);
   return (
-    <dialog ref={stage} className="stage" aria-label={label} onCancel={onClose}>
-      <Button square className="stage-close" aria-label="Close" onClick={onClose}>
+    <dialog ref={stage} className="theatre" aria-label={label} onCancel={onClose}>
+      <Button square className="theatre-close" aria-label="Close" onClick={onClose}>
         <XIcon size={20} aria-hidden />
       </Button>
       {children}
@@ -124,7 +124,7 @@ export function FilmStage({ year, days, onClose }: { year: number; days: Readonl
       <p role="status" className="hidden" dir="auto">
         {told}
       </p>
-      <div className="stage-end">
+      <div className="theatre-end">
         {!days && <p>An example with invented days.</p>}
         {state === "ready" && <p role="status">Getting the film ready…</p>}
         {state === "failed" && <p role="alert">This browser could not play the film.</p>}
@@ -260,7 +260,7 @@ export function SkyStage({ year, days, onOpen, onClose }: SkyStageProps) {
         }}
         onPointerCancel={() => (view.current.held = false)}
       />
-      <div className="stage-end">
+      <div className="theatre-end">
         <div role="status" className="star-words">
           {day ? (
             <>

@@ -113,7 +113,7 @@ export function YearPage() {
               </div>
               <Dots year={Number(year)} days={days} chosen={chosen} onChoose={setChosen} onShow={show} />
               <p className="legend" aria-hidden>
-                <span className="dot" /> nothing yet <span className="dot one" /> one thing <span className="dot two" /> two <span className="dot three" />{" "}
+                <span className="day-dot" /> nothing yet <span className="day-dot one" /> one thing <span className="day-dot two" /> two <span className="day-dot three" />{" "}
                 words, photo and voice
               </p>
             </section>
@@ -277,7 +277,7 @@ function Dots({ year, days, chosen, onChoose, onShow }: DotsProps) {
                 key={date}
                 type="button"
                 data-day={date}
-                className={["dot", ["", "one", "two", "three"][level(days.get(date))], date === now && "now"].filter(Boolean).join(" ")}
+                className={["day-dot", ["", "one", "two", "three"][level(days.get(date))], date === now && "now"].filter(Boolean).join(" ")}
                 style={index === 0 ? { gridRowStart: weekday(date) + 1 } : undefined}
                 tabIndex={date === chosen ? 0 : -1}
                 aria-pressed={date === chosen}
