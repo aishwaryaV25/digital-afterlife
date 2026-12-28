@@ -41,8 +41,8 @@ test("damage is found and repaired, and both are on the record", async ({ page }
   await expect(page.getByText("Every copy matches the original.")).toBeVisible({ timeout: 20_000 });
 
   await page.getByRole("tab", { name: "History" }).click();
-  await expect(page.getByText(`The copy on ${node} no longer matches`)).toBeVisible();
-  await expect(page.getByText(new RegExp(`The copy on ${node} was restored from computer \\d`))).toBeVisible();
+  await expect(page.locator(".events").getByText(`The copy on ${node} no longer matches`)).toBeVisible();
+  await expect(page.locator(".events").getByText(new RegExp(`The copy on ${node} was restored from computer \\d`))).toBeVisible();
 });
 
 test("a new version leaves the old one alone and shows what changed", async ({ page }) => {
@@ -104,7 +104,7 @@ test("withdrawing deletes the content and keeps the record", async ({ page }) =>
   await page.getByRole("button", { name: "Delete" }).click();
   await page.getByRole("button", { name: "Delete for good" }).click();
   await expect(page.getByRole("heading", { name: "Deleted file" })).toBeVisible();
-  await expect(page.getByText("File deleted from every computer")).toBeVisible();
+  await expect(page.locator(".events").getByText("File deleted from every computer")).toBeVisible();
   const gone = await page.request.get(`/api${path.replace("asset", "assets")}/versions/1/content`);
   expect(gone.status()).toBe(410);
 });

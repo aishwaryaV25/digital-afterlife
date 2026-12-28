@@ -31,6 +31,12 @@ const tryIt = createRoute({
   component: lazyRouteComponent(() => import("./pages/Try"), "TryPage"),
 });
 
+const keep = createRoute({
+  getParentRoute: () => root,
+  path: "/keep",
+  component: lazyRouteComponent(() => import("./pages/Keep"), "KeepPage"),
+});
+
 const join = createRoute({
   getParentRoute: () => root,
   path: "/join",
@@ -107,6 +113,7 @@ export const router = createRouter({
     signIn,
     welcome,
     tryIt,
+    keep,
     join,
     shell.addChildren([vault, asset, map, nodes, ledger, measurements, people]),
   ]),

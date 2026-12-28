@@ -35,6 +35,8 @@ for (const [name, path, ready, asset] of SCREENS) {
     await accessible(page);
     for (const width of [320, 375, 768, 1024, 1920]) {
       await page.setViewportSize({ width, height: 800 });
+      // Until it is drawn again, some sizes are still those of the last width.
+      await page.evaluate(() => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn))));
       // Nothing may be cut off at the edge, except inside something that scrolls by itself.
       const spills = await page.evaluate(() => {
         const edge = document.documentElement.clientWidth + 1;
@@ -104,4 +106,23 @@ test("files show what is in them, or a list for those who prefer one", async ({ 
   await accessible(page);
   await page.reload();
   await expect(page.getByRole("button", { name: "List" })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("the life of a file can be played again, step by step", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "Lighthouse at dusk" }).click();
+  await page.getByRole("tab", { name: "History" }).click();
+  const time = page.getByRole("region", { name: "Time machine" });
+  const moment = time.getByRole("slider");
+  await expect(time).toContainText("was restored from");
+  await moment.press("Home");
+  await expect(time).toContainText("File added");
+  await moment.press("ArrowRight");
+  await moment.press("ArrowRight");
+  await expect(time).toContainText("Test: one bit changed");
+  await expect(time.getByRole("listitem").filter({ hasText: "Damaged" })).toHaveCount(1);
+  await time.getByRole("button", { name: "Play its life" }).click();
+  await expect(time).toContainText("was restored from");
+  await expect(time.getByRole("button", { name: "Play its life" })).toBeVisible();
+  await expect(time.getByRole("listitem").filter({ hasText: "Damaged" })).toHaveCount(0);
 });

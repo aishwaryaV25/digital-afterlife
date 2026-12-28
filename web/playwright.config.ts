@@ -4,7 +4,7 @@ import { join, resolve } from "node:path";
 import { defineConfig, devices } from "@playwright/test";
 
 const windows = process.platform === "win32";
-const python = process.env.AFTERLIFE_PYTHON ?? resolve("../server/.venv", windows ? "Scripts/python.exe" : "bin/python");
+export const python = process.env.AFTERLIFE_PYTHON ?? resolve("../server/.venv", windows ? "Scripts/python.exe" : "bin/python");
 // Workers read this file again, and must not each make a folder.
 process.env.AFTERLIFE_E2E ??= mkdtempSync(join(tmpdir(), "afterlife-e2e-"));
 const PORT = process.env.AFTERLIFE_E2E_PORT ?? "8500";

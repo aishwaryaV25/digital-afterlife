@@ -5,17 +5,21 @@ import { describe } from "../../lib/events";
 import { dateTime, duration } from "../../lib/format";
 import { history } from "../../live";
 import { Bones, Failure, StateMark } from "../../ui/kit";
+import { TimeMachine } from "../../ui/TimeMachine";
 
 export function HistoryPanel({ id }: { id: string }) {
   const { data, error, refetch } = useQuery(history(id));
   if (error) return <Failure error={error} retry={() => void refetch()} />;
   if (!data) return <Bones lines={6} />;
   return (
-    <ol className="events">
-      {data.map((event) => (
-        <EventRow key={event.seq} event={event} />
-      ))}
-    </ol>
+    <>
+      <TimeMachine events={data} />
+      <ol className="events">
+        {data.map((event) => (
+          <EventRow key={event.seq} event={event} />
+        ))}
+      </ol>
+    </>
   );
 }
 

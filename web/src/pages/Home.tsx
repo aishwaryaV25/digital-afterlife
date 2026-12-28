@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 
 import { Film } from "../ui/Film";
+import { Needs } from "../ui/Needs";
 import { Site, Start } from "../ui/Site";
 import { Story } from "../ui/Story";
 import { Strength } from "../ui/Strength";
@@ -29,24 +30,6 @@ const TROUBLES = [
   {
     what: "An old program no longer starts",
     answer: "For Python programs it also keeps what they need, builds that again, and checks that the result is the same.",
-  },
-];
-
-const FOR = [
-  {
-    who: "Families",
-    text: "Wedding photos, letters, a grandmother’s voice. Nobody can make them a second time.",
-    keep: "Small and precious: keep five copies.",
-  },
-  {
-    who: "Researchers",
-    text: "Measurements that others must be able to check in twenty years, with the program that worked them out.",
-    keep: "Large: five pieces take the least space.",
-  },
-  {
-    who: "Museums and archives",
-    text: "Scans, films and recordings that have to outlive the software they were made with.",
-    keep: "Mixed: choose for each file.",
   },
 ];
 
@@ -110,6 +93,14 @@ export function HomePage() {
         </figure>
       </section>
 
+      <section className="site-part" aria-labelledby="needs-title">
+        <div className="lead">
+          <h2 id="needs-title">What do you want to keep?</h2>
+          <p>Everybody has something that must not get lost. Choose yours.</p>
+        </div>
+        <Needs />
+      </section>
+
       <section id="survives" className="site-part" aria-labelledby="survives-title">
         <div className="lead">
           <h2 id="survives-title">How much can break?</h2>
@@ -131,19 +122,6 @@ export function HomePage() {
             </div>
           ))}
         </dl>
-      </section>
-
-      <section className="site-part" aria-labelledby="for-title">
-        <h2 id="for-title">Who it is for</h2>
-        <ul className="more-list three">
-          {FOR.map(({ who, text, keep }) => (
-            <li key={who}>
-              <h3>{who}</h3>
-              <p>{text}</p>
-              <p className="keep">{keep}</p>
-            </li>
-          ))}
-        </ul>
       </section>
 
       <section className="site-part" aria-labelledby="answers-title">

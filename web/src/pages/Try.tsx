@@ -1,10 +1,13 @@
-import { ArrowCounterClockwiseIcon, DownloadSimpleIcon } from "@phosphor-icons/react";
+import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react";
+import { Link } from "@tanstack/react-router";
 import { type ChangeEvent, useEffect, useMemo, useState } from "react";
 
 import { bytes as inBytes } from "../lib/format";
 import { cut, ENOUGH, join, PIECES } from "../lib/pieces";
 import { fingerprint } from "../lib/proof";
-import { Button, Heading, Notice, StateMark } from "../ui/kit";
+import { harmless } from "../lib/saved";
+import { Button, Heading, Notice } from "../ui/kit";
+import { Rebuilt } from "../ui/Rebuilt";
 import { Site, Start } from "../ui/Site";
 import { useScene } from "../ui/useScene";
 
@@ -79,7 +82,10 @@ export function TryPage() {
       {chosen && (
         <section className="site-end" aria-labelledby="try-end">
           <h2 id="try-end">The real thing does this with real storage</h2>
-          <p>It also checks every piece by itself, and replaces the ones that go bad.</p>
+          <p>
+            It also checks every piece by itself, and replaces the ones that go bad. Or{" "}
+            <Link to="/keep">save the pieces of your file</Link> and put them in five places yourself.
+          </p>
           <Start />
         </section>
       )}
@@ -139,7 +145,7 @@ function Trial({ chosen, lost, setLost }: TrialProps) {
               : `Only ${left} of ${PIECES} pieces ${left === 1 ? "is" : "are"} left, and it takes ${ENOUGH}. This is why the real thing replaces a lost piece right away.`}
           </p>
         </div>
-        {rebuilt ? <Rebuilt chosen={chosen} content={rebuilt} /> : null}
+        {rebuilt ? <FromPieces chosen={chosen} content={rebuilt} /> : null}
         {lost.size > 0 && (
           <Button onClick={() => setLost(new Set())}>
             <ArrowCounterClockwiseIcon size={18} aria-hidden />
@@ -152,35 +158,14 @@ function Trial({ chosen, lost, setLost }: TrialProps) {
 }
 
 /** Always made from the pieces that are left, and never from the file that was chosen. */
-function Rebuilt({ chosen, content }: { chosen: Chosen; content: Uint8Array<ArrayBuffer> }) {
-  const [address, setAddress] = useState<string>();
+function FromPieces({ chosen, content }: { chosen: Chosen; content: Uint8Array<ArrayBuffer> }) {
   const [same, setSame] = useState<boolean>();
   useEffect(() => {
     let current = true;
-    const blob = new Blob([content], { type: chosen.type });
-    const made = URL.createObjectURL(blob);
-    setAddress(made);
-    void fingerprint(blob).then((digest) => current && setSame(digest === chosen.digest));
+    void fingerprint(new Blob([content])).then((digest) => current && setSame(digest === chosen.digest));
     return () => {
       current = false;
-      URL.revokeObjectURL(made);
     };
   }, [chosen, content]);
-  if (!address) return null;
-  return (
-    <figure className="rebuilt">
-      {chosen.type.startsWith("image/") && <img src={address} alt={`${chosen.name}, rebuilt from the pieces`} />}
-      {chosen.type === "text/plain" && content.length < 2000 && <pre>{new TextDecoder().decode(content)}</pre>}
-      <figcaption>
-        {same !== undefined && (
-          <StateMark tone={same ? "good" : "bad"}>
-            {same ? "Exactly the same as your original" : "Not the same as your original"}
-          </StateMark>
-        )}
-        <a href={address} download={chosen.name}>
-          <DownloadSimpleIcon size={16} aria-hidden /> Download the rebuilt file
-        </a>
-      </figcaption>
-    </figure>
-  );
+  return <Rebuilt name={chosen.name} type={harmless(chosen.type)} content={content} same={same} />;
 }

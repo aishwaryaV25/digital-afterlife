@@ -1,5 +1,9 @@
+import { execFileSync } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
+
 import type { Page } from "@playwright/test";
 
+import { python } from "../playwright.config";
 import { accessible, expect, test } from "./help";
 
 const NOBODY = { storageState: { cookies: [], origins: [] } };
@@ -114,6 +118,52 @@ test.describe("a visitor", () => {
     });
   }
 
+  test("saves the pieces of a file, and brings it back from three of them", async ({ page }, info) => {
+    await page.goto("/welcome");
+    await page.getByText("Important papers").click();
+    await expect(page.getByText("Take a clear photo of each page")).toBeVisible();
+    await page.getByRole("link", { name: "Keep one file now" }).click();
+    const sent: string[] = [];
+    page.on("request", (request) => request.method() !== "GET" && sent.push(request.url()));
+    const keep = page.getByRole("region", { name: "Keep a file" });
+    const back = page.getByRole("region", { name: "Bring a file back" });
+    const words = "Grandmother's recipes, all of them.";
+    await keep.locator("input").setInputFiles({ name: "recipes.txt", mimeType: "text/plain", buffer: Buffer.from(words) });
+    const saved: string[] = [];
+    for (const piece of [2, 4, 5]) {
+      const download = page.waitForEvent("download");
+      await keep.getByRole("link", { name: `Save piece ${piece}` }).click();
+      const path = info.outputPath((await download).suggestedFilename());
+      await (await download).saveAs(path);
+      saved.push(path);
+    }
+    await expect(keep.getByRole("link", { name: "Saved piece 4" })).toBeVisible();
+
+    const damaged = readFileSync(saved[0]!);
+    damaged[damaged.length - 1]! ^= 1;
+    await back.locator("input").setInputFiles([
+      { name: "damaged", mimeType: "", buffer: damaged },
+      { name: "holiday.txt", mimeType: "", buffer: Buffer.from("Something else") },
+    ]);
+    await expect(back).toContainText("damaged is damaged, so it is not used");
+    await expect(back).toContainText("holiday.txt is not one of the pieces");
+    await back.locator("input").setInputFiles(saved.slice(0, 2));
+    await expect(back.getByRole("status")).toHaveText("Pieces 2 and 4 of recipes.txt. Add 1 more.");
+    await back.locator("input").setInputFiles(saved[2]!);
+    await expect(back.getByRole("status")).toHaveText("recipes.txt is back.");
+    await expect(back).toContainText(words);
+    await expect(back).toContainText("Exactly the same as your original");
+    await accessible(page);
+    await fits(page);
+    expect(sent).toEqual([]);
+
+    // And without the website.
+    const program = await page.request.get("/bring-back.py");
+    writeFileSync(info.outputPath("bring-back.py"), await program.body());
+    execFileSync(python, ["bring-back.py", ...saved], { cwd: info.outputDir });
+    expect(readFileSync(info.outputPath("recipes.txt"), "utf8")).toBe(words);
+  });
+
   test("compares the ways to keep a file by switching computers off", async ({ page }) => {
     await page.goto("/welcome");
     const part = page.getByRole("region", { name: "How much can break?" });
@@ -162,6 +212,7 @@ test.describe("a visitor", () => {
     ["asking for an account", "/join", "#join-name"],
     ["signing in", "/sign-in", ".demo-door"],
     ["trying it", "/try", ".file-button"],
+    ["keeping a file", "/keep", "#save-title"],
   ] as const) {
     test(`${name}: accessible in light and dark, and fits every width`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });

@@ -27,6 +27,9 @@ export function Site({ children }: { children: ReactNode }) {
           <Link to="/try" className="site-section">
             Try your own file
           </Link>
+          <Link to="/keep" className="site-section">
+            Keep a file
+          </Link>
           <Door />
         </nav>
       </header>
