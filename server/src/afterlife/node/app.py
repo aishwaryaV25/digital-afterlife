@@ -6,7 +6,6 @@ A node knows nothing about assets or people. It stores bytes under their own dig
 from __future__ import annotations
 
 import hmac
-import shutil
 import threading
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -17,13 +16,15 @@ from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Query, R
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy import Engine
 from starlette.concurrency import run_in_threadpool
 
 from afterlife import __version__
 from afterlife.core.checkpoint import BadCheckpoint
 from afterlife.only_one import OnlyOne
 
-from .store import BlobStore, Changed, DigestMismatch, Kind, Overtaken
+from .store import BlobStore, Changed, DigestMismatch, Kind, NoRoom, Overtaken
+from .table import TableStore, TableWitness, connect
 from .witness import Gap, Refused, Witness
 
 # What a vault may rely on here that the first release did not have.
@@ -36,6 +37,10 @@ class NodeSettings(BaseSettings):
     name: str = Field(pattern=r"^[a-z0-9][a-z0-9.-]{0,62}$")
     secret: SecretStr = Field(min_length=24)
     data: Path
+    database_url: SecretStr | None = Field(
+        default=None, description="Keep everything in this PostgreSQL database instead of in the data folder"
+    )
+    database_room: int = Field(default=1 << 30, gt=0, description="How large that database may become")
     max_blob: int = Field(default=2 << 30, gt=0)
     faults: bool = False
 
@@ -76,11 +81,21 @@ Turn = Annotated[int, Depends(_turn)]
 Seen = Annotated[set[str] | None, Depends(_seen)]
 
 
-def create_node(settings: NodeSettings) -> FastAPI:
-    # Two processes sharing a signing key could each cosign a different history without noticing.
-    only_one = OnlyOne(settings.data / "node.lock")
-    store = BlobStore(settings.data)
-    witness = Witness(settings.data, settings.name)
+def create_node(settings: NodeSettings, engine: Engine | None = None) -> FastAPI:
+    """Nodes that share a process and a database can share the engine too."""
+    only_one: OnlyOne | None = None
+    store: BlobStore | TableStore
+    witness: Witness
+    if settings.database_url:
+        # Several processes can be the same node here. The database puts what they do in one order.
+        engine = engine or connect(settings.database_url.get_secret_value())
+        store = TableStore(engine, settings.name, settings.database_room)
+        witness = TableWitness(engine, settings.name)
+    else:
+        # Two processes sharing a signing key could each cosign a different history without noticing.
+        only_one = OnlyOne(settings.data / "node.lock")
+        store = BlobStore(settings.data)
+        witness = Witness(settings.data, settings.name)
     offline = threading.Event()
     expected = f"Bearer {settings.secret.get_secret_value()}".encode()
 
@@ -93,16 +108,17 @@ def create_node(settings: NodeSettings) -> FastAPI:
         if offline.is_set():
             raise HTTPException(503, "this node is offline for a drill")
 
-    def locate(kind: Kind, digest: str) -> Path:
+    def check(kind: Kind, digest: str) -> None:
         try:
-            return store.path(kind, digest)
+            store.check(kind, digest)
         except ValueError as error:
             raise HTTPException(422, str(error)) from error
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         yield
-        only_one.release()
+        if only_one:
+            only_one.release()
 
     app = FastAPI(
         title=f"Storage node {settings.name}",
@@ -117,14 +133,11 @@ def create_node(settings: NodeSettings) -> FastAPI:
 
     @routes.get("/health")
     def health() -> dict[str, Any]:
-        disk = shutil.disk_usage(settings.data)
+        witness.refresh()
         return {
             "name": settings.name,
             "version": __version__,
-            "blobs": store.count,
-            "bytes": store.bytes,
-            "disk_free": disk.free,
-            "disk_total": disk.total,
+            **store.usage(),
             "ledger_size": witness.size,
             "ledger_damaged": witness.damaged,
             "verifier": str(witness.signer.verifier),
@@ -136,7 +149,7 @@ def create_node(settings: NodeSettings) -> FastAPI:
     async def put(
         kind: Kind, digest: Digest, request: Request, response: Response, turn: Turn
     ) -> dict[str, Any]:
-        locate(kind, digest)
+        check(kind, digest)
         incoming = await run_in_threadpool(store.receive, kind, digest, turn)
         received = 0
         try:
@@ -150,35 +163,38 @@ def create_node(settings: NodeSettings) -> FastAPI:
             raise HTTPException(422, str(error)) from error
         except Overtaken as late:
             raise HTTPException(409, str(late)) from late
+        except NoRoom as full:
+            raise HTTPException(507, str(full)) from full
         finally:
             incoming.abandon()
         response.status_code = 201 if created else 200
         return {"sha256": digest, "size": received, "stored": created}
 
     @routes.get("/store/{kind}/{digest}")
-    def get(kind: Kind, digest: Digest) -> FileResponse:
-        path = locate(kind, digest)
-        if not path.is_file():
+    def get(kind: Kind, digest: Digest) -> Response:
+        check(kind, digest)
+        found = store.fetch(kind, digest)
+        if found is None:
             raise HTTPException(404, "not stored here")
-        # Read before the file is. A tag that is too old is refused later, and one that is too new is not.
-        etag = f'"{store.tag(kind, digest)}"'
-        return FileResponse(path, media_type="application/octet-stream", headers={"etag": etag})
+        content, tag = found
+        how: dict[str, Any] = {"media_type": "application/octet-stream", "headers": {"etag": f'"{tag}"'}}
+        return FileResponse(content, **how) if isinstance(content, Path) else Response(content, **how)
 
     @routes.get("/store/{kind}/{digest}/tag")
     def tag(kind: Kind, digest: Digest) -> dict[str, str]:
-        locate(kind, digest)
+        check(kind, digest)
         return {"tag": store.tag(kind, digest)}
 
     @routes.post("/store/{kind}/{digest}/audit")
     def audit(kind: Kind, digest: Digest) -> dict[str, Any]:
-        locate(kind, digest)
+        check(kind, digest)
         result = store.audit(kind, digest)
         return {"outcome": result.outcome, "sha256": result.sha256, "size": result.size}
 
     @routes.delete("/store/{kind}/{digest}")
     def delete(kind: Kind, digest: Digest, turn: Turn, seen: Seen) -> dict[str, bool]:
         """Unconditional without If-Match, which is how vaults of the first release ask."""
-        locate(kind, digest)
+        check(kind, digest)
         try:
             return {"deleted": store.delete(kind, digest, turn, seen)}
         except Changed as change:
@@ -190,10 +206,11 @@ def create_node(settings: NodeSettings) -> FastAPI:
 
     @routes.get("/inventory/{kind}")
     def inventory(kind: Kind) -> dict[str, list[str]]:
-        return {"sha256": sorted(path.name for path in store.paths(kind))}
+        return {"sha256": store.names(kind)}
 
     @routes.get("/ledger")
     def ledger() -> dict[str, Any]:
+        witness.refresh()
         return {
             "size": witness.size,
             "damaged": witness.damaged,
@@ -205,6 +222,7 @@ def create_node(settings: NodeSettings) -> FastAPI:
     def entries(
         start: Annotated[int, Query(ge=0)] = 0, limit: Annotated[int, Query(ge=1, le=5000)] = 1000
     ) -> dict[str, Any]:
+        witness.refresh()
         return {"start": start, "entries": witness.entries(start, limit)}
 
     @routes.post("/ledger", response_model=None)
@@ -228,14 +246,15 @@ def create_node(settings: NodeSettings) -> FastAPI:
             elif fault.action == "online":
                 offline.clear()
             else:
-                path = locate("blobs", fault.sha256 or "")
-                if not path.is_file():
+                digest = fault.sha256 or ""
+                check("blobs", digest)
+                if store.fetch("blobs", digest) is None:
                     raise HTTPException(404, "not stored here")
                 if fault.action == "delete":
                     with store.turns.one() as number:
-                        store.delete("blobs", path.name, number)
+                        store.delete("blobs", digest, number)
                 else:
-                    store.damage(path.name)
+                    store.damage(digest)
             return {"action": fault.action}
 
     app.include_router(routes)

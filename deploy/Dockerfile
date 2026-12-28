@@ -59,7 +59,8 @@ RUN ["afterlife", "demo", "--public", "--prepare", "--no-open", "--data", "/tmp/
 
 FROM vault AS site
 COPY --from=filled --chown=10001:10001 /tmp/site /app/site
-# Some services let a container write to /tmp only.
-CMD ["sh", "-c", "rm -rf /tmp/site && cp -r /app/site /tmp/site && exec afterlife demo --public --no-open --data /tmp/site --port ${PORT:-8400}"]
+# Some services let a container write to /tmp only. With a signing key of its own this is a real site with accounts,
+# which keeps everything in a database. Without one it is the demonstration.
+CMD ["sh", "-c", "if [ -n \"$AFTERLIFE_SITE_KEY\" ]; then exec afterlife site --port ${PORT:-8400}; fi; rm -rf /tmp/site && cp -r /app/site /tmp/site && exec afterlife demo --public --no-open --data /tmp/site --port ${PORT:-8400}"]
 HEALTHCHECK --interval=10s --timeout=4s --start-period=60s --start-interval=1s \
   CMD ["python", "-c", "import os, urllib.request as r; r.urlopen('http://127.0.0.1:' + os.environ.get('PORT', '8400') + '/healthz', timeout=3)"]

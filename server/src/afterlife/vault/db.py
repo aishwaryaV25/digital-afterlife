@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import secrets
 import threading
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager, suppress
 from datetime import UTC, datetime
@@ -28,7 +29,7 @@ from sqlalchemy import (
     select,
     text,
 )
-from sqlalchemy.exc import DBAPIError
+from sqlalchemy.exc import DBAPIError, SQLAlchemyError
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, relationship, sessionmaker
 
 from afterlife.only_one import AlreadyRunning, OnlyOne
@@ -415,6 +416,10 @@ WRITING, LEADER, FILLING = CLAIM + 1, CLAIM + 2, CLAIM + 3
 SILENT_HOLDER = "10s"
 SILENT_WRITER = "10s"
 LONGEST_QUEUE = "15s"
+LOST = "this vault lost its hold on the catalogue and has stopped writing"
+PATIENCE = 6.0
+"""Seconds a write waits for this vault to get its hold back, as after a pause. The thread that keeps in touch
+with the others usually needs less than one."""
 
 
 class Unavailable(RuntimeError):
@@ -461,12 +466,27 @@ class Database:
     @contextmanager
     def write(self) -> Iterator[Session]:
         with self._writer:
-            if self._disowned:
-                raise AlreadyRunning("this vault lost its hold on the catalogue and has stopped writing")
-            with self._sessions.begin() as session:
-                if self._holder is not None:
-                    self._fence(session)
+            deadline = time.monotonic() + (PATIENCE if self.shared else 0)
+            while True:
+                try:
+                    if self._disowned:
+                        raise AlreadyRunning(LOST)
+                    session = self._sessions()
+                    try:
+                        if self._holder is not None:
+                            self._fence(session)
+                    except BaseException:
+                        session.close()
+                        raise
+                    break
+                except AlreadyRunning:
+                    # Nothing has been written yet, so it is safe to start over.
+                    if time.monotonic() >= deadline:
+                        raise
+                    time.sleep(0.05)
+            with session:
                 yield session
+                session.commit()
 
     def _fence(self, session: Session) -> None:
         """Make sure that this vault still owns the catalogue, and will until this transaction ends.
@@ -479,7 +499,7 @@ class Database:
         wait = "pg_advisory_xact_lock" if self.shared else "pg_advisory_xact_lock_shared"
         session.execute(text(f"SELECT {wait}(:key)"), {"key": WRITING})
         if not self._holds(session):
-            raise AlreadyRunning("this vault lost its hold on the catalogue and has stopped writing")
+            raise AlreadyRunning(LOST)
 
     def _holds(self, session: Session) -> bool:
         return bool(
@@ -600,7 +620,8 @@ class Database:
 
     def close(self) -> None:
         if self._claim is not None:
-            with suppress(DBAPIError):
+            # Not a reason to hide why this is closing. The lock goes with the connection in any case.
+            with suppress(SQLAlchemyError):
                 self._claim.execute(text("SELECT pg_advisory_unlock_all()"))
             self._claim.close()
         self.engine.dispose()

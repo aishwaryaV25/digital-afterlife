@@ -12,6 +12,7 @@ from pydantic import ValidationError
 from sqlalchemy import func, select, text, update
 
 from afterlife.only_one import AlreadyRunning
+from afterlife.vault import db
 from afterlife.vault.app import Topics, create_app
 from afterlife.vault.config import NodeAddress, Settings
 from afterlife.vault.db import (
@@ -104,6 +105,21 @@ def break_connection(vault):
     """What a network that drops the connection does."""
     with vault.db.engine.begin() as connection:
         connection.execute(text("SELECT pg_terminate_backend(:pid)"), {"pid": vault.db._holder})
+
+
+def test_making_the_tables_may_take_longer_than_a_connection_may_be_silent(fleet, monkeypatch):
+    """As it does the first time, with a database that is far away."""
+    monkeypatch.setattr(db, "SILENT_HOLDER", "1s")
+    migrate = db.Database.migrate
+
+    def slowly(self):
+        migrate(self)
+        time.sleep(2)
+
+    monkeypatch.setattr(db.Database, "migrate", slowly)
+    vault = fleet.open("one")
+    assert vault.db.ready()
+    vault.people.add("Ada", "admin")
 
 
 # --- writing together -----------------------------------------------------------------------------------

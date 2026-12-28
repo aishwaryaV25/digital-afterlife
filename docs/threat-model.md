@@ -61,6 +61,8 @@ What the system defends against, what it does not, and where each defence is tes
 ## What it does not protect against
 
 - **The people who run the nodes.** Nodes hold plain originals. Anyone with access to a node's disk can read them.
+- **The loss of the database of `afterlife site`.** There the nodes and the catalogue are in the same place, so the promises
+  about lost nodes and a lost database do not hold. The site says so to everyone who asks for an account.
 - **A stolen node secret.** It opens everything on that node to anyone who can reach it. In the Docker setup all five
   share one secret and rely on their separate networks. On separate machines, give each its own.
 - **An operator who controls the vault and a node.** Together they can show different histories to different people.

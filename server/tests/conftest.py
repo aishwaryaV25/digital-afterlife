@@ -143,7 +143,8 @@ def on_server(statement):
     engine.dispose()
 
 
-def new_database(template="template1"):
+def new_database(template="template0"):
+    # Nobody can connect to template0. A hosted server may be using template1, which then cannot be copied.
     name = f"afterlife_test_{secrets.token_hex(6)}"
     on_server(f'CREATE DATABASE "{name}" TEMPLATE "{template}"')
     return make_url(POSTGRES).set(database=name).render_as_string(False)

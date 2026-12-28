@@ -29,7 +29,7 @@ export function JoinPage() {
         ) : !vault ? (
           <Bones lines={4} />
         ) : vault.account_requests ? (
-          <Ask demo={vault.demo} onAsked={setAsked} />
+          <Ask demo={vault.demo} notice={vault.notice} onAsked={setAsked} />
         ) : (
           <>
             <Heading title="This vault is by invitation" />
@@ -44,7 +44,7 @@ export function JoinPage() {
   );
 }
 
-function Ask({ demo, onAsked }: { demo: boolean; onAsked: (receipt: Receipt) => void }) {
+function Ask({ demo, notice, onAsked }: { demo: boolean; notice: string; onAsked: (receipt: Receipt) => void }) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -87,6 +87,7 @@ function Ask({ demo, onAsked }: { demo: boolean; onAsked: (receipt: Receipt) => 
           and do not use your real email address or a password that you use elsewhere.
         </Notice>
       )}
+      {notice && <Notice tone="warn">{notice}</Notice>}
       <form onSubmit={(event) => void submit(event)} className="stack" noValidate>
         <div className="field">
           <label htmlFor="join-name">Your name</label>
