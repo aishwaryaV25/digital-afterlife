@@ -64,6 +64,10 @@ None of these is part of this repository. The setup files name exact versions of
 | [Shopify/toxiproxy](https://github.com/Shopify/toxiproxy) | 12,614 | Breaking things on purpose, in tests |
 | [shadcn-ui/ui](https://github.com/shadcn-ui/ui), [satnaing/shadcn-admin](https://github.com/satnaing/shadcn-admin) | 130,939, 17,376 | How good admin consoles are laid out. The look here is its own |
 
+Cards for locked files follow [SLIP-39](https://github.com/satoshilabs/slips/blob/master/slip-0039.md) by SatoshiLabs. Its
+list of 1024 words is used as published (MIT), and
+[python-shamir-mnemonic](https://github.com/trezor/python-shamir-mnemonic) made the cards that the tests compare with.
+
 The project brief suggests Apache Tika or DROID for identifying formats. FIDO uses the same PRONOM signatures as DROID
 and needs no Java.
 

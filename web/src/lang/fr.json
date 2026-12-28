@@ -33,6 +33,7 @@
   "noMatch": "Ces morceaux ne rendent pas le fichier. Recommencez avec d’autres.",
   "know": "Bon à savoir",
   "notLocked": "Les morceaux ne sont pas verrouillés. Quelqu’un pourrait lire une partie de votre fichier. Confiez-les seulement à des personnes de confiance.",
+  "lockFirst": "Verrouiller le fichier avant (en anglais)",
   "apart": "Cinq morceaux au même endroit ne servent à rien. Mettez-les dans des endroits différents.",
   "original": "Gardez aussi l’original.",
   "offline": "Cela marche aussi sans ce site. Gardez ce petit programme avec vos morceaux.",

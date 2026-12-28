@@ -5,9 +5,11 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
 
-import { ApiError, type Asset, post, type Version } from "../api";
+import { ApiError, type Asset, getBytes, post, type Version } from "../api";
 import { bytes, dateTime, list, plainFormat, sentence } from "../lib/format";
+import { unlockedName } from "../lib/seal";
 import { asset as assetQuery, refresh, useMe } from "../live";
+import { OpenWithCards } from "../ui/Cards";
 import { Bones, Button, Confirm, Failure, Heading, HealthMark, Notice } from "../ui/kit";
 import { complain, tell } from "../ui/toast";
 import { CopiesPanel } from "./asset/Copies";
@@ -84,6 +86,11 @@ function Kept({ asset }: { asset: Asset }) {
     { id: "history", label: "History", content: <HistoryPanel id={asset.id} /> },
     { id: "versions", label: "Versions", content: <VersionsPanel asset={asset} shown={version.number} /> },
   ];
+  if (/\.age$/i.test(version.filename)) {
+    const load = () => getBytes(`/assets/${asset.id}/versions/${version.number}/content`);
+    const content = <OpenWithCards key={`${asset.id} ${version.number}`} name={unlockedName(version.filename)} load={load} />;
+    panels.push({ id: "open", label: "Open with cards", content });
+  }
   if (version.environment) {
     const content = <EnvironmentPanel key={version.number} asset={asset} version={version} />;
     panels.push({ id: "environment", label: "Environment", content });

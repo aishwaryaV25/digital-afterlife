@@ -2139,11 +2139,13 @@ textarea.mono {
     inset: auto 0 0;
     z-index: 7;
     display: grid;
-    grid-auto-columns: minmax(0, 1fr);
+    /* As wide as their words. Equal parts would be too narrow for the longest. */
+    grid-auto-columns: auto;
     grid-auto-flow: column;
+    justify-content: space-between;
     gap: 0;
     height: var(--bar);
-    padding: 0.25rem 0.25rem env(safe-area-inset-bottom, 0px);
+    padding: 0.25rem 0.5rem env(safe-area-inset-bottom, 0px);
     border-top: 1px solid var(--line-strong);
     overflow: visible;
     background: var(--sheet);
@@ -2156,7 +2158,7 @@ textarea.mono {
     min-width: 0;
     padding: 0;
     color: var(--ink-2);
-    font-size: 0.75rem;
+    font-size: 0.6875rem;
     white-space: nowrap;
   }
 

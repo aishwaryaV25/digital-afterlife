@@ -60,7 +60,7 @@ test("many files go in at once, and one that is already here is not added twice"
   }));
   await preserve(page, "earlier.txt", "The two of the batch", "It came before");
   await page.goto("/");
-  await page.getByRole("button", { name: "Add files" }).click();
+  await page.getByRole("button", { name: "Add files", exact: true }).click();
   await page.locator("input[type=file]").setInputFiles(files);
   await page.getByLabel("Where it came from").fill("A box in the attic");
   await page.getByRole("button", { name: "Add 3 files" }).click();
@@ -93,7 +93,7 @@ test("an upload that breaks off can be tried again without making a second asset
     return route.abort();
   });
   await page.goto("/");
-  await page.getByRole("button", { name: "Add files" }).click();
+  await page.getByRole("button", { name: "Add files", exact: true }).click();
   await page.locator("input[type=file]").setInputFiles(files);
   await page.getByRole("button", { name: "Add 2 files" }).click();
   const tray = page.getByRole("region", { name: "Uploads" });
@@ -116,7 +116,7 @@ test("uploads do not outlive the person who began them", async ({ page, browser,
   await desk.getByRole("button", { name: "Look inside the demo" }).click();
   // So slow that nothing arrives while the first person is here.
   await desk.route("**/api/assets", (route) => (route.request().method() === "POST" ? undefined : route.fallback()));
-  await desk.getByRole("button", { name: "Add files" }).click();
+  await desk.getByRole("button", { name: "Add files", exact: true }).click();
   const files = ["a", "b", "c"].map((name) => ({ name: `private-${name}.txt`, mimeType: "text/plain", buffer: Buffer.from(name) }));
   await desk.locator("input[type=file]").setInputFiles(files);
   await desk.getByRole("button", { name: "Add 3 files" }).click();

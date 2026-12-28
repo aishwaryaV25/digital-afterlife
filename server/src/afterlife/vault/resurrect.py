@@ -25,6 +25,7 @@ from afterlife.core import canonical, merkle
 from afterlife.core.checkpoint import Checkpoint, Verifier
 
 from .db import Asset, Event, Fragment, Grant, Head, NodeState, Object, User, Version, now
+from .handover import bring_back
 from .ledger import WITNESSES, unrecovered
 from .nodes import NodeClient, NodeRefused, Unreachable
 from .service import Vault
@@ -269,6 +270,7 @@ def hand_back(session: Session) -> None:
         for reader in sorted((names & known) - {orphans[asset_id].owner_id}):
             session.merge(Grant(asset_id=asset_id, user_id=reader))
     session.flush()
+    bring_back(session, start, recoveries[-1]["seq"], now(), set(orphans))
 
 
 class Findings:

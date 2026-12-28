@@ -44,8 +44,11 @@ To use Docker instead, copy `.env.example` to `.env`, fill in its two values, an
    recreates its Python environment from what was archived, runs it, and compares the output with the record.
 4. **Check the history yourself.** On *History*, your browser verifies the signatures. Open any entry and press
    *Prove it is in the history*.
-5. **Find anything.** Press Ctrl+K or ⌘K and type. *What if* shows which files survive when computers break.
-6. **Take a file with you.** Under *Export*, choose *Everything, as one zip*, unpack it, and run
+5. **Let years pass.** On *Pass on*, press *Play* and watch the envelopes open. Then press *Test: let 30 days really pass*
+   until the archive asks whether you are still there.
+6. **Lock a letter.** On *Lock a file*, use the sample letter, and pick up cards until it opens.
+7. **Find anything.** Press Ctrl+K or ⌘K and type. *What if* shows which files survive when computers break.
+8. **Take a file with you.** Under *Export*, choose *Everything, as one zip*, unpack it, and run
    `python verify.py`. It needs none of this software.
 
 ![A damaged copy stands out beside two intact ones](docs/images/damage-light.png)
@@ -62,12 +65,18 @@ To use Docker instead, copy `.env.example` to `.env`, fill in its two values, an
 | **Rebuilds software** | Records what a project needs, says what may stop it running later, and proves that it still runs |
 | **Survives losing itself** | Files, people, sharing and history come back from the nodes and a key on paper |
 | **Shows and tells** | A live map of every copy, previews checked against their fingerprints, and alerts that say what to do |
+| **Passes files on** | Choose who gets what, on a date or once you have been silent for months. Signing in stops it, and a slider shows beforehand what would happen |
+| **Locks files with cards** | The browser locks a file and prints cards with 20 words each. Any three of five people open it together, and whoever runs the archive cannot |
 | **Lets people in** | A public home page. Visitors can ask for an account and choose a password, which works once an admin approves. Each person is an admin, an archivist or a reader |
 | **Stays private** | Private by default, shared person by person. Withdrawing deletes content everywhere and keeps the fact |
 
 ![The home page, where visitors knock over computers in 3D and watch a new copy fly to another one](docs/images/home-light.png)
 
 ![The page What if: three computers have fallen over, and one file could not be read](docs/images/map-light.png)
+
+![The page Pass on: who gets what, and a slider that shows what would happen. One envelope is open](docs/images/pass-on-light.png)
+
+![Three of five people have put their cards together, and the locked letter is open](docs/images/lock.png)
 
 ## How it fits together
 
@@ -109,7 +118,7 @@ docs/      architecture, threat model, API, operations, review, credits
 | [Running it](docs/operations.md) | Docker, HTTPS, monitoring, Kubernetes, separate machines, recovery, settings |
 | [Threat model](docs/threat-model.md) | What it protects against, what it does not, and which test shows it |
 | [API](docs/api.md) | Using it from scripts |
-| [Review findings](docs/review.md) | The defects that five independent reviews found, and what became of them |
+| [Review findings](docs/review.md) | The defects that six independent reviews found, and what became of them |
 | [Sources and credits](docs/references.md) | Standards, libraries and projects it learned from |
 | [Several vaults](docs/design/multi-vault.md) | How three vaults share one archive, and why nothing depends on who leads |
 
@@ -136,7 +145,10 @@ freezes them at chosen moments and at random.
 
 - One database. Several vaults can share an archive, so that one may stop, but all of them need the same PostgreSQL
   server. If that is down, files are safe on the nodes but cannot be read until it is back.
-- Nodes hold plain originals. Anyone with access to a node's disk can read them.
+- Nodes hold plain originals. Anyone with access to a node's disk can read them. A file that was locked with cards
+  before it was added is the exception.
+- It cannot know that someone has died. Passing files on relies on silence, or on people who say so, and it cannot send
+  an e-mail to warn the owner.
 - Only Python projects can be rebuilt and run. Dependencies of other languages are recorded, not rebuilt.
 - Tested on one computer, with nodes as separate processes and as containers. Not yet across real machines.
 

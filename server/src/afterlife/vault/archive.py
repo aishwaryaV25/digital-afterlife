@@ -480,12 +480,15 @@ class Archive:
         *,
         sha256: str | None = None,
         withdrawn: bool = False,
+        mine: bool = False,
         limit: int = 50,
         offset: int = 0,
     ) -> tuple[list[Asset], int]:
         """Assets with all of these words somewhere, or with a version of exactly this content."""
         with self._db.read() as session:
             query = self.visible_to(user, select(Asset))
+            if mine:
+                query = query.where(Asset.owner_id == user.id)
             if sha256:
                 query = query.where(Asset.id.in_(select(Version.asset_id).where(Version.sha256 == sha256)))
             query = query.where(

@@ -14,6 +14,7 @@ from afterlife.only_one import OnlyOne
 from .archive import Archive
 from .config import Settings
 from .db import Database, Event, Unavailable, fact, state_fact
+from .handover import Handover
 from .kit import Kits
 from .ledger import Ledger
 from .logins import Logins
@@ -79,10 +80,19 @@ class Vault:
             settings.key_path,
             self.members,
         )
-        self.people = People(self.db, self.ledger, settings.session_hours, changed=self.kits.nudge)
+
+        def people_changed() -> None:
+            self.kits.nudge()
+            changed("people")
+
+        self.people = People(self.db, self.ledger, settings.session_hours, people_changed)
         self.requests = Requests(self.db, self.people, changed=self.kits.nudge)
         self.logins = Logins(self.db, self.ledger, self.people, changed=self.kits.nudge)
         self.archive = Archive(settings, self.db, self.nodes, self.ledger, self.objects, changed)
+        self.handover = Handover(self.db, self.ledger, changed)
+        self.people.arrived = self.handover.seen_in
+        self.people.changing = self.handover.changing
+        self.people.after_arrival = lambda: changed("plans")
         self.monitor = Monitor(
             settings,
             self.db,
@@ -93,6 +103,7 @@ class Vault:
             changed,
             on_return=self._finish_recovery,
             members=self.members,
+            also=self.handover.round,
         )
         self.rebuilds = Rebuilds(
             settings, self.db, self.ledger, self.objects, self.archive, changed, self.members

@@ -305,7 +305,8 @@ SITE_KEY = "AFTERLIFE_SITE_KEY"
 SITE_NOTICE = (
     "This is a small, free site. Everything is kept in one database, which protects against a damaged copy "
     "but not against losing the database itself. Whoever runs the site could read what is kept here. Do not "
-    "put the only copy of anything here."
+    "put the only copy of anything here. The site sleeps when nobody visits, so passing files on after a "
+    "silence can take much longer than you choose."
 )
 
 

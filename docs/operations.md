@@ -89,6 +89,8 @@ Know what this is not:
 - **It is small.** A file can have 4 MB, because Vercel accepts no larger request. By default a file is cut into pieces that
   need 1.7 times its size. New files are refused once the database holds 900 MB, which `--room` changes.
 - **It is only looked after while it runs.** Between visits the container is paused, and so are the checks and repairs.
+- **"Pass on" is slow there.** Time in which the site is paused counts for ten minutes at most, so that nobody is taken for
+  gone because of it. On a site with few visitors, ninety days of silence can take years.
 - **It takes a direct address of the database.** One that goes through a pooler does not keep the locks that vaults need.
 - **You are responsible for what people keep there**, and could read it.
 
@@ -136,7 +138,7 @@ Fill in the part about monitoring in `.env`, then add `-f compose.monitoring.yam
 
 ![The dashboard with one node down: an alert about it, some files weakened, none unreadable](images/dashboard.png)
 
-Fifteen alerts come with it. *Critical* means that a file, or the way back to it, is in danger now. *Warning* can wait
+Sixteen alerts come with it. *Critical* means that a file, or the way back to it, is in danger now. *Warning* can wait
 until morning. Each says what to do. With `AFTERLIFE_ALERT_WEBHOOK` set they are sent as JSON to that address, such
 as one that your chat or pager gave you.
 
@@ -266,6 +268,15 @@ Keep two things away from the vault:
 1. The **recovery key**. On *Computers*, *Try my recovery key* tells you whether the one on your paper works, without
    sending it anywhere. Try it once a year.
 2. The **secrets of the nodes** (`.env`, or the Secret in Kubernetes). The nodes answer to nothing else.
+
+### When files are about to be passed on
+
+The archive sends no e-mail, so someone who has a [plan](architecture.md#files-can-be-passed-on) and has stopped signing in
+does not hear that their waiting time has begun. You do: the alert `SomeoneMayBeGone` goes off, and *People* says who it is
+and until when. Ask them. If they are there, signing in is all it takes.
+
+Keep the vault's clock right, with NTP for instance. If it jumps, plans wait longer, but a gift for a date opens when the
+clock says so.
 
 ### If the vault is lost
 

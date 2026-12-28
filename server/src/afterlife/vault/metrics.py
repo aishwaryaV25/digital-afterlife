@@ -155,6 +155,9 @@ class Metrics:
         if vault.members.shared:
             running = sum(member["answering"] for member in vault.members.listing())
             yield from gauge("vaults", "Vaults that share this archive and are running", running)
+        # The same people whom an admin sees marked on the People page.
+        started = len(vault.handover.running())
+        yield from gauge("handovers_started", "People whose files are passed on unless they sign in", started)
         kit = vault.kits.status()
         yield from gauge("recovery_key", "Whether there is a recovery key", bool(kit["recipient"]))
         yield from gauge("recovery_kit_nodes", "Nodes that hold the newest recovery kit", len(kit["nodes"]))
