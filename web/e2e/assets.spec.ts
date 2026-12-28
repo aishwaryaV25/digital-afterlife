@@ -18,7 +18,7 @@ test("a file goes in, can be found, and comes out unchanged", async ({ page }) =
   await page.getByRole("link", { name: "All files" }).click();
   await page.getByRole("searchbox").fill("future letter");
   await expect(page).toHaveURL(/q=future/);
-  await expect(page.locator("tbody tr")).toHaveCount(1);
+  await expect(page.locator(".file")).toHaveCount(1);
   await page.getByRole("searchbox").fill("nothing like this");
   await expect(page.getByText("No file matches")).toBeVisible();
 });
@@ -28,7 +28,7 @@ test("damage is found and repaired, and both are on the record", async ({ page }
   await page.getByRole("tab", { name: "Copies" }).click();
   const rows = page.locator(".copy");
   const broken = rows.first();
-  const node = await broken.locator("strong").textContent();
+  const node = (await broken.locator("strong").textContent())!.toLowerCase();
   await broken.getByRole("button", { name: /Practise damage/ }).click();
   await page.getByRole("menuitem", { name: "Change one bit" }).click();
   await expect(page.getByText(`One bit changed on ${node}`)).toBeVisible();
@@ -42,7 +42,7 @@ test("damage is found and repaired, and both are on the record", async ({ page }
 
   await page.getByRole("tab", { name: "History" }).click();
   await expect(page.getByText(`The copy on ${node} no longer matches`)).toBeVisible();
-  await expect(page.getByText(new RegExp(`The copy on ${node} was restored from node-\\d`))).toBeVisible();
+  await expect(page.getByText(new RegExp(`The copy on ${node} was restored from computer \\d`))).toBeVisible();
 });
 
 test("a new version leaves the old one alone and shows what changed", async ({ page }) => {
@@ -104,7 +104,7 @@ test("withdrawing deletes the content and keeps the record", async ({ page }) =>
   await page.getByRole("button", { name: "Delete" }).click();
   await page.getByRole("button", { name: "Delete for good" }).click();
   await expect(page.getByRole("heading", { name: "Deleted file" })).toBeVisible();
-  await expect(page.getByText("File deleted from every node")).toBeVisible();
+  await expect(page.getByText("File deleted from every computer")).toBeVisible();
   const gone = await page.request.get(`/api${path.replace("asset", "assets")}/versions/1/content`);
   expect(gone.status()).toBe(410);
 });

@@ -12,7 +12,7 @@ import { complain } from "./toast";
 export function Site({ children }: { children: ReactNode }) {
   const vault = useQuery(about).data;
   return (
-    <div className="site">
+    <div className="site night">
       <a className="skip button primary" href="#main">
         Skip to content
       </a>

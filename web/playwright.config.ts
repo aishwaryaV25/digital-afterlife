@@ -15,6 +15,8 @@ const browser = {
   // Windows always has Edge, which saves downloading a browser.
   ...(windows && !process.env.CI ? { channel: "msedge" } : {}),
   storageState: SESSION,
+  // No graphics card, as on GitHub, so that the tests see the same page everywhere.
+  launchOptions: { args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] },
 };
 
 /** Real screens against a real vault and five real storage nodes, started fresh for each run. */

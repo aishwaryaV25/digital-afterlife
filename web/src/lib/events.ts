@@ -1,7 +1,7 @@
 /** One plain sentence for each kind of ledger entry. */
 
 import type { LedgerEvent, SealedEvent } from "../api";
-import { list } from "./format";
+import { computer, computers, sentence } from "./format";
 import { leafHash } from "./proof";
 
 export type Tone = "good" | "warn" | "bad" | "off";
@@ -18,14 +18,15 @@ export function fromText<T extends LedgerEvent | SealedEvent>(event: T): T {
 
 export function describe(event: LedgerEvent): { text: string; tone: Tone } {
   const data = event.data as Record<string, string & number & string[]>;
+  const node = computer(String(data.node));
   const say = (text: string, tone: Tone = "off") => ({ text, tone });
   switch (event.type) {
     case "asset.created":
       return say("File added");
     case "version.added":
-      return say(`Version ${data.version} stored on ${list(data.nodes!)}`, "good");
+      return say(`Version ${data.version} stored on ${computers(data.nodes!)}`, "good");
     case "asset.withdrawn":
-      return say("File deleted from every node", "bad");
+      return say("File deleted from every computer", "bad");
     case "access.granted":
       return say("Access given to someone");
     case "access.removed":
@@ -35,28 +36,28 @@ export function describe(event: LedgerEvent): { text: string; tone: Tone } {
     case "drill.run":
       return say(
         {
-          corrupt: `Test: one bit changed in the copy on ${data.node}`,
-          delete: `Test: the copy on ${data.node} deleted`,
-          offline: `Test: ${data.node} taken offline`,
-          online: `Test over: ${data.node} back online`,
+          corrupt: `Test: one bit changed in the copy on ${node}`,
+          delete: `Test: the copy on ${node} deleted`,
+          offline: `Test: ${node} taken offline`,
+          online: `Test over: ${node} back online`,
         }[String(data.action)] ?? "Test",
       );
     case "fragment.damaged":
       return say(
-        data.found === "corrupt" ? `The copy on ${data.node} no longer matches` : `The copy on ${data.node} is missing`,
+        data.found === "corrupt" ? `The copy on ${node} no longer matches` : `The copy on ${node} is missing`,
         "warn",
       );
     case "fragment.repaired":
       return say(
         data.sources?.[0] === "upload"
-          ? `The copy on ${data.node} was restored when the same file was uploaded again`
-          : `The copy on ${data.node} was restored from ${list(data.sources!)}`,
+          ? `The copy on ${node} was restored when the same file was uploaded again`
+          : `The copy on ${node} was restored from ${computers(data.sources!)}`,
         "good",
       );
     case "fragment.moved":
-      return say(`The copy on ${data.previous_node} was rebuilt on ${data.node}`, "good");
+      return say(`The copy on ${computer(String(data.previous_node))} was rebuilt on ${node}`, "good");
     case "manifest.repaired":
-      return say(`The manifest on ${data.node} had changed and was replaced`, "good");
+      return say(`The record on ${node} had changed and was replaced`, "good");
     case "rebuild.finished":
       return say(
         data.outcome === "reconstructed"
@@ -65,13 +66,13 @@ export function describe(event: LedgerEvent): { text: string; tone: Tone } {
         data.outcome === "reconstructed" ? "good" : "warn",
       );
     case "witnesses.changed":
-      return say(`${(event.data.nodes as string[]).length} nodes keep this history, and ${data.quorum} must sign each state`);
+      return say(`${(event.data.nodes as string[]).length} computers keep this history, and ${data.quorum} must sign each state`);
     case "node.joined":
-      return say(`${data.node} joined in ${data.zone}`, "good");
+      return say(`${sentence(node)} joined in ${data.zone}`, "good");
     case "node.lost":
-      return say(`${data.node} stopped answering`, "warn");
+      return say(`${sentence(node)} stopped answering`, "warn");
     case "node.returned":
-      return say(`${data.node} is answering again`, "good");
+      return say(`${sentence(node)} is answering again`, "good");
     case "person.added":
       return say(`Someone joined as ${data.role}`);
     case "person.key_replaced":
@@ -87,7 +88,7 @@ export function describe(event: LedgerEvent): { text: string; tone: Tone } {
     case "recovery.finished":
       return say(`${data.people} people got their accounts and files back`, "good");
     case "catalogue.resurrected":
-      return say("Catalogue rebuilt from the storage nodes", "good");
+      return say("Catalogue rebuilt from the computers", "good");
     default:
       return say(event.type);
   }

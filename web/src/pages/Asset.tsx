@@ -63,8 +63,8 @@ function Kept({ asset }: { asset: Asset }) {
       tell(
         "Deleted",
         recorded
-          ? "Nobody can open it any more. The nodes delete their copies now, or when they are back."
-          : "Too few nodes are up to back up this decision. If the catalogue were lost now, the file could return.",
+          ? "Nobody can open it any more. The computers delete their copies now, or when they are back."
+          : "Too few computers are up to back up this decision. If the catalogue were lost now, the file could return.",
       );
     },
     onError: complain,
@@ -240,7 +240,7 @@ function Facts({ asset, version }: { asset: Asset; version: Version }) {
           </Fact>
         )}
         <Fact name="Kept as">
-          {asset.policy.label}. Survives losing any {asset.policy.tolerates} storage nodes.
+          {asset.policy.label}. Survives losing any {asset.policy.tolerates} computers.
         </Fact>
         <Fact name="Added">
           {dateTime(version.created_at)} by {version.created_by}

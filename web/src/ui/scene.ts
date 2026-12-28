@@ -1,10 +1,13 @@
 import {
-  ACESFilmicToneMapping,
   BoxGeometry,
+  BufferAttribute,
+  BufferGeometry,
   CanvasTexture,
   Color,
   DirectionalLight,
+  Fog,
   Group,
+  HalfFloatType,
   InstancedMesh,
   MathUtils,
   Matrix4,
@@ -12,38 +15,64 @@ import {
   MeshBasicMaterial,
   MeshStandardMaterial,
   PerspectiveCamera,
+  NoToneMapping,
   PlaneGeometry,
+  Points,
+  PointsMaterial,
   PMREMGenerator,
   QuadraticBezierCurve3,
   Quaternion,
   Raycaster,
   Scene,
-  ShadowMaterial,
   SphereGeometry,
   SRGBColorSpace,
   TubeGeometry,
   Vector2,
   Vector3,
   WebGLRenderer,
+  WebGLRenderTarget,
 } from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { Reflector } from "three/addons/objects/Reflector.js";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 
 import { copiesOf, FLIGHT, type Machines } from "../lib/machines";
 
-const PLACES = [
-  [-3.5, 0.9],
-  [-1.8, -0.2],
-  [0, -0.6],
-  [1.8, -0.2],
-  [3.5, 0.9],
-] as const;
+const APART = 1.77;
+/** On an arc, so that all of them face whoever looks. */
+const place = (index: number, of: number): [x: number, z: number] => {
+  const x = (index - (of - 1) / 2) * APART;
+  return [x, -0.6 + 0.12 * x * x];
+};
 const TALL = 2.2;
 const CARD = 2.85;
 const PICTURE = new Vector3(0, 4.75, -0.6);
 /** What has to be in view, whatever the shape of the canvas. */
-const VIEW = { width: 9.1, height: 6.5, middle: 2.65 };
+const viewOf = (computers: number, picture: boolean) => ({
+  width: (computers - 1) * APART + 2,
+  height: picture ? 6.5 : 3,
+  middle: picture ? 2.65 : 1.05,
+});
 const SHARDS = 90;
+
+/** The colour of the dark around it. The page around the canvas has the same: --night in tokens.css. */
+const NIGHT = "#0b161d";
+
+/**
+ * Where the camera is in each part of the story: how far to the side and up it stands, how near compared with seeing
+ * everything, and which point it looks at.
+ */
+const SHOTS = [
+  { side: -0.34, up: 0.1, near: 0.72, at: [0, 3.5, 0] },
+  { side: 0.26, up: 0.2, near: 0.96, at: [0, 2.7, 0] },
+  { side: 0.2, up: 0.14, near: 0.6, at: [-0.5, 1.35, 0] },
+  { side: -0.26, up: 0.22, near: 0.82, at: [-1.1, 2.2, 0] },
+  { side: 0, up: 0.17, near: 1, at: [0, 2.65, 0] },
+] as const;
 
 const BLUE = new Color("#2f86d8");
 const AMBER = new Color("#f2a72e");
@@ -94,31 +123,69 @@ function landscape(): CanvasTexture {
   return texture;
 }
 
+/** The number on the front of a computer. */
+function plate(text: string): CanvasTexture {
+  const canvas = Object.assign(document.createElement("canvas"), { width: 256, height: 64 });
+  const c = canvas.getContext("2d")!;
+  c.fillStyle = "#eef3f5";
+  c.fillRect(0, 0, 256, 64);
+  c.fillStyle = "#12252e";
+  c.font = `700 ${text.length > 3 ? 40 : 54}px "Archivo Variable", "Segoe UI", sans-serif`;
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  c.fillText(text, 128, 35, 236);
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  texture.anisotropy = 4;
+  return texture;
+}
+
+export interface Options {
+  labels: string[];
+  /** The picture whose copies they keep. Otherwise only the computers are shown. */
+  picture?: boolean;
+  /** Told while the page scrolls. The picture stands beside or above the words. */
+  story?: boolean;
+  /** For people who ask for less motion. */
+  calm: boolean;
+  onPick?: (at: number) => void;
+}
+
 export interface Show {
+  /** Moves the camera along the story, from 0 for its first part. */
+  look(part: number): void;
   update(machines: Machines): void;
   stop(): void;
 }
 
 /** Draws the computers. Everything it shows comes from `update`. It decides nothing itself. */
-export function show(canvas: HTMLCanvasElement, first: Machines, calm: boolean, onPick: (at: number) => void): Show {
-  const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true });
-  renderer.toneMapping = ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+export function show(canvas: HTMLCanvasElement, first: Machines, options: Options): Show {
+  const { labels, onPick, picture: withPicture = false } = options;
+  let { calm } = options;
+  const VIEW = viewOf(first.list.length, withPicture);
+  const places = first.list.map((_, index) => place(index, first.list.length));
+  const plates = labels.map(plate);
+  const renderer = new WebGLRenderer({ canvas, antialias: false });
+  // The background has to stay exactly the colour of the page.
+  renderer.toneMapping = NoToneMapping;
   renderer.shadowMap.enabled = true;
   let sharpness = Math.min(devicePixelRatio, 1.75);
   renderer.setPixelRatio(sharpness);
 
   const scene = new Scene();
+  scene.background = new Color(NIGHT);
+  const fog = new Fog(NIGHT, 14, 34);
+  scene.fog = fog;
   const maker = new PMREMGenerator(renderer);
   const room = new RoomEnvironment();
   const surroundings = maker.fromScene(room, 0.04);
   scene.environment = surroundings.texture;
-  scene.environmentIntensity = 0.55;
+  scene.environmentIntensity = 0.32;
   room.dispose();
   maker.dispose();
 
   const camera = new PerspectiveCamera(30, 1, 0.1, 60);
-  const sun = new DirectionalLight("#fff3df", 2.6);
+  const sun = new DirectionalLight("#fff0d8", 1.5);
   sun.position.set(-4, 9, 6);
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
@@ -126,11 +193,30 @@ export function show(canvas: HTMLCanvasElement, first: Machines, calm: boolean, 
   sun.shadow.bias = -0.0006;
   Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 7, bottom: -5, near: 1, far: 24 });
   scene.add(sun);
+  // From behind, so that edges stand out against the dark.
+  const rim = new DirectionalLight("#5fb0ff", 1.3);
+  rim.position.set(5, 5, -8);
+  scene.add(rim);
 
-  const floor = new Mesh(new PlaneGeometry(40, 30), new ShadowMaterial({ opacity: 0.24 }));
+  const mirror = new Reflector(new PlaneGeometry(60, 50), { textureWidth: 640, textureHeight: 640, color: "#7f7f7f" });
+  mirror.rotation.x = -Math.PI / 2;
+  mirror.position.y = -0.012;
+  scene.add(mirror);
+  const floor = new Mesh(
+    new PlaneGeometry(60, 50),
+    new MeshStandardMaterial({ color: "#0f1f29", roughness: 0.95, metalness: 0, transparent: true, opacity: 0.8, envMapIntensity: 0.2 }),
+  );
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
   scene.add(floor);
+
+  // Dust in the light.
+  const specks = new BufferGeometry();
+  const spots = new Float32Array(150 * 3).map((_, index) => (index % 3 === 1 ? Math.random() * 7 : (Math.random() - 0.5) * 16));
+  specks.setAttribute("position", new BufferAttribute(spots, 3));
+  const dust = new Points(specks, new PointsMaterial({ color: "#9fd0ff", size: 0.03, transparent: true, opacity: 0.55, depthWrite: false }));
+  dust.visible = !calm;
+  scene.add(dust);
 
   // --- shapes that all computers share ---
   const texture = landscape();
@@ -156,7 +242,7 @@ export function show(canvas: HTMLCanvasElement, first: Machines, calm: boolean, 
     return group;
   }
 
-  const towers = PLACES.map(([x, z], index) => {
+  const towers = places.map(([x, z], index) => {
     const group = new Group();
     group.position.set(x, 0, z);
     group.rotation.y = -x * 0.11;
@@ -174,7 +260,10 @@ export function show(canvas: HTMLCanvasElement, first: Machines, calm: boolean, 
     panel.position.z = 0.515;
     body.add(box, panel);
     const light = new MeshBasicMaterial({ color: BLUE, toneMapped: false });
-    for (let row = 0; row < 7; row++) {
+    const sign = new Mesh(new PlaneGeometry(0.8, 0.2), new MeshBasicMaterial({ map: plates[index]!, toneMapped: false }));
+    sign.position.set(0, TALL / 2 - 0.3, 0.552);
+    body.add(sign);
+    for (let row = 1; row < 7; row++) {
       const y = TALL / 2 - 0.32 - row * 0.26;
       const slot = new Mesh(drawer, steel);
       slot.position.set(0, y, 0.545);
@@ -194,25 +283,27 @@ export function show(canvas: HTMLCanvasElement, first: Machines, calm: boolean, 
       new Vector3(x * 0.85, PICTURE.y - 0.1, z),
       new Vector3(x, CARD + 0.34, z),
     );
-    const beam = new Mesh(new TubeGeometry(link, 28, 0.013, 6), new MeshBasicMaterial({ color: BLUE, transparent: true }));
-    const pulse = new Mesh(new SphereGeometry(0.055, 12, 10), new MeshBasicMaterial({ color: BLUE, toneMapped: false }));
+    const beam = new Mesh(new TubeGeometry(link, 28, 0.013, 6), new MeshBasicMaterial({ color: BLUE.clone().multiplyScalar(1.7), transparent: true }));
+    const pulse = new Mesh(new SphereGeometry(0.055, 12, 10), new MeshBasicMaterial({ color: BLUE.clone().multiplyScalar(4), toneMapped: false }));
     scene.add(beam, pulse);
     const { up, copy: has } = first.list[index]!;
-    return { group, hinge, skin, light, copy, link, beam, pulse, up, has, fall: up ? 0 : 1, speed: 0, rise: 1, shown: has ? 1 : 0, lift: 0 };
+    return { group, hinge, skin, light, copy, link, beam, pulse, up, has, fall: up ? 0 : 1, speed: 0, rise: 1, shown: has ? 1 : 0, lift: 0, arrived: 1 };
   });
 
   // The picture as people see it. It is there as long as one copy is.
   const picture = card(1.95);
   picture.position.copy(PICTURE);
+  picture.visible = withPicture;
   scene.add(picture);
   const own = print.clone();
   (picture.children[1] as Mesh).material = own;
-  let alive = copiesOf(first) > 0 ? 1 : 0;
+  let lost = withPicture && copiesOf(first) === 0 && options.story !== true;
+  let alive = lost ? 0 : 1;
 
   const traveller = card(0.9);
   traveller.visible = false;
   scene.add(traveller);
-  let flight: { path: QuadraticBezierCurve3; time: number } | null = null;
+  let flight: { path: QuadraticBezierCurve3; time: number; to: number } | null = null;
 
   // --- what flies about when a computer breaks ---
   const shards = new InstancedMesh(new BoxGeometry(0.1, 0.07, 0.03), new MeshStandardMaterial({ roughness: 0.4 }), SHARDS);
@@ -248,7 +339,8 @@ export function show(canvas: HTMLCanvasElement, first: Machines, calm: boolean, 
   }
   const move = (event: PointerEvent) => {
     if (event.pointerType === "touch") return;
-    over = under(event);
+    over = onPick ? under(event) : -1;
+    if (!onPick) under(event);
     look.copy(pointer);
     canvas.style.cursor = over < 0 ? "" : "pointer";
     wake();
@@ -260,7 +352,7 @@ export function show(canvas: HTMLCanvasElement, first: Machines, calm: boolean, 
   };
   const press = (event: MouseEvent) => {
     const at = under(event);
-    if (at >= 0) onPick(at);
+    if (at >= 0) onPick?.(at);
   };
   canvas.addEventListener("pointermove", move);
   canvas.addEventListener("pointerleave", leave);
@@ -268,11 +360,20 @@ export function show(canvas: HTMLCanvasElement, first: Machines, calm: boolean, 
 
   // --- drawing, only while somebody can see it ---
   let distance = 14;
+  let part = 0;
+  const target = new Vector3(0, VIEW.middle, 0);
+  const composer = new EffectComposer(renderer, new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 }));
+  composer.addPass(new RenderPass(scene, camera));
+  // Only what is brighter than white glows, and that is only the lights.
+  const bloom = new UnrealBloomPass(new Vector2(256, 256), 0.5, 0.55, 1);
+  composer.addPass(bloom);
+  composer.addPass(new OutputPass());
   let inView = true;
   let frame = 0;
   let before = 0;
   let clock = 0;
   let slow = 0;
+  let drawn = 0;
   const matrix = new Matrix4();
   const quaternion = new Quaternion();
   const scale = new Vector3();
@@ -283,9 +384,20 @@ export function show(canvas: HTMLCanvasElement, first: Machines, calm: boolean, 
     const { clientWidth: width, clientHeight: height } = canvas;
     if (!width || !height) return;
     renderer.setSize(width, height, false);
+    composer.setPixelRatio(sharpness);
+    composer.setSize(width, height);
+    // A glow is soft anyway, and half the size is a quarter of the work.
+    bloom.setSize((width * sharpness) / 2, (height * sharpness) / 2);
     camera.aspect = width / height;
     const half = Math.tan(MathUtils.degToRad(camera.fov / 2));
-    distance = Math.max(VIEW.height / 2 / half, VIEW.width / 2 / half / camera.aspect) + 0.8;
+    // The words of the story take the left side, or the lower half on a narrow screen.
+    const wide = width > 900;
+    const [across, down] = options.story ? (wide ? [0.62, 0.9] : [1, 0.52]) : [1, 1];
+    distance = Math.max(VIEW.height / 2 / half / down, VIEW.width / 2 / half / camera.aspect / across) + 0.8;
+    // Begins behind the computers, however far away they are on a narrow screen.
+    fog.near = distance + 1;
+    fog.far = distance + 20;
+    if (options.story) camera.setViewOffset(width, height, wide ? -width * 0.19 : 0, wide ? 0 : height * 0.22, width, height);
     camera.updateProjectionMatrix();
     wake();
   }
@@ -294,9 +406,24 @@ export function show(canvas: HTMLCanvasElement, first: Machines, calm: boolean, 
     clock += seconds;
     const turn = look.x * 0.16 + (calm ? 0 : Math.sin(clock * 0.28) * 0.07);
     const rise = 0.17 - look.y * 0.07;
-    const wanted = new Vector3(Math.sin(turn) * distance, VIEW.middle + Math.sin(rise) * distance, Math.cos(turn) * distance);
-    camera.position.lerp(wanted, camera.position.lengthSq() ? eased(seconds, 3) : 1);
-    camera.lookAt(0, VIEW.middle, 0);
+    let [side, up, near] = [turn, rise, 1];
+    const aim = new Vector3(0, VIEW.middle, 0);
+    if (options.story) {
+      const now = calm ? Math.round(part) : part;
+      const [one, two] = [SHOTS[Math.floor(now)]!, SHOTS[Math.min(Math.floor(now) + 1, SHOTS.length - 1)]!];
+      const share = MathUtils.smoothstep(now % 1, 0, 1);
+      side += MathUtils.lerp(one.side, two.side, share);
+      up = MathUtils.lerp(one.up, two.up, share) - look.y * 0.05;
+      near = MathUtils.lerp(one.near, two.near, share);
+      aim.fromArray(one.at).lerp(new Vector3().fromArray(two.at), share);
+    }
+    const wanted = new Vector3(Math.sin(side), Math.sin(up), Math.cos(side)).multiplyScalar(distance * near).add(aim);
+    wanted.y = Math.max(wanted.y, 0.5);
+    const pace = camera.position.lengthSq() ? eased(seconds, 4) : 1;
+    camera.position.lerp(wanted, pace);
+    target.lerp(aim, pace);
+    camera.lookAt(target);
+    dust.rotation.y = clock * 0.015;
 
     towers.forEach((tower, index) => {
       if (tower.up) {
@@ -319,13 +446,22 @@ export function show(canvas: HTMLCanvasElement, first: Machines, calm: boolean, 
       tower.lift += ((over === index && tower.up ? 0.09 : 0) - tower.lift) * eased(seconds, 10);
       tower.group.position.y = tower.lift - (1 - tower.rise) * (TALL + 0.3);
       const blink = calm ? 1 : 0.72 + 0.28 * Math.sin(clock * 5 + index * 2);
-      tower.light.color.copy(tower.up ? (over === index ? AMBER : BLUE) : DARK).multiplyScalar(tower.up ? blink : 1);
+      tower.light.color.copy(tower.up ? (over === index ? AMBER : BLUE) : DARK).multiplyScalar(tower.up ? 2.4 * blink : 1);
 
       tower.shown += ((tower.has ? 1 : 0) - tower.shown) * eased(seconds, tower.has ? 9 : 30);
       tower.copy.visible = tower.shown > 0.02;
       tower.copy.scale.setScalar(Math.max(tower.shown, 0.001));
-      tower.copy.position.y = CARD + tower.lift + (calm ? 0 : Math.sin(clock * 1.5 + index) * 0.045);
-      tower.copy.rotation.y = tower.group.rotation.y + (calm ? 0 : Math.sin(clock * 0.8 + index) * 0.12);
+      tower.arrived = calm ? 1 : Math.min(tower.arrived + seconds / 1.1, 1);
+      const [x, z] = places[index]!;
+      if (tower.arrived < 1) {
+        // Out of the picture and down to its computer.
+        const share = MathUtils.smootherstep(tower.arrived, 0, 1);
+        tower.copy.position.copy(tower.link.getPoint(share)).lerp(new Vector3(x, CARD, z), share);
+        tower.copy.rotation.y = tower.group.rotation.y + (1 - share) * Math.PI;
+      } else {
+        tower.copy.position.set(x, CARD + tower.lift + (calm ? 0 : Math.sin(clock * 1.5 + index) * 0.045), z);
+        tower.copy.rotation.y = tower.group.rotation.y + (calm ? 0 : Math.sin(clock * 0.8 + index) * 0.12);
+      }
       tower.beam.visible = tower.copy.visible;
       tower.beam.material.opacity = 0.55 * tower.shown;
       const along = (clock * 0.42 + index * 0.21) % 1;
@@ -333,8 +469,7 @@ export function show(canvas: HTMLCanvasElement, first: Machines, calm: boolean, 
       tower.pulse.position.copy(tower.link.getPoint(along < 0.5 ? along * 2 : 2 - along * 2));
     });
 
-    const left = towers.filter(({ has }) => has).length;
-    alive += ((left ? 1 : 0) - alive) * eased(seconds, 3);
+    alive += ((lost ? 0 : 1) - alive) * eased(seconds, 3);
     own.color.copy(colour.set("#3a4348")).lerp(new Color("#ffffff"), alive);
     picture.position.y = PICTURE.y - (1 - alive) * 0.35 + (calm ? 0 : Math.sin(clock * 0.9) * 0.05 * alive);
     picture.rotation.set(0, calm ? 0 : Math.sin(clock * 0.5) * 0.13 * alive, (1 - alive) * -0.22);
@@ -374,17 +509,26 @@ export function show(canvas: HTMLCanvasElement, first: Machines, calm: boolean, 
     const took = before ? (now - before) / 1000 : 0;
     before = now;
     step(Math.min(took, 0.05));
-    renderer.render(scene, camera);
+    composer.render();
     if (calm) {
       before = 0;
       return;
     }
-    // On a slow computer, first draw less sharply, and then only when something changes.
-    slow = took > 0.055 ? slow + 1 : Math.max(0, slow - 1);
-    if (slow > 25) {
+    // On a slow computer, leave out the mirror, then the glow and the sharpness, and in the end all that moves by itself.
+    // Anything else on the page, such as the video, needs the time more.
+    // The first pictures always take long, and one hiccup says nothing.
+    drawn += 1;
+    slow = took > 0.045 && drawn > 4 ? slow + Math.min(took, 0.4) : Math.max(0, slow - 2 * took);
+    if (slow > 1.5) {
       slow = 0;
-      if (sharpness > 1) renderer.setPixelRatio((sharpness = 1));
-      else calm = true;
+      if (mirror.visible && took < 0.15) mirror.visible = false;
+      else if (bloom.enabled) {
+        mirror.visible = bloom.enabled = false;
+        renderer.setPixelRatio((sharpness = Math.min(sharpness, 1)));
+        resize();
+        calm = took > 0.15;
+      } else calm = true;
+      dust.visible = !calm;
     }
     wake();
   }
@@ -403,10 +547,17 @@ export function show(canvas: HTMLCanvasElement, first: Machines, calm: boolean, 
   resize();
 
   return {
+    look(where) {
+      part = MathUtils.clamp(where, 0, SHOTS.length - 1);
+      wake();
+    },
     update({ list, flying }) {
+      const before = towers.some(({ has }) => has);
+      // In the story there is a moment before the first copy. Later, none means that the picture is gone.
+      lost = withPicture && !list.some(({ copy }) => copy) && (before || lost) && !list.every(({ up }) => up);
       list.forEach(({ up, copy }, index) => {
         const tower = towers[index]!;
-        const [x, z] = PLACES[index]!;
+        const [x, z] = places[index]!;
         if (tower.up && !up) {
           burst(x, TALL * 0.6, z, 16);
           tower.light.color.copy(RED);
@@ -416,15 +567,18 @@ export function show(canvas: HTMLCanvasElement, first: Machines, calm: boolean, 
           tower.fall = 0;
           tower.rise = calm ? 1 : 0;
         }
-        if (!tower.has && copy) tower.shown = calm ? 1 : 0.9;
+        if (!tower.has && copy) {
+          tower.shown = calm ? 1 : 0.9;
+          tower.arrived = flight?.to === index ? 1 : 0;
+        }
         tower.up = up;
         tower.has = copy;
       });
       if (!flying) flight = null;
       else if (!flight) {
-        const [from, to] = [flying.from, flying.to].map((at) => new Vector3(PLACES[at]![0], CARD, PLACES[at]![1]));
+        const [from, to] = [flying.from, flying.to].map((at) => new Vector3(places[at]![0], CARD, places[at]![1]));
         const middle = from!.clone().add(to!).multiplyScalar(0.5);
-        flight = { path: new QuadraticBezierCurve3(from, middle.setY(CARD + 1.1).setZ(1.9), to), time: 0 };
+        flight = { path: new QuadraticBezierCurve3(from, middle.setY(CARD + 1.1).setZ(1.9), to), time: 0, to: flying.to };
       }
       wake();
     },
@@ -443,6 +597,11 @@ export function show(canvas: HTMLCanvasElement, first: Machines, calm: boolean, 
         for (const material of [thing.material].flat()) material.dispose();
       });
       texture.dispose();
+      for (const each of plates) each.dispose();
+      specks.dispose();
+      mirror.dispose();
+      bloom.dispose();
+      composer.dispose();
       surroundings.dispose();
       renderer.dispose();
     },

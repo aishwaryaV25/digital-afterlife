@@ -1,3 +1,4 @@
+import { FlameIcon, ImageIcon, ScrollIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
@@ -52,17 +53,24 @@ export function Guide({ first }: { first: Listed | undefined }) {
       <ol>
         <li>
           <Link to="/asset/$id" params={{ id: first.id }}>
+            <ImageIcon size={28} aria-hidden />
             Open a file
           </Link>
-          <p>See what is inside, then choose Copies to see every place it is kept.</p>
+          <p>See what is inside, and every place it is kept.</p>
         </li>
         <li>
-          <Link to="/map">Imagine losing a disk</Link>
-          <p>Take storage away on the map, and see which files would survive.</p>
+          <Link to="/map">
+            <FlameIcon size={28} aria-hidden />
+            Break a computer
+          </Link>
+          <p>Only pretend. See which files would survive.</p>
         </li>
         <li>
-          <Link to="/ledger">Check the history</Link>
-          <p>Your own browser checks that nobody has changed the past.</p>
+          <Link to="/ledger">
+            <ScrollIcon size={28} aria-hidden />
+            Check the history
+          </Link>
+          <p>Your browser proves that nobody changed the past.</p>
         </li>
       </ol>
     </section>

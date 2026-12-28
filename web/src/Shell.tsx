@@ -4,7 +4,7 @@ import {
   ArrowsClockwiseIcon,
   ChartBarHorizontalIcon,
   DesktopIcon,
-  GridNineIcon,
+  FlameIcon,
   HardDrivesIcon,
   MagnifyingGlassIcon,
   MoonIcon,
@@ -31,10 +31,10 @@ import { ask, belongTo, useAsking } from "./uploads";
 
 const PAGES = [
   { to: "/", label: "Files", Icon: ArchiveIcon },
-  { to: "/map", label: "Map", Icon: GridNineIcon },
-  { to: "/nodes", label: "Storage", Icon: HardDrivesIcon },
+  { to: "/nodes", label: "Computers", Icon: HardDrivesIcon },
+  { to: "/map", label: "What if", Icon: FlameIcon },
   { to: "/ledger", label: "History", Icon: ScrollIcon },
-  { to: "/measurements", label: "Measurements", Icon: ChartBarHorizontalIcon },
+  { to: "/measurements", label: "Numbers", Icon: ChartBarHorizontalIcon },
 ] as const;
 
 export function Shell() {
@@ -51,7 +51,7 @@ export function Shell() {
       <a className="skip button primary" href="#main">
         Skip to content
       </a>
-      <header className="rail">
+      <header className="rail night">
         <Link to="/welcome" className="plate" title="What this is">
           <strong>Digital Afterlife</strong>
           <span>{vault ? (vault.demo ? "Demonstration" : vault.name) : "\u00a0"}</span>
@@ -183,7 +183,7 @@ function NodeSummary() {
           <i key={node.name} className={node.up ? "" : "gone"} />
         ))}
       </span>
-      <span>{up === data.length ? `All ${data.length} storage nodes work` : `${up} of ${data.length} storage nodes work`}</span>
+      <span>{up === data.length ? `All ${data.length} computers work` : `${up} of ${data.length} computers work`}</span>
     </Link>
   );
 }

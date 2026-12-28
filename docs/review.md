@@ -112,7 +112,7 @@ stayed, because they are what the measurements and the claims about outliving th
 | 15 | The recovery key showed on the screen while typing, and the console kept it after closing | Hidden, and forgotten | |
 | 16 | One slow node held up the search for kits | All are asked at once, for a limited time | `test_one_slow_node_does_not_hold_up_the_others` |
 | 17 | Closing the vault could pull the ground from under a kit on its way | It waits | `test_closing_the_vault_waits_for_the_kits` |
-| 18 | Versions that a recovery had not found were mentioned nowhere | On the pages *Vault* and *Map*, on the dashboard, and in an alert | `test_versions_that_a_recovery_did_not_find_are_not_passed_over`, `alerts.test.yaml` |
+| 18 | Versions that a recovery had not found were mentioned nowhere | On the pages *Vault* and *What if*, on the dashboard, and in an alert | `test_versions_that_a_recovery_did_not_find_are_not_passed_over`, `alerts.test.yaml` |
 | 19 | Crashes in the vault were not counted as errors | They are | `test_a_crash_counts_as_an_error` |
 | 20 | A new kit inherited the good name of the one before | Each is confirmed for itself | `test_what_is_known_of_one_kit_is_not_said_of_the_next` |
 | 21 | With two vaults in a cluster, nobody heard when one disappeared | Each has its own name in the alerts | `releases.test.yaml` |

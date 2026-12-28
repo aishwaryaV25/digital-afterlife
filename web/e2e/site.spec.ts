@@ -12,7 +12,7 @@ test.describe("a visitor", () => {
     await expect(page).toHaveURL(/\/welcome$/);
     await expect(page.getByRole("heading", { level: 1 })).toContainText("even when computers break");
     await page.getByRole("link", { name: "How it works" }).click();
-    await expect(page.getByRole("heading", { name: "How it works" })).toBeInViewport();
+    await expect(page.getByRole("heading", { name: "One file becomes three" })).toBeInViewport();
     await page.getByRole("button", { name: "Look inside the demo" }).first().click();
     await expect(page.getByRole("button", { name: "Add files" })).toBeVisible();
     await page.goto("/welcome");
@@ -42,7 +42,7 @@ test.describe("a visitor", () => {
 
   test("destroys computers with a file of their own, which stays on their device", async ({ page }) => {
     await page.goto("/welcome");
-    await page.getByRole("link", { name: /try it with your own file/ }).click();
+    await page.getByRole("link", { name: "Try it with your own file" }).click();
     const sent: string[] = [];
     page.on("request", (request) => request.method() !== "GET" && sent.push(request.url()));
     const words = "Grandmother's recipes, all of them.";
@@ -66,16 +66,27 @@ test.describe("a visitor", () => {
     expect(sent).toEqual([]);
   });
 
-  for (const without of [false, true]) {
-    test(`destroys computers on the front page${without ? ", in a browser that cannot draw in 3D" : ""}`, async ({ page }) => {
-      if (without) {
+  for (const computer of ["with a graphics card", "without a graphics card", "with a browser that cannot draw in 3D"]) {
+    test(`destroys computers on the front page, ${computer}`, async ({ page }) => {
+      if (computer === "with a graphics card") {
+        // These tests run without one, so the page is told that there is. Asked for less motion, it draws only
+        // what changes, which the processor can do in time.
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        await page.addInitScript(() => {
+          const ask = WebGL2RenderingContext.prototype.getParameter;
+          WebGL2RenderingContext.prototype.getParameter = function (name: number) {
+            return name === 0x9246 ? "A graphics card" : (ask.call(this, name) as unknown);
+          };
+        });
+      }
+      if (computer === "with a browser that cannot draw in 3D") {
         await page.addInitScript(() => {
           HTMLCanvasElement.prototype.getContext = () => null;
         });
       }
       await page.goto("/welcome");
       const five = page.locator(".five");
-      await expect(five.locator("canvas")).toHaveCount(without ? 0 : 1);
+      await expect(page.locator(".story canvas")).toHaveCount(computer === "with a graphics card" ? 1 : 0);
       const says = five.getByRole("status");
       // Some messages are short. All are written down, because a slow computer would look too late.
       await says.evaluate((status) => {
@@ -126,7 +137,7 @@ test.describe("a visitor", () => {
   });
 
   for (const [name, path, ready] of [
-    ["the home page", "/welcome", ".how-steps"],
+    ["the home page", "/welcome", ".story"],
     ["asking for an account", "/join", "#join-name"],
     ["signing in", "/sign-in", ".demo-door"],
     ["trying it", "/try", ".file-button"],
@@ -146,6 +157,8 @@ test.describe("a visitor", () => {
 async function fits(page: Page) {
   for (const width of [320, 375, 768, 1024, 1920]) {
     await page.setViewportSize({ width, height: 800 });
+    // Until it is drawn again, some sizes are still those of the last width.
+    await page.evaluate(() => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn))));
     const spills = await page.evaluate(() => {
       const edge = document.documentElement.clientWidth + 1;
       return [...document.querySelectorAll("#root *:not(.hidden)")]
@@ -218,7 +231,7 @@ test("a visitor asks for an account, an admin approves, and the key starts to wo
 test("the demonstration says where to start, until someone has seen enough", async ({ page }) => {
   await page.goto("/");
   const guide = page.getByRole("region", { name: /New here/ });
-  await guide.getByRole("link", { name: "Imagine losing a disk" }).click();
+  await guide.getByRole("link", { name: "Break a computer" }).click();
   await expect(page).toHaveURL(/\/map$/);
   await page.goBack();
   await guide.getByRole("link", { name: "Open a file" }).click();
@@ -227,7 +240,7 @@ test("the demonstration says where to start, until someone has seen enough", asy
   await guide.getByRole("button", { name: "Hide this" }).click();
   await expect(guide).toBeHidden();
   await page.reload();
-  await expect(page.locator(".assets")).toBeVisible();
+  await expect(page.locator(".gallery")).toBeVisible();
   await expect(guide).toBeHidden();
   await page.getByRole("link", { name: /Digital Afterlife/ }).click();
   await expect(page).toHaveURL(/\/welcome$/);

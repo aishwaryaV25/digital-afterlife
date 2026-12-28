@@ -69,6 +69,17 @@ export function list(items: string[]): string {
   return new Intl.ListFormat("en-GB", { type: "conjunction" }).format(items);
 }
 
+const NUMBERED = /^node-(\d+)$/;
+
+/** "node-3" is what it is called in the settings. People hear "computer 3". Names with a meaning stay. */
+export const computer = (name: string) => name.replace(NUMBERED, "computer $1");
+
+/** "computers 1, 3 and 5", or whatever they are called. */
+export function computers(names: string[]): string {
+  const numbers = names.map((name) => NUMBERED.exec(name)?.[1]);
+  return names.length > 1 && numbers.every((number) => number !== undefined) ? `computers ${list(numbers)}` : list(names.map(computer));
+}
+
 const PLAIN: [RegExp, string][] = [
   [/portable network graphics/i, "PNG picture"],
   [/jpeg|exchangeable image/i, "JPEG picture"],

@@ -123,7 +123,7 @@ docker compose -f compose.yaml -f compose.shared.yaml up --build --detach --wait
 ```
 
 This runs three vaults behind a balancer, at the same address as before. Any of them can do anything. One leads, which
-means that it checks and repairs the copies. If it stops, another takes over. *Storage* in the console shows all three.
+means that it checks and repairs the copies. If it stops, another takes over. *Computers* in the console shows all three.
 
 If the archive had one vault until now, give the others its key first. Stop it, copy the key, then start all three:
 
@@ -224,7 +224,7 @@ In Docker: `docker compose stop vault`, then `docker compose run --rm vault afte
 `docker compose start vault`. The running vault does the first two itself, and an admin can press the same buttons in
 the console. The recovery key can be replaced there too. Wherever it is done, the old key goes on working until
 somebody confirms having the new one. If nobody can be asked, as in a script, or if the question was missed, type the
-new key into `afterlife recovery-key --confirm` or into *Try my recovery key* on the page *Storage*.
+new key into `afterlife recovery-key --confirm` or into *Try my recovery key* on the page *Computers*.
 
 ### Backups
 
@@ -234,7 +234,7 @@ about the people changes, and every hour reads it back from each of them. Only y
 
 Keep two things away from the vault:
 
-1. The **recovery key**. On *Storage*, *Try my recovery key* tells you whether the one on your paper works, without
+1. The **recovery key**. On *Computers*, *Try my recovery key* tells you whether the one on your paper works, without
    sending it anywhere. Try it once a year.
 2. The **secrets of the nodes** (`.env`, or the Secret in Kubernetes). The nodes answer to nothing else.
 
@@ -271,7 +271,7 @@ Do nothing. After `AFTERLIFE_RELOCATE_AFTER_SECONDS` its pieces are rebuilt on o
 nodes to spare. To replace it, give the new one a **new name**. A node that comes back under an old name with a new
 key is not trusted.
 
-Change nodes **one at a time**, and let the vault run in between until *Storage* shows that all of them have the newest
+Change nodes **one at a time**, and let the vault run in between until *Computers* shows that all of them have the newest
 history. The nodes are the memory that a recovery relies on. The vault logs a warning if several are removed at once,
 and the console warns returning visitors if most of them were replaced.
 

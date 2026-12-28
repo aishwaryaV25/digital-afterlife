@@ -48,7 +48,7 @@ const DOING = {
   waiting: "Waiting",
   fingerprint: "Taking a fingerprint",
   send: "Sending",
-  store: "Placing copies on the nodes",
+  store: "Placing copies on the computers",
 };
 
 function Row({ job }: { job: Job }) {
@@ -65,7 +65,7 @@ function Row({ job }: { job: Job }) {
         )}
         {stage === "done" ? (
           <StateMark tone={job.recorded ? "good" : "warn"}>
-            {job.recorded ? "Added" : "Added, but too few nodes have the record yet"}
+            {job.recorded ? "Added" : "Added, but too few computers have the record yet"}
           </StateMark>
         ) : stage === "known" ? (
           <StateMark tone="off">Already here</StateMark>

@@ -9,7 +9,7 @@ import { Ago, Button, Code, Failure, StateMark } from "../../ui/kit";
 import { complain } from "../../ui/toast";
 
 const STEPS: Record<string, string> = {
-  content: "Read the archive back from the nodes",
+  content: "Read the archive back from the computers",
   manifest: "Match its manifest with the ledger",
   recipe: "Work out what it needs",
   unpack: "Unpack it",

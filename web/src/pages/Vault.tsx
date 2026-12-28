@@ -1,15 +1,38 @@
-import { MagnifyingGlassIcon, PlusIcon } from "@phosphor-icons/react";
+import { ListBulletsIcon, MagnifyingGlassIcon, PlusIcon, SquaresFourIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { type PointerEvent, useEffect, useState } from "react";
 
 import type { Listed, Overview } from "../api";
 import { count, date, every, bytes as inBytes, many, plainFormat } from "../lib/format";
 import { assets, overview, PAGE, useMe } from "../live";
 import { Ago, Bones, Button, Copies, Failure, Heading } from "../ui/kit";
+import { Cover } from "../ui/Cover";
 import { Guide } from "../ui/Guide";
 import { Missing } from "../ui/Missing";
 import { ask } from "../uploads";
+
+const PLACE = "afterlife.files";
+const VIEWS = [
+  [false, "Pictures", SquaresFourIcon],
+  [true, "List", ListBulletsIcon],
+] as const;
+
+function wasList(): boolean {
+  try {
+    return localStorage.getItem(PLACE) === "list";
+  } catch {
+    return false;
+  }
+}
+
+function keepList(list: boolean): void {
+  try {
+    localStorage.setItem(PLACE, list ? "list" : "pictures");
+  } catch {
+    // Storage is blocked. The choice lasts until the page is left.
+  }
+}
 
 function headline({ assets: total, states }: Overview): string {
   if (total === 0) return "Nothing is kept here yet";
@@ -30,7 +53,7 @@ function LastRound({ data }: { data: Overview }) {
           {round.damaged
             ? `, found ${many(round.damaged, "damaged copy", "damaged copies")} and repaired ${count(round.repaired)}.`
             : " and found no damage."}
-          {round.unanswered > 0 && ` It could not check ${many(round.unanswered, "copy", "copies")}, because a node did not answer.`}
+          {round.unanswered > 0 && ` It could not check ${many(round.unanswered, "copy", "copies")}, because a computer did not answer.`}
         </>
       )}
     </p>
@@ -44,6 +67,7 @@ export function VaultPage() {
   const summary = useQuery(overview);
   const { data, error, refetch, isPlaceholderData } = useQuery(assets(q, withdrawn, page));
   const [text, setText] = useState(q);
+  const [asList, setAsList] = useState(wasList);
 
   useEffect(() => setText(q), [q]);
   useEffect(() => {
@@ -94,6 +118,22 @@ export function VaultPage() {
           />
           Show deleted files
         </label>
+        <div className="views" role="group" aria-label="Show the files as">
+          {VIEWS.map(([list, label, Icon]) => (
+            <button
+              key={label}
+              type="button"
+              aria-pressed={asList === list}
+              onClick={() => {
+                setAsList(list);
+                keepList(list);
+              }}
+            >
+              <Icon size={18} aria-hidden />
+              <span className="word">{label}</span>
+            </button>
+          ))}
+        </div>
       </search>
 
       {error ? (
@@ -104,7 +144,7 @@ export function VaultPage() {
         <Nothing searching={Boolean(q)} withdrawn={withdrawn} canAdd={person.role !== "reader"} />
       ) : (
         <>
-          <AssetTable items={data.items} dim={isPlaceholderData} />
+          {asList ? <AssetTable items={data.items} dim={isPlaceholderData} /> : <Gallery items={data.items} dim={isPlaceholderData} />}
           {pages > 1 && (
             <nav className="pager" aria-label="Pages">
               <Button
@@ -127,6 +167,55 @@ export function VaultPage() {
         </>
       )}
     </div>
+  );
+}
+
+function Risk({ item }: { item: Listed }) {
+  const { risk } = item.latest;
+  if (item.withdrawn_at || !risk || risk === "low") return null;
+  return <span className={`risk ${risk}`}>{risk === "high" ? "Hard to open in future" : "May be hard to open later"}</span>;
+}
+
+/** The cover leans towards the mouse, for those who do not mind movement. */
+function tilt({ currentTarget, clientX, clientY, pointerType }: PointerEvent<HTMLElement>): void {
+  if (pointerType !== "mouse" || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const { left, top, width, height } = currentTarget.getBoundingClientRect();
+  currentTarget.style.setProperty("--tilt-x", (((clientX - left) / width) * 2 - 1).toFixed(2));
+  currentTarget.style.setProperty("--tilt-y", (((clientY - top) / height) * 2 - 1).toFixed(2));
+}
+
+function level({ currentTarget }: PointerEvent<HTMLElement>): void {
+  currentTarget.style.removeProperty("--tilt-x");
+  currentTarget.style.removeProperty("--tilt-y");
+}
+
+/** Each file by what is in it. */
+function Gallery({ items, dim }: { items: Listed[]; dim: boolean }) {
+  return (
+    <ul className="gallery" aria-busy={dim}>
+      {items.map((item) => (
+        <li
+          key={item.id}
+          className={item.withdrawn_at ? "file deleted" : "file"}
+          onPointerMove={tilt}
+          onPointerLeave={level}
+        >
+          {item.withdrawn_at ? <div className="cover" aria-hidden /> : <Cover item={item} />}
+          <div className="file-words">
+            <Link to="/asset/$id" params={{ id: item.id }} className="title">
+              {item.title}
+            </Link>
+            <span className="quiet small">
+              {!item.withdrawn_at && `${plainFormat(item.latest.format)}, `}
+              {inBytes(item.latest.size)}
+              {item.versions > 1 && `, ${many(item.versions, "version")}`}
+            </span>
+            <Copies health={item.health} />
+            <Risk item={item} />
+          </div>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -158,9 +247,7 @@ function AssetTable({ items, dim }: { items: Listed[]; dim: boolean }) {
             </td>
             <td>
               {item.withdrawn_at ? "" : plainFormat(item.latest.format)}
-              {!item.withdrawn_at && item.latest.risk && item.latest.risk !== "low" && (
-                <span className={`risk ${item.latest.risk}`}>{item.latest.risk === "high" ? "Hard to open in future" : "May be hard to open later"}</span>
-              )}
+              <Risk item={item} />
             </td>
             <td className="number">{inBytes(item.latest.size)}</td>
             <td>

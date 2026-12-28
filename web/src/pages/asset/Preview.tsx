@@ -2,23 +2,15 @@ import { DownloadSimpleIcon, SealCheckIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { lazy, type ReactNode, Suspense, useEffect, useState } from "react";
 
-import { type Asset, getBytes, type Version } from "../../api";
+import type { Asset, Version } from "../../api";
+import { fetchChecked } from "../../lib/content";
 import { bytes as inBytes } from "../../lib/format";
 import { type Kind, kindOf, MOST_BYTES, readRows, readText } from "../../lib/preview";
-import { fingerprint } from "../../lib/proof";
 import { Bones, Code, Failure, Notice, Wide } from "../../ui/kit";
 
 // Large, and needed by few.
 const Pages = lazy(() => import("./Pages"));
 const ROWS = 200;
-
-async function fetchChecked(path: string, sha256: string): Promise<Uint8Array<ArrayBuffer>> {
-  const content = await getBytes(path);
-  if ((await fingerprint(new Blob([content]))) !== sha256) {
-    throw new Error("What arrived here does not match the fingerprint of this file, so it is not shown.");
-  }
-  return content;
-}
 
 export function PreviewPanel({ asset, version }: { asset: Asset; version: Version }) {
   const type = version.format?.media_type || version.media_type;
@@ -57,7 +49,7 @@ export function PreviewPanel({ asset, version }: { asset: Asset; version: Versio
     <section className="stack">
       <p className="state good">
         <SealCheckIcon size={18} weight="fill" aria-hidden />
-        Your browser took the fingerprint of what arrived, and it matches.
+        <span>Your browser took the fingerprint of what arrived, and it matches.</span>
       </p>
       <Shown kind={kind} type={type} content={data} name={version.filename} />
     </section>

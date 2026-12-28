@@ -1,18 +1,20 @@
 import { ArrowsClockwiseIcon, PlugsConnectedIcon, PlugsIcon } from "@phosphor-icons/react";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMemo } from "react";
 
 import { type NodeInfo, type Overview, post, type Round, type VaultInfo } from "../api";
-import { bytes, count, list, many } from "../lib/format";
+import { bytes, computer, computers, count, list, many, sentence } from "../lib/format";
 import { about, nodes, overview, refresh, useMe, vaults } from "../live";
 import { Ago, Bones, Button, Failure, Heading, Notice, StateMark, Wide } from "../ui/kit";
+import { Racks } from "../ui/Racks";
 import { complain, tell } from "../ui/toast";
 import { RecoverySection } from "./Recovery";
 
 function headline(all: NodeInfo[]): string {
   const down = all.filter((node) => !node.up).map((node) => node.name);
-  if (down.length === 0) return `All ${all.length} storage nodes are working`;
-  if (down.length === all.length) return "No storage node is answering";
-  return `${list(down)} ${down.length === 1 ? "is" : "are"} not answering`;
+  if (down.length === 0) return `All ${all.length} computers are working`;
+  if (down.length === all.length) return "No computer is answering";
+  return `${sentence(computers(down))} ${down.length === 1 ? "is" : "are"} not answering`;
 }
 
 function result({ checked, unanswered, damaged, repaired, unrecoverable }: Round): string {
@@ -20,7 +22,7 @@ function result({ checked, unanswered, damaged, repaired, unrecoverable }: Round
     ? `Found ${many(damaged, "damaged copy", "damaged copies")} and repaired ${count(repaired)}.`
     : "Every one matched its fingerprint.";
   const lost = unrecoverable ? ` ${many(unrecoverable, "file")} cannot be read right now.` : "";
-  const away = unanswered ? ` ${many(unanswered, "copy", "copies")} could not be checked, because a node did not answer.` : "";
+  const away = unanswered ? ` ${many(unanswered, "copy", "copies")} could not be checked, because a computer did not answer.` : "";
   return `Read back ${many(checked, "copy", "copies")}. ${found}${away}${lost}`;
 }
 
@@ -43,11 +45,11 @@ export function NodesPage() {
     <div className="page">
       <div className="page-head">
         <div>
-          <Heading title={data ? headline(data) : "Storage"} />
+          <Heading title={data ? headline(data) : "Computers"} />
           <p className="quiet">
-            A storage node is a separate service with its own disk. Copies of one file go to different places, so that one
-            fire or one bad disk takes at most one of them.
-            {demo && " In this demonstration they all run on one computer, which shows the mechanism but not the distance."}
+            These computers keep the files. Copies of one file go to different places, so that one fire or one bad disk
+            cannot take them all.
+            {demo && " In this demonstration, five programs on one machine play the five computers."}
           </p>
         </div>
         {person.role === "admin" && (
@@ -66,13 +68,13 @@ export function NodesPage() {
             .filter((node) => node.complaint)
             .map((node) => (
               <Notice key={node.name} tone="bad">
-                <strong>{node.name} objects to the ledger.</strong> {node.complaint}
+                <strong>{sentence(computer(node.name))} objects to the history.</strong> {node.complaint}
               </Notice>
             ))}
-          <NodeTable rows={data} summary={summary} canDrill={person.faults} />
+          <NodeCards rows={data} summary={summary} canDrill={person.faults} />
           {summary && summary.original_bytes > 0 && (
             <p className="quiet">
-              The files themselves take {bytes(summary.original_bytes)}. With every copy and piece, the nodes hold{" "}
+              The files themselves take {bytes(summary.original_bytes)}. With every copy and piece, the computers hold{" "}
               {bytes(summary.stored_bytes)}.
             </p>
           )}
@@ -150,103 +152,79 @@ function VaultRow({ vault }: { vault: VaultInfo }) {
   );
 }
 
-interface TableProps {
+interface CardsProps {
   rows: NodeInfo[];
   summary: Overview | undefined;
   canDrill: boolean;
 }
 
-function NodeTable({ rows, summary, canDrill }: TableProps) {
+function NodeCards({ rows, summary, canDrill }: CardsProps) {
+  const down = useMemo(() => new Set(rows.filter((node) => !node.up).map((node) => node.name)), [rows]);
   const most = Math.max(...rows.map((node) => node.bytes), 1);
   return (
-    <Wide label="Nodes">
-      <table className="table nodes stacks">
-        <thead>
-          <tr>
-            <th scope="col">Node</th>
-            <th scope="col">State</th>
-            <th scope="col">Holds</th>
-            <th scope="col">Free space</th>
-            <th scope="col">History entries signed</th>
-            {canDrill && (
-              <th scope="col">
-                <span className="hidden">Drill</span>
-              </th>
-            )}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((node) => (
-            <tr key={node.name}>
-              <th scope="row">
-                <span className="title">{node.name}</span>
-                <span className="quiet small">{node.zone}</span>
-              </th>
-              <td data-label="State">
-                <StateMark tone={node.up ? "good" : "warn"}>{node.up ? "Answering" : "Not answering"}</StateMark>
-                <span className="quiet small block">
-                  {node.up ? (
-                    node.since && (
-                      <>
-                        Since <Ago at={node.since} />
-                      </>
-                    )
-                  ) : node.last_seen ? (
-                    <>
-                      Last heard from <Ago at={node.last_seen} />
-                    </>
-                  ) : (
-                    "Never heard from"
-                  )}
-                </span>
-              </td>
-              <td data-label="Holds">
-                <span>
-                  {bytes(node.bytes)}
-                  <span className="quiet small"> in {many(node.blobs, "piece")}</span>
-                </span>
-                <span className="held" aria-hidden>
-                  <i style={{ width: `${(node.bytes / most) * 100}%` }} />
-                </span>
-              </td>
-              <td data-label="Free space">
-                {node.disk_total > 0 ? (
+    <section className="stage night" aria-label="The computers">
+      <Racks nodes={rows} gone={down} />
+      <ul className="nodes">
+        {rows.map((node) => (
+          <li key={node.name} className={node.up ? "" : "down"}>
+            <h2>{sentence(computer(node.name))}</h2>
+            <span className="quiet small">In {node.zone}</span>
+            <StateMark tone={node.up ? "good" : "warn"}>{node.up ? "Working" : "Not answering"}</StateMark>
+            <span className="quiet small">
+              {node.up ? (
+                node.since && (
                   <>
-                    <span>{bytes(node.disk_free)}</span>
-                    <span className="quiet small block">of {bytes(node.disk_total)}</span>
+                    Since <Ago at={node.since} />
                   </>
-                ) : (
-                  <span className="quiet">Unknown</span>
-                )}
-              </td>
-              <td data-label="Witnessed">
-                <span>
+                )
+              ) : node.last_seen ? (
+                <>
+                  Last heard from <Ago at={node.last_seen} />
+                </>
+              ) : (
+                "Never heard from"
+              )}
+            </span>
+            <dl>
+              <div>
+                <dt>Holds</dt>
+                <dd>
+                  {bytes(node.bytes)} in {many(node.blobs, "piece")}
+                  <span className="held" aria-hidden>
+                    <i style={{ width: `${(node.bytes / most) * 100}%` }} />
+                  </span>
+                </dd>
+              </div>
+              <div>
+                <dt>Free space</dt>
+                <dd>{node.disk_total > 0 ? `${bytes(node.disk_free)} of ${bytes(node.disk_total)}` : "Unknown"}</dd>
+              </div>
+              <div>
+                <dt>History entries signed</dt>
+                <dd>
                   {summary && node.witnessed >= summary.ledger_size ? "All " : ""}
                   {count(node.witnessed)}
                   {summary && node.witnessed < summary.ledger_size && ` of ${count(summary.ledger_size)}`}
-                </span>
-              </td>
-              {canDrill && (
-                <td>
-                  <Outage node={node} />
-                </td>
-              )}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </Wide>
+                </dd>
+              </div>
+            </dl>
+            {canDrill && <Outage node={node} />}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
 function Outage({ node }: { node: NodeInfo }) {
+  const name = sentence(computer(node.name));
   const drill = useMutation({
     mutationFn: (action: "offline" | "online") => post(`/nodes/${node.name}/drill`, { action }),
     // Says what was asked for. By now the node itself may already be shown in its new state.
     onSuccess: (_, action) => {
       refresh("nodes");
-      if (action === "offline") tell(`${node.name} is offline`, "Files stay readable from the other nodes. Open one and try.");
-      else tell(`${node.name} is back`, "Whatever it missed will be repaired in the next round.");
+      if (action === "offline") tell(`${name} is offline`, "Files stay readable from the other computers. Open one and try.");
+      else tell(`${name} is back`, "Whatever it missed will be repaired in the next round.");
     },
     onError: complain,
   });
@@ -254,7 +232,7 @@ function Outage({ node }: { node: NodeInfo }) {
     <Button slim busy={drill.isPending} onClick={() => drill.mutate(node.up ? "offline" : "online")}>
       {!drill.isPending && (node.up ? <PlugsIcon size={16} aria-hidden /> : <PlugsConnectedIcon size={16} aria-hidden />)}
       {node.up ? "Take offline" : "Bring back"}
-      <span className="hidden"> {node.name}</span>
+      <span className="hidden"> {computer(node.name)}</span>
     </Button>
   );
 }

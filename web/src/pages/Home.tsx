@@ -1,24 +1,6 @@
-import { Link } from "@tanstack/react-router";
-
-import { Computers } from "../ui/Computers";
 import { Film } from "../ui/Film";
-import { Heading } from "../ui/kit";
 import { Site, Start } from "../ui/Site";
-
-const STEPS = [
-  {
-    title: "You add a file",
-    text: "A photo, a document, or even an old program. Anything you would hate to lose.",
-  },
-  {
-    title: "It is copied to several computers",
-    text: "They stand in different places, so one fire or one broken disk cannot take them all.",
-  },
-  {
-    title: "Every copy is checked, again and again",
-    text: "If a copy is damaged or missing, it is replaced from a good one. Nobody has to notice first.",
-  },
-];
+import { Story } from "../ui/Story";
 
 const FOR = [
   { title: "Families", text: "Photos, letters and recordings that should reach the grandchildren." },
@@ -62,27 +44,14 @@ const STORY = [
 export function HomePage() {
   return (
     <Site>
-      <section className="hero">
-        <div className="hero-words">
-          <Heading title="Keep your files safe, even when computers break" />
-          <p>
-            Disks fail and copies go bad without anyone noticing. Digital Afterlife keeps each file on several
-            computers, checks every copy, and repairs the damaged ones by itself.
-          </p>
-          <Start />
-          <Link to="/try" className="try-link">
-            Or try it with your own file, right here
-          </Link>
-        </div>
-        <Computers />
-      </section>
+      <Story />
 
       <section id="video" className="site-part" aria-labelledby="video-title">
         <h2 id="video-title">Watch the real thing do it</h2>
         <figure className="film">
           <Film />
           <figcaption>
-                        <span>
+            <span>
               About one minute, no sound needed. In the demo, five programs on one machine play the five computers.
             </span>
             <details className="more">
@@ -95,18 +64,6 @@ export function HomePage() {
             </details>
           </figcaption>
         </figure>
-      </section>
-
-      <section id="how" className="site-part" aria-labelledby="how-title">
-        <h2 id="how-title">How it works</h2>
-        <ol className="how-steps">
-          {STEPS.map(({ title, text }) => (
-            <li key={title}>
-              <h3>{title}</h3>
-              <p>{text}</p>
-            </li>
-          ))}
-        </ol>
       </section>
 
       <section className="site-part" aria-labelledby="for-title">

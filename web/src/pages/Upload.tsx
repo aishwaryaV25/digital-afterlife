@@ -25,7 +25,7 @@ type Stage = { name: "fingerprint" | "send"; share: number } | { name: "store" }
 function cost({ k, n, tolerates }: Policy): string {
   const space = n / k;
   const times = Number.isInteger(space) ? `${space}` : space.toFixed(2);
-  return `Survives losing any ${tolerates} nodes. Takes ${times} times the space of the file.`;
+  return `Survives losing any ${tolerates} computers. Takes ${times} times the space of the file.`;
 }
 
 export function Upload({ open, onOpenChange, asset, dropped = [] }: UploadProps) {
@@ -140,7 +140,7 @@ function Form({ asset, dropped, busy, setBusy, done }: FormProps) {
         asset ? `Version ${received.version} added` : "Added",
         received.recorded
           ? "Its fingerprint matched on arrival."
-          : "Its fingerprint matched on arrival. Too few nodes are up to back up the record, so keep your own copy for now.",
+          : "Its fingerprint matched on arrival. Too few computers are up to back up the record, so keep your own copy for now.",
       );
       await navigate({ to: "/asset/$id", params: { id: received.id }, search: {} });
     } catch (error) {
@@ -254,7 +254,7 @@ function Progress({ stage }: { stage: Stage }) {
   const words = {
     fingerprint: "Taking a fingerprint on this computer",
     send: "Sending",
-    store: "Placing copies on the nodes",
+    store: "Placing copies on the computers",
   }[stage.name];
   return (
     <div className="field">

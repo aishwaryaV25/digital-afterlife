@@ -4,7 +4,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
 import { type Asset, type Copy, type Finding, post, type Version } from "../../api";
-import { list, many, sentence, short } from "../../lib/format";
+import { computer, computers, list, many, sentence, short } from "../../lib/format";
 import { queries, refresh, useMe } from "../../live";
 import { Bands } from "../../ui/Bands";
 import { Ago, Button, StateMark } from "../../ui/kit";
@@ -49,7 +49,7 @@ function verdict(shown: Shown[], k: number): string {
     pending: "is being written",
   };
   const parts = bad.map(({ copy, outcome }) =>
-    outcome === "unreachable" ? `${copy.node} is not answering` : `the one on ${copy.node} ${words[outcome as "corrupt"]}`,
+    outcome === "unreachable" ? `${computer(copy.node)} is not answering` : `the one on ${computer(copy.node)} ${words[outcome as "corrupt"]}`,
   );
   if (was) return `${sentence(list(parts))}. The vault has already put that right.`;
   const good = shown.length - bad.length;
@@ -84,8 +84,8 @@ export function CopiesPanel({ asset, version }: { asset: Asset; version: Version
     onSuccess: ({ restored, waiting }) => {
       setChecked(null);
       refresh("assets");
-      if (restored.length) tell("Repaired", `Restored on ${list(restored.map((item) => item.node))}.`);
-      else if (waiting.length) tell("Nothing to repair yet", "The missing copies are on nodes that do not answer.");
+      if (restored.length) tell("Repaired", `Restored on ${computers(restored.map((item) => item.node))}.`);
+      else if (waiting.length) tell("Nothing to repair yet", "The missing copies are on computers that do not answer.");
       else tell("Nothing to repair", "Every copy is already intact.");
     },
     onError: complain,
@@ -124,7 +124,7 @@ export function CopiesPanel({ asset, version }: { asset: Asset; version: Version
 
       <p className="quiet small">
         {k === 1
-          ? `Each row is a fingerprint taken from the bytes that node holds. Copies of one file have the same fingerprint, so the rows should look the same.`
+          ? `Each row is a fingerprint taken from what that computer holds. Copies of one file have the same fingerprint, so the rows should look the same.`
           : `This file is cut into ${k} pieces with ${many(n - k, "extra piece")} computed from them. Any ${k} rebuild it. The pieces differ, so their fingerprints do too. A piece that changes shows what it should have been above what it is.`}
       </p>
     </section>
@@ -141,7 +141,7 @@ function CopyRow({ item: { copy, outcome, found }, justChecked, drill }: RowProp
   return (
     <li className="copy">
       <div className="copy-where">
-        <strong>{copy.node}</strong>
+        <strong>{sentence(computer(copy.node))}</strong>
         <span className="quiet small">{copy.zone ?? "No longer configured"}</span>
       </div>
       <div className={`lane ${outcome}`}>
@@ -199,7 +199,7 @@ function DrillMenu({ node, asset, version, disabled }: { node: string; asset: st
     mutationFn: (action: "corrupt" | "delete") => post(`/nodes/${node}/drill`, { action, asset, version }),
     onSuccess: (_, action) => {
       tell(
-        action === "corrupt" ? `One bit changed on ${node}` : `Copy deleted from ${node}`,
+        action === "corrupt" ? `One bit changed on ${computer(node)}` : `Copy deleted from ${computer(node)}`,
         "The vault has not been told. Check every copy, or wait for the next round to find it.",
       );
     },
@@ -207,14 +207,14 @@ function DrillMenu({ node, asset, version, disabled }: { node: string; asset: st
   });
   return (
     <Menu.Root>
-      <Menu.Trigger className="button plain square slim" aria-label={`Practise damage on ${node}`} disabled={disabled}>
+      <Menu.Trigger className="button plain square slim" aria-label={`Practise damage on ${computer(node)}`} disabled={disabled}>
         <DotsThreeIcon size={20} weight="bold" aria-hidden />
       </Menu.Trigger>
       <Menu.Portal>
         <Menu.Positioner sideOffset={4} align="end">
           <Menu.Popup className="popup">
             <Menu.Group>
-              <Menu.GroupLabel className="popup-label">Drill on {node}</Menu.GroupLabel>
+              <Menu.GroupLabel className="popup-label">Test on {computer(node)}</Menu.GroupLabel>
               <Menu.Item className="item" onClick={() => drill.mutate("corrupt")}>
                 Change one bit of this copy
               </Menu.Item>

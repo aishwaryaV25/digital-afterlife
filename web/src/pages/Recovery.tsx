@@ -44,9 +44,9 @@ export function RecoverySection({ nodes }: { nodes: number }) {
     <section className="stack recovery" aria-labelledby="recovery">
       <h2 id="recovery">If this vault is lost</h2>
       <p className="quiet">
-        Nodes keep every file and the whole history, but do not know who anyone is. That, and the key this vault signs
-        with, is in a small recovery kit. Every node holds it, and only your recovery key opens it. With the key and
-        enough nodes everything comes back, and everyone can sign in as before.
+        The computers keep every file and the whole history, but do not know who anyone is. That, and the key this vault signs
+        with, is in a small recovery kit. Every computer holds it, and only your recovery key opens it. With the key and
+        enough computers everything comes back, and everyone can sign in as before.
       </p>
       {error ? (
         <Failure error={error} retry={() => void refetch()} />
@@ -80,7 +80,7 @@ export function RecoverySection({ nodes }: { nodes: number }) {
           )}
           <p>
             <StateMark tone={data.enough ? "good" : "warn"}>
-              {data.nodes.length} of {many(nodes, "node")} {data.nodes.length === 1 ? "holds" : "hold"} the newest kit
+              {data.nodes.length} of {many(nodes, "computer")} {data.nodes.length === 1 ? "holds" : "hold"} the newest kit
               {!data.enough && ", which is too few to rely on. If you have an older key, keep it until enough do"}
             </StateMark>
             {data.confirmed_at && (
@@ -132,9 +132,9 @@ export function RecoverySection({ nodes }: { nodes: number }) {
           text: (
             <>
               <p>Made on {dateTime(new Date().toISOString())}. Keep this away from the vault, and from anyone who should not have it.</p>
-              <p>If the vault is lost, set one up on another computer with the name above and the same storage nodes.</p>
+              <p>If the vault is lost, set one up on another computer with the name above and the same storage computers.</p>
               <p>Then run “afterlife recover” and enter the key. Spaces do not matter.</p>
-              <p>The nodes answer only to their own secrets, so keep the vault’s settings with this page.</p>
+              <p>The computers answer only to their own secrets, so keep the vault’s settings with this page.</p>
             </>
           ),
         }}
@@ -143,7 +143,7 @@ export function RecoverySection({ nodes }: { nodes: number }) {
       >
         <p>
           Print it or write it down, and keep it somewhere else. It is shown only now, and the vault does not keep it.
-          Whoever has it and can reach the nodes can rebuild this vault.
+          Whoever has it and can reach the computers can rebuild this vault.
         </p>
       </SecretDialog>
     </section>
@@ -217,7 +217,7 @@ function TryDialog({ open, onOpenChange, waiting, confirm }: TryDialogProps) {
                   {attempt.data.confirmed &&
                     (attempt.data.confirmed.enough
                       ? "You can throw away any older one."
-                      : "Keep any older one until this page says that enough nodes have the kit.")}
+                      : "Keep any older one until this page says that enough computers have the kit.")}
                 </p>
               </div>
             )}

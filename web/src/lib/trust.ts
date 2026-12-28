@@ -99,10 +99,10 @@ export async function judge(
   const signers = cosigners(checkpoint, trust.node_keys);
   const needed = Math.max(trust.quorum, most(trust.node_keys));
   if (signers.length < needed) {
-    return bad(`Only ${signers.length} nodes signed this history, and ${needed} are needed.`);
+    return bad(`Only ${signers.length} computers signed this history, and ${needed} are needed.`);
   }
   if (known && cosigners(checkpoint, known.nodeKeys).length < most(known.nodeKeys)) {
-    return bad("Most of the nodes that signed on your last visit have not signed this history.", true);
+    return bad("Most of the computers that signed on your last visit have not signed this history.", true);
   }
   if (known && !verifyConsistency(known, checkpoint, proof)) {
     return bad("The history you saw before has been changed. It is not the beginning of the one shown now.", true);

@@ -5,7 +5,7 @@ const SOFTWARE = "Tide table program";
 
 // Where each screen is, and what shows that it has loaded.
 const SCREENS: [name: string, path: string, ready: string, asset?: string][] = [
-  ["the vault", "/", ".assets"],
+  ["the files", "/", ".gallery"],
   ["an asset", "?tab=copies", ".copies", LOG],
   ["its history", "?tab=history", ".events", LOG],
   ["its versions", "?tab=versions", ".diff", LOG],
@@ -64,7 +64,7 @@ test("dialogs and menus are accessible", async ({ page }) => {
 
 test("the keyboard reaches everything, and the theme is remembered", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator(".assets")).toBeVisible();
+  await expect(page.locator(".gallery")).toBeVisible();
   await page.keyboard.press("Tab");
   await page.keyboard.press("Shift+Tab");
   await page.getByRole("link", { name: "Skip to content" }).focus();
@@ -82,4 +82,26 @@ test("the keyboard reaches everything, and the theme is remembered", async ({ pa
   await page.keyboard.press("Enter");
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+});
+
+test("files show what is in them, or a list for those who prefer one", async ({ page }) => {
+  await page.goto("/");
+  // A cover is fetched when somebody scrolls near it.
+  const cover = async (title: string) => {
+    const place = page.locator(".file", { hasText: title }).locator(".cover");
+    await place.scrollIntoViewIfNeeded();
+    return place;
+  };
+  await expect((await cover("Lighthouse at dusk")).locator("img")).toBeVisible();
+  await expect(await cover(LOG)).toContainText("LANTERN HARBOUR");
+  await expect((await cover("Fog signal")).locator(".cover-sound i")).toHaveCount(56);
+  await expect((await cover("Tide gauge readings")).locator("polyline")).toBeVisible();
+  await expect((await cover(SOFTWARE)).locator(".bands")).toBeVisible();
+  await accessible(page);
+
+  await page.getByRole("button", { name: "List" }).click();
+  await expect(page.getByRole("row", { name: /Lighthouse at dusk/ })).toContainText("PNG picture");
+  await accessible(page);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "List" })).toHaveAttribute("aria-pressed", "true");
 });

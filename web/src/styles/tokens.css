@@ -4,6 +4,8 @@
  */
 :root {
   color-scheme: light;
+  /* The dark around the computers in 3D. Also in scene.ts. */
+  --night: #0b161d;
   --board: #b4c4cc;
   --board-press: #a0b3bd;
   --ground: #e8edef;
@@ -66,7 +68,8 @@
   }
 }
 
-:root[data-theme="dark"] {
+:root[data-theme="dark"],
+.night {
   color-scheme: dark;
   --board: #223540;
   --board-press: #2f4653;
@@ -88,4 +91,9 @@
   --red-tint: #45221c;
   --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 12px 32px rgb(0 0 0 / 0.5);
   --scrim: rgb(0 0 0 / 0.6);
+}
+
+/* A part that is dark in both themes. */
+.night {
+  color: var(--ink);
 }

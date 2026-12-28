@@ -7,7 +7,7 @@ export const tell = (title: string, description?: string) => toasts.add({ title,
 
 /** For what a recovery would undo if the vault were lost before the nodes know of it. */
 export const tellChange = (title: string, { recorded }: { recorded: boolean }) =>
-  tell(title, recorded ? undefined : "Too few nodes have this on record yet. If the vault were lost right now, it would be undone.");
+  tell(title, recorded ? undefined : "Too few computers have this on record yet. If the vault were lost right now, it would be undone.");
 
 export const complain = (error: unknown) =>
   toasts.add({

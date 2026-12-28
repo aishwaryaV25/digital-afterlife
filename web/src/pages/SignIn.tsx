@@ -66,7 +66,7 @@ export function SignIn() {
   }
 
   return (
-    <main className="sign-in">
+    <main className="sign-in night">
       <Demonstration />
       <section>
         <div>

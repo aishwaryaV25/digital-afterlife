@@ -65,7 +65,7 @@ test("many files go in at once, and one that is already here is not added twice"
   await page.getByLabel("Where it came from").fill("A box in the attic");
   await page.getByRole("button", { name: "Add 3 files" }).click();
   // They go on while the person does something else.
-  await page.getByRole("link", { name: "Storage", exact: true }).click();
+  await page.getByRole("link", { name: "Computers", exact: true }).click();
   const tray = page.getByRole("region", { name: "Uploads" });
   await expect(tray.getByRole("heading")).toHaveText("2 files added", { timeout: 30_000 });
   await expect(tray).toContainText("Already here");
@@ -197,9 +197,9 @@ test("the map says what a loss would mean, without causing one", async ({ page }
   const row = page.getByRole("row", { name: /Tide gauge readings/ });
   await expect(row).toContainText("5 of 5 pieces");
   await page.getByRole("button", { name: /Harbour/ }).click();
-  await page.getByRole("button", { name: /node-5/ }).click();
+  await page.getByRole("button", { name: /Computer 5/ }).click();
   await expect(row).toContainText("2 of 5, not enough");
-  await expect(page.getByText(/Without node-1, node-2 and node-5:/)).toContainText("Tide gauge readings");
+  await expect(page.getByText(/Without computers 1, 2 and 5:/)).toContainText("Tide gauge readings");
   await accessible(page);
   const nodes = await (await page.request.get("/api/nodes")).json();
   expect(nodes.every((node: { up: boolean }) => node.up)).toBe(true);
@@ -210,7 +210,7 @@ test("the map says what a loss would mean, without causing one", async ({ page }
 test("a recovery key is made, tried out, and replaced", async ({ page }) => {
   await page.goto("/nodes");
   const section = page.getByRole("region", { name: "If this vault is lost" });
-  await expect(section).toContainText("5 of 5 nodes hold the newest kit");
+  await expect(section).toContainText("5 of 5 computers hold the newest kit");
   await section.getByRole("button", { name: "Replace the key" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Replace key" }).click();
   const shown = page.getByRole("textbox", { name: "Recovery key" });

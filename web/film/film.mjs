@@ -24,7 +24,7 @@ const data = await mkdtemp(join(tmpdir(), "afterlife-film-"));
 const vault = spawn(python, ["-m", "afterlife.cli", "demo", "--no-open", "--port", `${PORT}`, "--data", join(data, "vault")], {
   stdio: "ignore",
 });
-const browser = await chromium.launch({ channel: "msedge" });
+const browser = await chromium.launch({ channel: "msedge", args: windows ? ["--enable-gpu", "--use-angle=d3d11"] : [] });
 try {
   for (let tries = 0; !(await fetch(`${HOME}/healthz`).then((answer) => answer.ok, () => false)); tries++) {
     if (tries > 60) throw new Error("The demonstration did not start.");
@@ -104,6 +104,7 @@ async function play() {
     });
   };
 
+  for (const cover of ["img", ".cover-words"]) await page.locator(`.cover ${cover}`).first().waitFor();
   await say(1, "These are your files. Let's add a picture.", 3);
   await click(page.getByRole("button", { name: "Add files", exact: true }));
   const dialog = page.locator(".dialog");
@@ -136,14 +137,16 @@ async function play() {
   await page.getByText("Every copy matches the original.").waitFor();
   await say(3, "And it is repaired, from one of the good copies.", 4.5);
 
-  await go("Storage");
+  await go("Computers");
+  await page.locator("canvas.drawn").waitFor();
   await say(4, "Now something worse. We switch off two of the five computers.", 2);
   for (const node of homes.slice(0, 2)) {
-    await click(page.getByRole("button", { name: `Take offline ${node}` }));
-    await page.getByRole("button", { name: `Bring back ${node}` }).waitFor();
-    await sleep(900);
+    await click(page.getByRole("button", { name: `Take offline ${node.toLowerCase()}` }));
+    await page.getByRole("button", { name: `Bring back ${node.toLowerCase()}` }).waitFor();
+    await page.evaluate(() => window.scrollTo({ top: 150 }));
+    await sleep(1800);
   }
-  await say(4, `${homes[0]} and ${homes[1]} are gone. Both of them had our picture.`, 3.5);
+  await say(4, `${homes[0]} and ${homes[1].toLowerCase()} are off. Both of them had our picture.`, 3.5);
   await go("Files");
   await click(page.getByRole("link", { name: "Our holiday" }));
   await page.getByRole("tab", { name: "Preview" }).waitFor();
@@ -228,10 +231,10 @@ async function develop(frames, captions, end) {
         c.fillText(text, x, y);
       };
       const card = (large, small) => {
-        c.fillStyle = "#b3c3cc";
+        c.fillStyle = "#0b161d";
         c.fillRect(0, 0, WIDTH, HEIGHT);
-        write(large, 90, 340, 58, 700);
-        write(small, 92, 405, 32, 400);
+        write(large, 90, 340, 58, 700, "#e5ecef");
+        write(small, 92, 405, 32, 400, "#a5b6bf");
       };
       const paint = (now) => {
         const t = now - OPENING;

@@ -65,7 +65,7 @@ export function MeasurementsPage() {
           <Heading title={headline(data)} />
           <p className="quiet">
             Measured {dateTime(data.measured_at)} on {data.machine.system} with {many(data.machine.processors, "processor")}.
-            All {data.nodes} nodes ran on that one computer, so these times leave out any real network.
+            All {data.nodes} computers ran on that one computer, so these times leave out any real network.
           </p>
         </div>
       </div>
@@ -100,8 +100,8 @@ function Survival({ policies, nodes }: { policies: Policy[]; nodes: number }) {
   const losses = Array.from({ length: nodes }, (_, index) => index + 1);
   return (
     <section>
-      <h2>Reading a 1 MB file while nodes are lost one by one</h2>
-      <Wide label="Reading while nodes are lost">
+      <h2>Reading a 1 MB file while computers are lost one by one</h2>
+      <Wide label="Reading while computers are lost">
         <table className="table survival">
           <thead>
             <tr>

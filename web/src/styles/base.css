@@ -19,10 +19,6 @@ body {
 }
 
 /* Also what shows beside the page where a scrollbar would be. */
-body:has(.shell) {
-  background: var(--board);
-}
-
 #root {
   isolation: isolate;
 }
@@ -150,4 +146,10 @@ pre {
     animation-delay: 0ms !important;
     transition-duration: 1ms !important;
   }
+}
+
+/* Beside the page and beyond its end, it is as dark as its frame. */
+html:has(.night),
+body:has(.night) {
+  background: var(--night);
 }

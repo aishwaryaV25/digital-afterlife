@@ -99,7 +99,7 @@ test("a vault cannot lower the number of signatures it needs", async () => {
   expect((await judge(vaultWith(nodes, nodes.slice(0, 3)), never)).verdict).toBe("first");
   forget();
   expect(await judge(vaultWith(nodes, nodes.slice(0, 2)), never)).toMatchObject({
-    reason: expect.stringContaining("Only 2 nodes signed this history, and 3"),
+    reason: expect.stringContaining("Only 2 computers signed this history, and 3"),
   });
 });
 
@@ -109,7 +109,7 @@ test("a vault cannot replace its witnesses with new ones of its own", async () =
   await judge(vaultWith(nodes), never);
   expect(await judge(vaultWith([...nodes, ...invented], [nodes[0]!, ...invented]), never)).toMatchObject({
     verdict: "bad",
-    reason: expect.stringContaining("Most of the nodes"),
+    reason: expect.stringContaining("Most of the computers"),
   });
   expect(recall()?.nodeKeys).toHaveLength(3);
 });

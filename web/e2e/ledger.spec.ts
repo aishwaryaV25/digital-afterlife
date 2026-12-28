@@ -15,8 +15,8 @@ test("the browser checks the ledger for itself", async ({ page }) => {
   await entry.locator("summary").click();
   await entry.getByRole("button", { name: /Prove it is in the history/ }).click();
   await expect(entry).toContainText("Part of the history");
-  await page.getByRole("button", { name: "Compare with the nodes" }).click();
-  await expect(page.getByText(/entries match what 5 nodes hold/)).toBeVisible();
+  await page.getByRole("button", { name: "Compare with the computers" }).click();
+  await expect(page.getByText(/entries match what 5 computers hold/)).toBeVisible();
 });
 
 test("it raises the alarm when the past is not what it remembers", async ({ page }) => {

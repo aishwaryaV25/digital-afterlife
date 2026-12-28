@@ -5,7 +5,7 @@ import { useState } from "react";
 
 import { get, type InclusionProof, type LedgerEvent, post, type Recheck, type SealedEvent } from "../api";
 import { describe } from "../lib/events";
-import { count, dateTime, list, many } from "../lib/format";
+import { computers, count, dateTime, many } from "../lib/format";
 import { verifyInclusion } from "../lib/proof";
 import { forget, type Judgement, judge, recall } from "../lib/trust";
 import { about, ledger, queries, trust, useMe } from "../live";
@@ -19,7 +19,7 @@ function headline(judgement: Judgement | undefined, size: number | undefined): s
   if (size === undefined) return "History";
   if (!judgement || judgement.verdict === "none") return many(size, "entry", "entries");
   const signed = many(judgement.checkpoint.size, "entry", "entries");
-  if (judgement.verdict === "first") return `${signed}, signed by ${judgement.signers.length} nodes`;
+  if (judgement.verdict === "first") return `${signed}, signed by ${judgement.signers.length} computers`;
   return `${signed}, and the past has not changed`;
 }
 
@@ -49,8 +49,8 @@ export function LedgerPage() {
         <div>
           <Heading title={headline(judged.data, data?.size)} />
           <p className="quiet">
-            Everything that happens to a file is written down here, and nobody can quietly change it later. The storage
-            nodes sign this history, and none of them will sign one that changes the past.
+            Everything that happens to a file is written down here, and nobody can quietly change it later. The
+            computers sign this history, and none of them will sign one that changes the past.
           </p>
         </div>
         {person.role === "admin" && <RecheckButton />}
@@ -100,7 +100,7 @@ function Verdict({ judgement, vaultKey }: { judgement: Judgement; vaultKey: stri
           <>
             <p>
               Ask whoever runs this vault, in person or by phone. It has an innocent explanation if the vault was
-              deliberately started over, or if most of its nodes were replaced since your last visit. Otherwise do not
+              deliberately started over, or if most of its computers were replaced since your last visit. Otherwise do not
               rely on what it shows.
             </p>
             <Button
@@ -131,7 +131,7 @@ function Verdict({ judgement, vaultKey }: { judgement: Judgement; vaultKey: stri
               : "This browser checked the signatures. This is the same state it remembers."}
         </p>
         <p className="quiet small">
-          Signed by the vault and {list(signers)}, up to entry {count(checkpoint.size - 1)}. The checking code comes from
+          Signed by the vault and {computers(signers)}, up to entry {count(checkpoint.size - 1)}. The checking code comes from
           this vault too, so for evidence that does not depend on it, export a file as one zip.
         </p>
         <details className="more small">
@@ -221,14 +221,14 @@ function Entry({ entry, judgement }: EntryProps) {
 async function checkEntry({ seq, leaf }: LedgerEvent | SealedEvent, judgement: Judgement): Promise<string> {
   if (judgement.verdict === "bad") throw new Error("This history does not check out, so belonging to it proves nothing.");
   if (judgement.verdict === "none" || seq >= judgement.checkpoint.size) {
-    throw new Error("The nodes have not signed this entry yet. Try again in a moment.");
+    throw new Error("The computers have not signed this entry yet. Try again in a moment.");
   }
   const { checkpoint, signers } = judgement;
   const { proof } = await get<InclusionProof>(`/ledger/${seq}/proof?size=${checkpoint.size}`);
   if (!verifyInclusion(leaf, seq, checkpoint.size, proof, checkpoint.root)) {
-    throw new Error("This entry is not part of the history the nodes signed.");
+    throw new Error("This entry is not part of the history the computers signed.");
   }
-  return `Part of the history. ${many(proof.length, "hash", "hashes")} lead from it to the state that ${signers.length} nodes signed.`;
+  return `Part of the history. ${many(proof.length, "hash", "hashes")} lead from it to the state that ${signers.length} computers signed.`;
 }
 
 function Detail({ entry, judgement }: EntryProps) {
@@ -270,7 +270,7 @@ function RecheckButton() {
     <div className="recheck">
       <Button busy={recheck.isPending} onClick={() => recheck.mutate()}>
         {!recheck.isPending && <ArrowsClockwiseIcon size={18} aria-hidden />}
-        Compare with the nodes
+        Compare with the computers
       </Button>
       <div aria-live="polite">{result && <RecheckResult result={result} />}</div>
     </div>
@@ -289,10 +289,10 @@ function RecheckResult({ result }: { result: Recheck }) {
         {!intact
           ? `The chain breaks at entry ${result.first_problem}.`
           : matches === false
-            ? "The nodes remember a different history."
+            ? "The computers remember a different history."
             : matches === null
-              ? "Too few nodes answered to be sure."
-              : `${entries === witnessed ? "All" : "The first"} ${many(witnessed, "entry", "entries")} match what ${agreeing.length} nodes hold.${entries > witnessed ? ` The newest ${entries - witnessed} are not signed yet.` : ""}`}{" "}
+              ? "Too few computers answered to be sure."
+              : `${entries === witnessed ? "All" : "The first"} ${many(witnessed, "entry", "entries")} match what ${agreeing.length} computers hold.${entries > witnessed ? ` The newest ${entries - witnessed} are not signed yet.` : ""}`}{" "}
         {others.map((node) => `${node.node}: ${node.verdict}.`).join(" ")}
       </span>
     </StateMark>

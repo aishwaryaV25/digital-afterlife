@@ -1,4 +1,4 @@
-import { ArrowCounterClockwiseIcon, DownloadSimpleIcon, HardDriveIcon, XCircleIcon } from "@phosphor-icons/react";
+import { ArrowCounterClockwiseIcon, DownloadSimpleIcon } from "@phosphor-icons/react";
 import { type ChangeEvent, useEffect, useMemo, useState } from "react";
 
 import { bytes as inBytes } from "../lib/format";
@@ -6,8 +6,10 @@ import { cut, ENOUGH, join, PIECES } from "../lib/pieces";
 import { fingerprint } from "../lib/proof";
 import { Button, Heading, Notice, StateMark } from "../ui/kit";
 import { Site, Start } from "../ui/Site";
+import { useScene } from "../ui/useScene";
 
 const MOST = 20 << 20;
+const LABELS = Array.from({ length: PIECES }, (_, index) => `${index + 1}`);
 
 interface Chosen {
   name: string;
@@ -102,31 +104,38 @@ function Trial({ chosen, lost, setLost }: TrialProps) {
     if (!next.delete(index)) next.add(index);
     setLost(next);
   }
+  const machines = useMemo(
+    () => ({ list: chosen.pieces.map((_, index) => ({ up: !lost.has(index), copy: false })), flying: null }),
+    [chosen, lost],
+  );
+  const { canvas, drawn } = useScene(machines, { labels: LABELS, onPick: toggle });
   return (
     <section className="trial" aria-label="Five computers">
-      <ol className="computers">
-        {chosen.pieces.map((piece, index) => {
-          const gone = lost.has(index);
-          const Icon = gone ? XCircleIcon : HardDriveIcon;
-          return (
-            <li key={index} className={gone ? "gone" : ""}>
-              <Icon size={40} aria-hidden />
-              <strong>Computer {index + 1}</strong>
-              <span className="small">{gone ? "Destroyed" : `Holds one piece, ${inBytes(piece.length)}`}</span>
-              <Button slim onClick={() => toggle(index)}>
-                {gone ? "Bring back" : "Destroy"}
-                <span className="hidden"> computer {index + 1}</span>
-              </Button>
-            </li>
-          );
-        })}
-      </ol>
+      <div className="stage night">
+        {drawn !== "no" && <canvas ref={canvas} className={drawn === "yes" ? "racks drawn" : "racks"} aria-hidden />}
+        <ol className="computers">
+          {chosen.pieces.map((piece, index) => {
+            const gone = lost.has(index);
+            return (
+              <li key={index}>
+                <button type="button" className={gone ? "gone" : ""} onClick={() => toggle(index)}>
+                  <strong>
+                    <span className="hidden">{gone ? "Bring back computer " : "Destroy computer "}</span>
+                    {index + 1}
+                  </strong>
+                  <span>{gone ? "Broken" : inBytes(piece.length)}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
       <div className="outcome">
         <div role="status">
-          <h2>{rebuilt ? (lost.size ? "Your file survived" : "Now destroy a computer") : "Your file is gone"}</h2>
+          <h2>{rebuilt ? (lost.size ? "Your file survived" : "Your file is spread over five computers. Destroy one") : "Your file is gone"}</h2>
           <p>
             {rebuilt
-              ? `${left} of ${PIECES} pieces are left, and any ${ENOUGH} are enough to rebuild all of it.`
+              ? `${lost.size ? `${left} of ${PIECES} pieces are left` : `Each computer holds one piece`}, and any ${ENOUGH} are enough to rebuild all of it.`
               : `Only ${left} of ${PIECES} pieces ${left === 1 ? "is" : "are"} left, and it takes ${ENOUGH}. This is why the real thing replaces a lost piece right away.`}
           </p>
         </div>

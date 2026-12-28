@@ -5,7 +5,7 @@ that held them have gone.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/vault-dark.png">
-  <img alt="The vault: six preserved files with their formats, sizes and how many copies are intact" src="docs/images/vault-light.png">
+  <img alt="Six files, each shown by what is in it: a picture, a page of a log, a waveform, a curve, and two fingerprints" src="docs/images/vault-light.png">
 </picture>
 
 It stores every file on several independent nodes, checks them, repairs what goes bad, and writes down everything that
@@ -39,12 +39,12 @@ To use Docker instead, copy `.env.example` to `.env`, fill in its two values, an
 1. **Open a file and damage a copy.** On *Lighthouse at dusk*, choose *Copies*, open the menu beside
    a copy and choose *Change one bit of this copy*. Press *Check every copy*. The damaged one stands out, and the vault
    repairs it from the others.
-2. **Take nodes offline.** On *Storage*, take two down. Every file still opens. Bring them back and watch them catch up.
+2. **Take nodes offline.** On *Computers*, take two down. Every file still opens. Bring them back and watch them catch up.
 3. **Bring software back to life.** On *Tide table program*, open *Environment* and press *Rebuild it*. The vault
    recreates its Python environment from what was archived, runs it, and compares the output with the record.
 4. **Check the history yourself.** On *History*, your browser verifies the signatures. Open any entry and press
    *Prove it is in the history*.
-5. **Find anything.** Press Ctrl+K or ⌘K and type. *Map* shows every copy of every file at a glance.
+5. **Find anything.** Press Ctrl+K or ⌘K and type. *What if* shows which files survive when computers break.
 6. **Take a file with you.** Under *Export*, choose *Everything, as one zip*, unpack it, and run
    `python verify.py`. It needs none of this software.
 
@@ -65,9 +65,9 @@ To use Docker instead, copy `.env.example` to `.env`, fill in its two values, an
 | **Lets people in** | A public home page. Visitors can ask for an account, and their key works once an admin approves |
 | **Stays private** | Private by default, shared person by person. Withdrawing deletes content everywhere and keeps the fact |
 
-![The home page, where visitors can damage five copies of a text and watch them being repaired](docs/images/home-light.png)
+![The home page, where visitors knock over computers in 3D and watch a new copy fly to another one](docs/images/home-light.png)
 
-![The map: every file against every node, with the sentence "Every file survives losing any 2 nodes"](docs/images/map-light.png)
+![The page What if: three computers have fallen over, and one file could not be read](docs/images/map-light.png)
 
 ## How it fits together
 
