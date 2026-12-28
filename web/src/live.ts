@@ -37,7 +37,7 @@ export const queries = new QueryClient({
 
 export const about = queryOptions({
   queryKey: ["about"],
-  queryFn: () => get<{ name: string; version: string; demo: boolean; demo_read_only: boolean; account_requests: boolean }>("/about"),
+  queryFn: () => get<{ name: string; version: string; demo: boolean; demo_read_only: boolean; account_requests: boolean; notice: string }>("/about"),
   staleTime: Number.POSITIVE_INFINITY,
 });
 

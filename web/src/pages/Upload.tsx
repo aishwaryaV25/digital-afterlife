@@ -1,12 +1,13 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { FileArrowUpIcon, FileIcon } from "@phosphor-icons/react";
+import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { type DragEvent, type SyntheticEvent, useRef, useState } from "react";
 
 import { type Asset, newAttempt, type Policy, upload } from "../api";
 import { bytes, many } from "../lib/format";
 import { fingerprint } from "../lib/proof";
-import { refresh, useMe } from "../live";
+import { about, refresh, useMe } from "../live";
 import { Button, Notice } from "../ui/kit";
 import { tell } from "../ui/toast";
 import { enqueue, holding } from "../uploads";
@@ -70,6 +71,7 @@ function objection(files: File[], limit: number): string | null {
 
 function Form({ asset, dropped, busy, setBusy, done }: FormProps) {
   const person = useMe();
+  const { data: vault } = useQuery(about);
   const navigate = useNavigate();
   const picker = useRef<HTMLInputElement>(null);
   const [attempt, setAttempt] = useState(newAttempt);
@@ -225,6 +227,7 @@ function Form({ asset, dropped, busy, setBusy, done }: FormProps) {
         )}
       </fieldset>
 
+      {vault?.notice && <Notice tone="warn">{vault.notice}</Notice>}
       {stage && <Progress stage={stage} />}
       {known && (
         <Notice tone="warn">

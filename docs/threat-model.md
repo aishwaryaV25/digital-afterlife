@@ -81,6 +81,8 @@ What the system defends against, what it does not, and where each defence is tes
 - **Lost cards.** If fewer are left than it takes, a locked file stays locked for ever. Nothing here can open it.
 - **A website that was tampered with while a file is being locked.** The page that locks it comes from the vault. For the
   greatest secrets, make the file and the cards with other programs that follow the same standards, offline.
+- **The loss of the database of `afterlife site`.** There the nodes and the catalogue are in the same place, so the promises
+  about lost nodes and a lost database do not hold. The site says so to everyone who asks for an account.
 - **A stolen node secret.** It opens everything on that node to anyone who can reach it. In the Docker setup all five
   share one secret and rely on their separate networks. On separate machines, give each its own.
 - **An operator who controls the vault and a node.** Together they can show different histories to different people.

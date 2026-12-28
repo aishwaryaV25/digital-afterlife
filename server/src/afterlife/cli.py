@@ -6,6 +6,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import sys
 import tempfile
 import threading
@@ -24,13 +25,13 @@ from pydantic import ValidationError
 
 from . import __version__
 from .core import canonical
-from .core.checkpoint import Signer
+from .core.checkpoint import SIGNATURE, Signer
 from .environments.capture import capture
 from .environments.rebuild import rebuild as run_rebuild
 from .only_one import AlreadyRunning
 from .vault import verify_capsule
 from .vault.app import Topics, create_app
-from .vault.config import Settings
+from .vault.config import PolicyOption, Settings
 from .vault.db import FILLING, Unavailable
 from .vault.kit import CannotRecover, KitTooLarge, key_from
 from .vault.nodes import Nodes
@@ -168,19 +169,21 @@ def init(name: Annotated[str, typer.Argument(help="Name of the first admin")]) -
     if not settings.key_path.exists():
         refuse_used_nodes(settings)
     with open_vault() as vault:
-        if vault.people.everyone():
-            raise fail("This vault already has people. Use new-key if someone lost theirs.")
-        # Nodes have to be known before they can be given anything to keep.
-        vault.monitor.poll_nodes()
-        try:
-            person, key = vault.people.add(name, "admin")
-        except BadName as error:
-            raise fail(str(error)) from error
-        typer.echo(f"Access key for {name}, shown only now:\n\n  {key}\n")
-        typer.echo(
-            f"Public key others can use to check this vault's work:\n\n  {vault.ledger.signer.verifier}\n"
-        )
-        make_recovery_key(vault, person.id)
+        make_recovery_key(vault, add_first_admin(vault, name))
+
+
+def add_first_admin(vault: Vault, name: str) -> str:
+    if vault.people.everyone():
+        raise fail("This vault already has people. Use new-key if someone lost theirs.")
+    # Nodes have to be known before they can be given anything to keep.
+    vault.monitor.poll_nodes()
+    try:
+        person, key = vault.people.add(name, "admin")
+    except BadName as error:
+        raise fail(str(error)) from error
+    typer.echo(f"Access key for {name}, shown only now:\n\n  {key}\n")
+    typer.echo(f"Public key others can use to check this vault's work:\n\n  {vault.ledger.signer.verifier}\n")
+    return person.id
 
 
 def make_recovery_key(vault: Vault, actor: str) -> None:
@@ -296,6 +299,94 @@ def demo(
         raise fail(f"Stop the other demo first: {error}.") from error
     finally:
         cluster.close()
+
+
+SITE_KEY = "AFTERLIFE_SITE_KEY"
+SITE_NOTICE = (
+    "This is a small, free site. Everything is kept in one database, which protects against a damaged copy "
+    "but not against losing the database itself. Whoever runs the site could read what is kept here. Do not "
+    "put the only copy of anything here. The site sleeps when nobody visits, so passing files on after a "
+    "silence can take much longer than you choose."
+)
+
+
+@app.command()
+def site_key() -> None:
+    """Make a signing key for `afterlife site` and print it. Keep it as a secret of the hosting service."""
+    with tempfile.TemporaryDirectory(prefix="afterlife-") as folder:
+        path = Path(folder) / "key.pem"
+        Signer.load_or_create(path, "vault.afterlife.local", SIGNATURE)
+        typer.echo(path.read_text(encoding="ascii"), nl=False)
+
+
+@app.command()
+def site(
+    port: Annotated[int, typer.Option(help="Port for the site")] = 8400,
+    data: Annotated[Path | None, typer.Option(help="For things that may be lost at any time")] = None,
+    first_admin: Annotated[
+        str | None, typer.Option(help="Only add the first admin, show their key once, then exit")
+    ] = None,
+    room: Annotated[int, typer.Option(help="How many MB the database may hold", min=50)] = 900,
+) -> None:
+    """Run a site with real accounts where there is no lasting disk, such as on Vercel.
+
+    Everything is in one PostgreSQL database, also what the five storage nodes keep, so several of these can
+    run at once and be stopped at any time. It takes AFTERLIFE_DATABASE_URL, or DATABASE_URL_UNPOOLED as Neon
+    calls it, and the signing key in AFTERLIFE_SITE_KEY. A pooled address does not work, because vaults that
+    share a database hold locks in it.
+    """
+    from .local import CannotStart, Cluster
+
+    address = os.environ.get("AFTERLIFE_DATABASE_URL") or os.environ.get("DATABASE_URL_UNPOOLED", "")
+    pem = os.environ.get(SITE_KEY, "").replace("\\n", "\n")
+    if not address or not pem:
+        raise fail(f"Set {SITE_KEY}, and AFTERLIFE_DATABASE_URL or DATABASE_URL_UNPOOLED.")
+    # Everyone but SQLAlchemy leaves the name of the driver out.
+    address = re.sub(r"^postgres(ql)?://", "postgresql+psycopg://", address)
+    if not address.startswith("postgresql+psycopg://"):
+        raise fail("This needs a PostgreSQL database.")
+    with tempfile.TemporaryDirectory(prefix="afterlife-", ignore_cleanup_errors=True) as made:
+        folder = data or Path(made)
+        folder.mkdir(parents=True, exist_ok=True)
+        key_file = folder / "key.pem"
+        key_file.touch(mode=0o600)
+        key_file.write_text(pem.strip() + "\n", encoding="ascii", newline="\n")
+        try:
+            cluster = Cluster(folder / "nodes", together=True, database=address, room=room << 20)
+        except CannotStart as error:
+            raise fail(str(error)) from error
+        try:
+            settings = Settings(
+                data=folder / "vault",
+                database_url=address,
+                shared=True,
+                key_file=key_file,
+                nodes=cluster.addresses,
+                policies=[
+                    PolicyOption(id="coded-3-5", label="Coded, any 3 of 5", k=3, n=5),
+                    PolicyOption(id="copies-3", label="Three copies", k=1, n=3),
+                ],
+                account_requests=True,
+                notice=SITE_NOTICE,
+                # Vercel takes no request above 4.5 MB.
+                max_upload=4 << 20,
+                tick_seconds=60,
+                audit_every_seconds=6 * 3600,
+                web_root=os.environ.get("AFTERLIFE_WEB_ROOT", REPOSITORY / "web" / "dist"),
+            )
+            if first_admin:
+                with _opened(settings, None, alone=False) as vault:
+                    add_first_admin(vault, first_admin)
+                # A recovery brings a vault back from its nodes. Here they would be lost together with it.
+                typer.echo(
+                    "Only backups of the database help if it is lost. There is no recovery key for that."
+                )
+                return
+            serve_app(settings, "0.0.0.0", port)  # noqa: S104
+        except (AlreadyRunning, Unavailable) as error:
+            raise fail(f"This cannot work: {error}.") from error
+        finally:
+            cluster.close()
 
 
 @app.command()

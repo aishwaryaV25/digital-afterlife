@@ -451,6 +451,7 @@ def create_app(vault: Vault, topics: Topics) -> FastAPI:
             "demo": settings.demo,
             "demo_read_only": settings.demo_read_only,
             "account_requests": settings.account_requests,
+            "notice": settings.notice,
         }
 
     @api.post("/session", dependencies=[Depends(same_site)])

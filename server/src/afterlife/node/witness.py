@@ -94,20 +94,44 @@ class Witness:
         retry_sharing(lambda: temporary.replace(path))
         fsync_directory(path.parent)
 
+    def refresh(self) -> None:
+        """Look again at what is kept. Nobody else writes to this folder, so there is nothing to do."""
+
+    def _pinned(self) -> str | None:
+        """The vault key this node saw first."""
+        if not self._vault_key_path.exists():
+            return None
+        return self._vault_key_path.read_text(encoding="utf-8").strip()
+
+    def _pin(self, vault_key: str) -> None:
+        self._replace(self._vault_key_path, vault_key.encode())
+
+    def _keep(self, fresh: list[bytes]) -> None:
+        """Put new entries on disk, or all of them if what is there is damaged."""
+        if self.damaged:
+            self._replace(self._entries_path, _lines([*self._entries, *fresh]))
+        elif fresh:
+            with self._entries_path.open("ab") as stream:
+                stream.write(_lines(fresh))
+                stream.flush()
+                os.fsync(stream.fileno())
+
+    def _sign_off(self, checkpoint: Checkpoint) -> None:
+        self._replace(self._checkpoint_path, checkpoint.text().encode())
+
     def _check_vault(self, checkpoint: Checkpoint, vault_key: str) -> None:
         """Trust the first vault key seen and no other after it."""
-        if self._vault_key_path.exists():
-            pinned = self._vault_key_path.read_text(encoding="utf-8").strip()
-            if pinned != vault_key:
-                raise Refused("a different vault key was pinned when this node first joined")
+        pinned = self._pinned()
+        if pinned is not None and pinned != vault_key:
+            raise Refused("a different vault key was pinned when this node first joined")
         if not Verifier.parse(vault_key).verify(checkpoint):
             raise Refused("the vault's signature on this checkpoint is not valid")
         if self.checkpoint and checkpoint.origin != self.checkpoint.origin:
             raise Refused("this checkpoint belongs to a different ledger")
-        if not self._vault_key_path.exists():
+        if pinned is None:
             if self.checkpoint and not Verifier.parse(vault_key).verify(self.checkpoint):
                 raise Refused("a different vault signed the history this node already holds")
-            self._replace(self._vault_key_path, vault_key.encode())
+            self._pin(vault_key)
 
     def _root_at(self, size: int) -> bytes:
         return Frontier(leaf_hash(entry) for entry in self._entries[:size]).root()
@@ -150,16 +174,10 @@ class Witness:
                 self._entries, self._frontier = [*self._entries, *fresh], frontier
                 return None
 
-            if self.damaged:
-                self._replace(self._entries_path, _lines([*self._entries, *fresh]))
-            elif fresh:
-                with self._entries_path.open("ab") as stream:
-                    stream.write(_lines(fresh))
-                    stream.flush()
-                    os.fsync(stream.fileno())
+            self._keep(fresh)
             cosignature = self.signer.cosign(checkpoint, int(time.time()))
             self.checkpoint = checkpoint.with_signatures(cosignature)
-            self._replace(self._checkpoint_path, self.checkpoint.text().encode())
+            self._sign_off(self.checkpoint)
             self._entries = [*self._entries, *fresh]
             self._frontier, self.damaged = frontier, False
             return cosignature

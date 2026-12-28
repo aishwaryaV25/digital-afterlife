@@ -19,6 +19,7 @@ import itertools
 import math
 import os
 import re
+import shutil
 import threading
 import time
 import uuid
@@ -32,7 +33,7 @@ Kind = Literal["blobs", "manifests", "kits"]
 KINDS: tuple[Kind, ...] = ("blobs", "manifests", "kits")
 CHUNK = 1 << 20
 T = TypeVar("T")
-_DIGEST = re.compile(r"[0-9a-f]{64}")
+DIGEST = re.compile(r"[0-9a-f]{64}")
 
 
 class DigestMismatch(ValueError):
@@ -41,6 +42,10 @@ class DigestMismatch(ValueError):
 
 class Overtaken(Exception):
     """A request that arrived later has already been carried out, so this one no longer counts."""
+
+
+class NoRoom(Exception):
+    """The place where this node keeps files is full."""
 
 
 class Changed(Exception):
@@ -193,12 +198,31 @@ class BlobStore:
         self.count, self.bytes = len(sizes), sum(sizes)
 
     def path(self, kind: Kind, digest: str) -> Path:
-        if kind not in KINDS or not _DIGEST.fullmatch(digest):
+        if kind not in KINDS or not DIGEST.fullmatch(digest):
             raise ValueError("not a SHA-256 digest")
         return self.root / kind / digest[:2] / digest
 
+    def check(self, kind: Kind, digest: str) -> None:
+        """Raises ValueError for what cannot be stored here, before anything is done with it."""
+        self.path(kind, digest)
+
+    def names(self, kind: Kind) -> list[str]:
+        return sorted(path.name for path in self.paths(kind))
+
+    def fetch(self, kind: Kind, digest: str) -> tuple[Path, str] | None:
+        """Where the file is, and its tag."""
+        path = self.path(kind, digest)
+        if not path.is_file():
+            return None
+        # Read before the file is. A tag that is too old is refused later, and one that is too new is not.
+        return path, self.tag(kind, digest)
+
+    def usage(self) -> dict[str, int]:
+        disk = shutil.disk_usage(self.root)
+        return {"blobs": self.count, "bytes": self.bytes, "disk_free": disk.free, "disk_total": disk.total}
+
     def paths(self, kind: Kind) -> Iterator[Path]:
-        return (path for path in (self.root / kind).glob("??/*") if _DIGEST.fullmatch(path.name))
+        return (path for path in (self.root / kind).glob("??/*") if DIGEST.fullmatch(path.name))
 
     def receive(self, kind: Kind, digest: str, turn: int) -> Incoming:
         self.path(kind, digest)

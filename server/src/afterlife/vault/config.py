@@ -107,6 +107,9 @@ class Settings(BaseSettings):
     account_requests: bool = Field(
         default=False, description="Whether visitors may ask for an account, which an admin then approves"
     )
+    notice: str = Field(
+        default="", max_length=600, description="What everyone should know before they keep anything here"
+    )
     demo: bool = False
     demo_read_only: bool = Field(
         default=False, description="Whether visitors of a demo may only look, as they should on the internet"

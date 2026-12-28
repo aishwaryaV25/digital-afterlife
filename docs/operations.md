@@ -63,6 +63,37 @@ browsers send the sign-in cookie nowhere else.
 
 For an archive that keeps things, use [Docker Compose with HTTPS](#open-it-to-others) on a server with a disk.
 
+### Put a site with accounts online
+
+The same image can also run with real accounts on a service that has no lasting disk. Everything is then in one
+PostgreSQL database: the catalogue, the accounts, and what the five storage nodes keep. Any copy of the container can be
+paused or stopped at any time. This is how to do it on Vercel with a free database from [Neon](https://neon.com):
+
+```sh
+vercel install neon                            # adds DATABASE_URL_UNPOOLED, among others
+afterlife site-key | vercel env add AFTERLIFE_SITE_KEY production --no-sensitive
+vercel env run -e production -- afterlife site --first-admin "Your name"
+vercel deploy --prod
+```
+
+`AFTERLIFE_SITE_KEY` is the switch. Without it the container is the read-only demonstration. The third command shows the
+first admin's access key once. Run it in a terminal of your own, because whoever has that key can do everything.
+`--no-sensitive` lets that command read the signing key back. People then ask for an account on the site, and an admin
+approves them on the *People* page.
+
+Know what this is not:
+
+- **The nodes are not independent.** All of them are in one database. A copy that goes bad is found and repaired, but if the
+  database is lost, everything is. There is no recovery key for that, so make backups with `pg_dump` and keep them elsewhere,
+  together with `AFTERLIFE_SITE_KEY`.
+- **It is small.** A file can have 4 MB, because Vercel accepts no larger request. By default a file is cut into pieces that
+  need 1.7 times its size. New files are refused once the database holds 900 MB, which `--room` changes.
+- **It is only looked after while it runs.** Between visits the container is paused, and so are the checks and repairs.
+- **"Pass on" is slow there.** Time in which the site is paused counts for ten minutes at most, so that nobody is taken for
+  gone because of it. On a site with few visitors, ninety days of silence can take years.
+- **It takes a direct address of the database.** One that goes through a pooler does not keep the locks that vaults need.
+- **You are responsible for what people keep there**, and could read it.
+
 ## Docker Compose
 
 ```sh

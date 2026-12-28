@@ -49,6 +49,8 @@ class Vault:
         try:
             self.db.claim(alone=alone)
             self.db.migrate()
+            # The database drops a connection that was silent for too long, and that can have taken a while.
+            self.db.renew_claim()
             if settings.shared:
                 self.members = Shared(self.db, settings.instance, settings.silent_after_seconds)
                 signer = self._agree_on_a_key(signer)
