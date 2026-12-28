@@ -379,6 +379,8 @@ test.describe("a visitor", () => {
     ["the home page", "/welcome", ".story"],
     ["asking for an account", "/join", "#join-name"],
     ["signing in", "/sign-in", ".demo-door"],
+    ["who can do what", "/roles", ".table"],
+    ["a password link that is not complete", "/new-password", "h1"],
     ["trying it", "/try", ".file-button"],
     ["keeping a file", "/keep", "#save-title"],
     ["checking a folder", "/check", "#check-know"],
@@ -437,7 +439,8 @@ test("a visitor asks for an account, an admin approves, and the key starts to wo
   }
   async function signIn(key: string) {
     await visitor.goto("/sign-in");
-    await visitor.getByLabel("Access key").fill(key);
+    await visitor.getByRole("button", { name: "Use an access key" }).click();
+    await visitor.getByLabel("Access key", { exact: true }).fill(key);
     await visitor.getByRole("button", { name: "Sign in" }).click();
   }
 

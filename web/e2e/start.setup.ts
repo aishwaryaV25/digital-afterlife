@@ -4,7 +4,8 @@ import { expect, test } from "./help";
 test("the front door", async ({ page }) => {
   await page.goto("/ledger");
   await expect(page).toHaveURL(/sign-in\?next=%2Fledger/);
-  await page.getByLabel("Access key").fill("dap_not-a-key");
+  await page.getByRole("button", { name: "Use an access key" }).click();
+  await page.getByLabel("Access key", { exact: true }).fill("dap_not-a-key");
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("alert")).toContainText("not recognised");
 

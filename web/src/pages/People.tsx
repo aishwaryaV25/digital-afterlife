@@ -1,21 +1,17 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { PlusIcon } from "@phosphor-icons/react";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { type SyntheticEvent, useState } from "react";
 
-import { patch, type Person, post, type Recorded, type Role } from "../api";
+import { patch, type Person, post, type Recorded } from "../api";
 import { date, many } from "../lib/format";
 import { people, queries, useMe } from "../live";
 import { Bones, Button, Confirm, Failure, Heading, Notice, StateMark, Wide } from "../ui/kit";
+import { ROLES } from "../ui/roles";
 import { SecretDialog } from "../ui/SecretDialog";
 import { complain, tellChange } from "../ui/toast";
 import { Requests } from "./people/Requests";
-
-const ROLES: { id: Role; name: string; can: string }[] = [
-  { id: "archivist", name: "Archivist", can: "Preserves files, manages their own, and shares them." },
-  { id: "reader", name: "Reader", can: "Sees and downloads only what is shared with them." },
-  { id: "admin", name: "Admin", can: "Sees everything, runs checks and drills, and manages people." },
-];
 
 const reload = () => queries.invalidateQueries({ queryKey: people.queryKey });
 
@@ -40,6 +36,15 @@ export function PeoplePage() {
     },
     onError: complain,
   });
+  const [link, setLink] = useState<{ name: string; address: string } | null>(null);
+  const invite = useMutation({
+    // Not in what this returns either, for the same reason.
+    mutationFn: async (person: Person) => {
+      const { token } = await post<{ token: string }>(`/people/${person.id}/link`);
+      setLink({ name: person.name, address: `${location.origin}/new-password#${token}` });
+    },
+    onError: complain,
+  });
   const change = useMutation({
     mutationFn: (person: Person) => patch<Recorded>(`/people/${person.id}`, { active: !person.active }),
     onSuccess: (done, person) => {
@@ -56,8 +61,9 @@ export function PeoplePage() {
         <div>
           <Heading title={data ? `${many(active, "person", "people")} can sign in` : "People"} />
           <p className="quiet">
-            Everyone signs in with a key of their own. The vault stores only its fingerprint, so a lost key cannot be
-            looked up, only replaced.
+            Everyone has a key of their own, and can choose an email address and a password as well. The vault stores
+            neither, only what it needs to recognise them. So nothing that is lost can be looked up, only replaced.{" "}
+            <Link to="/roles">Who can do what</Link>
           </p>
         </div>
         <Button look="primary" onClick={() => setAdding(true)}>
@@ -92,6 +98,7 @@ export function PeoplePage() {
                       {person.name}
                       {person.id === myself.id && <span className="quiet"> (you)</span>}
                     </span>
+                    {person.email && <span className="quiet small person-email">{person.email}</span>}
                   </th>
                   <td data-label="Role">
                     <span>{ROLES.find((role) => role.id === person.role)?.name}</span>
@@ -108,6 +115,15 @@ export function PeoplePage() {
                   </td>
                   <td>
                     <div className="actions">
+                      {person.active && (
+                        <Button
+                          slim
+                          busy={invite.isPending && invite.variables.id === person.id}
+                          onClick={() => invite.mutate(person)}
+                        >
+                          Password link<span className="hidden"> for {person.name}</span>
+                        </Button>
+                      )}
                       <Button slim onClick={() => setReplacing(person)}>
                         Replace key<span className="hidden"> of {person.name}</span>
                       </Button>
@@ -140,6 +156,16 @@ export function PeoplePage() {
         onClose={() => setIssued(null)}
       >
         Pass it on somewhere private. It is shown only now, and anyone who has it can sign in as {issued?.name}.
+        With it they can also choose an email address and a password, under “Your account”.
+      </SecretDialog>
+      <SecretDialog
+        secret={link?.address ?? null}
+        label="Password link"
+        title={`A link for ${link?.name}`}
+        onClose={() => setLink(null)}
+      >
+        Whoever opens it can choose a new password for {link?.name}, so send it somewhere private. It works once, for 24
+        hours. Until then nothing changes for them.
       </SecretDialog>
       <Confirm
         open={replacing !== null}
@@ -152,7 +178,8 @@ export function PeoplePage() {
         <p>
           {replacing?.id === myself.id
             ? "Your old key stops working at once, and you are signed out everywhere, here too. Copy the new one before closing it."
-            : "The old key stops working at once, and they are signed out everywhere."}
+            : "The old key stops working at once, and they are signed out everywhere."}{" "}
+          {replacing?.email && "The password goes on working. To change that as well, use a password link."}
         </p>
       </Confirm>
     </div>

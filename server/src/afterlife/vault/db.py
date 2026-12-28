@@ -83,6 +83,40 @@ class AccountRequest(Base):
     note: Mapped[str] = mapped_column(String(500), default="")
     key_sha256: Mapped[str] = mapped_column(Digest, unique=True)
     created_at: Mapped[str] = mapped_column(Time, default=now, index=True)
+    # What they want to sign in with. Not everyone gives an address.
+    email: Mapped[str | None] = mapped_column(String(254))
+    password: Mapped[str | None] = mapped_column(String(200))
+
+
+class Login(Base):
+    """An email address and a password, for those who chose one. The password is only here as a slow hash."""
+
+    __tablename__ = "logins"
+
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    email: Mapped[str] = mapped_column(String(254), unique=True)
+    password: Mapped[str] = mapped_column(String(200))
+    changed_at: Mapped[str] = mapped_column(Time, default=now)
+
+
+class SignInLink(Base):
+    """Lets one person choose a password, once."""
+
+    __tablename__ = "sign_in_links"
+
+    token_sha256: Mapped[str] = mapped_column(Digest, primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    expires_at: Mapped[str] = mapped_column(Time)
+
+
+class SignInTry(Base):
+    """A password that was tried. Holds the hash of the address, which may be a stranger's."""
+
+    __tablename__ = "sign_in_tries"
+
+    id: Mapped[str] = mapped_column(Id, primary_key=True, default=new_id)
+    bucket: Mapped[str] = mapped_column(Digest, index=True)
+    at: Mapped[str] = mapped_column(Time, default=now, index=True)
 
 
 class LoginSession(Base):

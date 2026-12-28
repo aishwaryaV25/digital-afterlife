@@ -15,7 +15,7 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import ColumnElement, delete, select
 from sqlalchemy.orm import Session
 
-from .db import Database, LoginSession, User, now, stamp
+from .db import Database, LoginSession, SignInLink, User, now, stamp
 from .ledger import Ledger
 
 ROLES = ("admin", "archivist", "reader")
@@ -48,6 +48,12 @@ def no_key() -> str:
 
 def has_key(stored: str) -> bool:
     return not stored.startswith("none-")
+
+
+def _shut_out(session: Session, user_id: str) -> None:
+    """End what is open for this person, and what could still be opened with a link."""
+    session.execute(delete(LoginSession).where(LoginSession.user_id == user_id))
+    session.execute(delete(SignInLink).where(SignInLink.user_id == user_id))
 
 
 class People:
@@ -92,7 +98,7 @@ class People:
             if user is None:
                 return None
             user.key_sha256 = fingerprint(key)
-            session.execute(delete(LoginSession).where(LoginSession.user_id == user_id))
+            _shut_out(session, user_id)
             self._ledger.append(session, "person.key_replaced", actor=actor, person=user_id)
         self._changed()
         return key
@@ -104,7 +110,7 @@ class People:
                 return False
             if user.active != active:
                 user.active = active
-                session.execute(delete(LoginSession).where(LoginSession.user_id == user_id))
+                _shut_out(session, user_id)
                 kind = "person.restored" if active else "person.suspended"
                 self._ledger.append(session, kind, actor=actor, person=user_id)
         self._changed()
@@ -128,13 +134,14 @@ class People:
 
         Checked and opened in one transaction, so a key replaced meanwhile cannot leave a session behind.
         """
-        return self._open_session(User.key_sha256 == fingerprint(key))
+        return self.open_session(User.key_sha256 == fingerprint(key))
 
     def sign_in_as(self, name: str) -> tuple[User, str] | None:
         """Open a session without a key. Only for the demonstration account."""
-        return self._open_session(User.name == name)
+        return self.open_session(User.name == name)
 
-    def _open_session(self, who: ColumnElement[bool]) -> tuple[User, str] | None:
+    def open_session(self, who: ColumnElement[bool]) -> tuple[User, str] | None:
+        """For the one active person this describes. Whoever calls this has checked that it is them."""
         token = secrets.token_urlsafe(32)
         with self._db.write() as session:
             user = session.scalar(select(User).where(who, User.active))

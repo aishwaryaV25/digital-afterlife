@@ -2,7 +2,8 @@
 
 The console uses nothing else. A machine-readable description is at `/api/openapi.json` on a running vault.
 
-Sign in by sending an access key with each request. Browsers swap theirs for a cookie that scripts cannot read.
+Sign in by sending an access key with each request. Browsers swap theirs, or an email address and a
+password, for a cookie that scripts cannot read. Programs should use a key.
 
 ```sh
 export VAULT=http://localhost:8400
@@ -65,13 +66,19 @@ Only for admins, except where it says otherwise.
 | | |
 | --- | --- |
 | `GET /api/me` | Who you are (everyone) |
-| `GET /api/people` | Everyone. Archivists get names only. `locked_out` means that a recovery left this person without an access key |
+| `GET /api/me/login` | The email address you sign in with, or null (everyone) |
+| `PUT /api/me/login` | Set your `email` and `password` (everyone). The `proof` is the password or access key you have now. Ends your other sessions |
+| `POST /api/me/login/remove` | Delete both (everyone). Takes your access key as `key`, the only way in afterwards |
+| `POST /api/session/password` | Sign a browser in with `email` and `password` (anyone). 429 after ten wrong tries for that address in 15 minutes |
+| `POST /api/session/link` | Choose an `email` and a `password` with the `token` of a link from an admin (anyone who has it). `/api/session/link/look` says whose it is |
+| `GET /api/people` | Everyone. Archivists get names only. `locked_out` means that a recovery left this person without any way in |
 | `POST /api/people` | Add a person. Their access key is in the answer, and nowhere else |
 | `PATCH /api/people/{id}` | `{"active": false}` suspends, `true` lets back in |
-| `POST /api/people/{id}/key` | Give them a new access key |
-| `POST /api/requests` | Ask for an account with a `name` and a `note` (anyone, if the vault allows it). Returns a `key` that opens nothing yet, and a `code` to tell the request by |
+| `POST /api/people/{id}/key` | Give them a new access key. A password they chose goes on working |
+| `POST /api/people/{id}/link` | A `token` that lets them choose a new password once, within 24 hours. The page for it is `/new-password#TOKEN` |
+| `POST /api/requests` | Ask for an account with a `name`, a `note`, and if they like an `email` and a `password` (anyone, if the vault allows it). Returns a `key` that opens nothing yet, and a `code` to tell the request by |
 | `GET /api/requests` | Who is waiting for an answer, each with their `code`. Anyone can give any name, so check the code with them |
-| `POST /api/requests/{id}/approve` | Make the account, with a `role` and, if needed, another `name`. The key starts to work |
+| `POST /api/requests/{id}/approve` | Make the account, with a `role` and, if needed, another `name`. The key and the password start to work |
 | `DELETE /api/requests/{id}` | Decline, and delete what they wrote |
 
 ## Software

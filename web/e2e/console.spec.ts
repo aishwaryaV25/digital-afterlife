@@ -124,7 +124,8 @@ test("uploads do not outlive the person who began them", async ({ page, browser,
   await desk.getByRole("button", { name: /Demo curator/ }).click();
   await desk.getByRole("menuitem", { name: "Sign out" }).click();
   await desk.unroute("**/api/assets");
-  await desk.getByLabel("Access key").fill(key);
+  await desk.getByRole("button", { name: "Use an access key" }).click();
+  await desk.getByLabel("Access key", { exact: true }).fill(key);
   await desk.getByRole("button", { name: "Sign in" }).click();
   await expect(desk.getByRole("button", { name: /Next at this desk/ })).toBeVisible();
   await expect(desk.getByText("private-")).toHaveCount(0);

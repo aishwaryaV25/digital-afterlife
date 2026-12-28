@@ -31,6 +31,9 @@ export function Site({ children }: { children: ReactNode }) {
           <Link to="/keep" className="site-section">
             Keep a file
           </Link>
+          <Link to="/roles" className="site-section">
+            Accounts
+          </Link>
           <Door />
         </nav>
       </header>

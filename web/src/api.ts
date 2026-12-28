@@ -280,6 +280,8 @@ export interface Person {
   id: string;
   name: string;
   role?: Role;
+  /** What they sign in with, if they chose a password. */
+  email?: string | null;
   active?: boolean;
   created_at?: string;
   /** After a recovery, for someone whose key was replaced shortly before. */
@@ -296,6 +298,8 @@ export interface AccountRequest {
   id: string;
   name: string;
   note: string;
+  /** What they want to sign in with, if they gave one. Nobody has checked that it is theirs. */
+  email: string | null;
   /** What the visitor was shown, to tell two with the same name apart. */
   code: string;
   created_at: string;
@@ -352,7 +356,7 @@ export async function getBytes(path: string): Promise<Uint8Array<ArrayBuffer>> {
 /** With a person, the vault refuses if somebody else has signed in next to this tab. */
 export const get = <T>(path: string, person?: string) => call<T>("GET", path, undefined, person);
 export const post = <T = void>(path: string, body?: unknown) => call<T>("POST", path, body);
-export const put = (path: string) => call<void>("PUT", path);
+export const put = <T = void>(path: string, body?: unknown) => call<T>("PUT", path, body);
 export const patch = <T = void>(path: string, body: unknown) => call<T>("PATCH", path, body);
 export const remove = <T = void>(path: string) => call<T>("DELETE", path);
 

@@ -61,6 +61,11 @@ export const vaults = queryOptions({
 export const placement = queryOptions({ queryKey: ["placement"], queryFn: () => get<Placement>("/placement") });
 export const recovery = queryOptions({ queryKey: ["recovery"], queryFn: () => get<Recovery>("/recovery") });
 export const people = queryOptions({ queryKey: ["people"], queryFn: () => get<Person[]>("/people") });
+/** The address someone signs in with, or null if they only use their key. */
+export const myLogin = queryOptions({
+  queryKey: ["login"],
+  queryFn: () => get<{ email: string | null; changed_at: string | null }>("/me/login"),
+});
 export const requests = queryOptions({ queryKey: ["requests"], queryFn: () => get<AccountRequest[]>("/requests") });
 export const trust = queryOptions({ queryKey: ["ledger", "trust"], queryFn: () => get<Trust>("/ledger/checkpoint") });
 export const measurements = queryOptions({
@@ -120,7 +125,7 @@ export function useMe(): Me {
 const ABOUT_ASSETS = ["assets", "asset", "history", "overview", "ledger", "placement"];
 const STALE: Record<string, string[]> = {
   hello: [...ABOUT_ASSETS, "nodes", "rebuilds", "recovery", "people", "requests", "vaults"],
-  people: ["people"],
+  people: ["people", "login"],
   requests: ["requests"],
   rebuilds: ["rebuilds", "history", "ledger"],
   assets: ABOUT_ASSETS,

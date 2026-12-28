@@ -62,7 +62,7 @@ To use Docker instead, copy `.env.example` to `.env`, fill in its two values, an
 | **Rebuilds software** | Records what a project needs, says what may stop it running later, and proves that it still runs |
 | **Survives losing itself** | Files, people, sharing and history come back from the nodes and a key on paper |
 | **Shows and tells** | A live map of every copy, previews checked against their fingerprints, and alerts that say what to do |
-| **Lets people in** | A public home page. Visitors can ask for an account, and their key works once an admin approves |
+| **Lets people in** | A public home page. Visitors can ask for an account and choose a password, which works once an admin approves. Each person is an admin, an archivist or a reader |
 | **Stays private** | Private by default, shared person by person. Withdrawing deletes content everywhere and keeps the fact |
 
 ![The home page, where visitors knock over computers in 3D and watch a new copy fly to another one](docs/images/home-light.png)

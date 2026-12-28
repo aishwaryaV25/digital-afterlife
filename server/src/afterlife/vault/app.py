@@ -42,6 +42,7 @@ from .config import Settings
 from .db import Asset, Rebuild, User, Version
 from .kit import KitTooLarge, key_from
 from .ledger import count_unrecovered
+from .logins import Busy, NotProven, TooManyTries, acceptable, address, hashed
 from .members import PRIVATE
 from .metrics import Metrics
 from .nodes import NodeRefused, Unreachable
@@ -207,11 +208,34 @@ class Guard:
             raise
 
 
+STALE_LINK = "This link has been used, has run out, or was replaced by a newer one. Ask an admin for another."
+
 # --- request bodies -------------------------------------------------------------------------------------
 
 
 class SignIn(BaseModel):
     key: str = Field(min_length=1, max_length=200)
+
+
+class PasswordSignIn(BaseModel):
+    email: str = Field(max_length=300)
+    password: str = Field(max_length=300)
+
+
+class LinkToken(BaseModel):
+    token: str = Field(min_length=1, max_length=200)
+
+
+class LinkUse(PasswordSignIn, LinkToken):
+    pass
+
+
+class LoginChange(PasswordSignIn):
+    proof: str = Field(max_length=300)
+
+
+class LoginRemoval(BaseModel):
+    key: str = Field(max_length=300)
 
 
 class NewPerson(BaseModel):
@@ -222,6 +246,9 @@ class NewPerson(BaseModel):
 class AccountRequest(BaseModel):
     name: str = Field(max_length=200)
     note: str = Field(default="", max_length=1000)
+    # Optional, and only together.
+    email: str | None = Field(default=None, max_length=300)
+    password: str | None = Field(default=None, max_length=300)
 
 
 class Approval(BaseModel):
@@ -340,6 +367,9 @@ def create_app(vault: Vault, topics: Topics) -> FastAPI:
         (KitTooLarge, 422, None),
         (BadName, 422, None),
         (TooMany, 429, None),
+        (TooManyTries, 429, None),
+        (NotProven, 403, None),
+        (Busy, 503, None),
         # Both pass by themselves, and another vault may be fine.
         (AlreadyRunning, 503, "This vault has lost touch with its catalogue. Please try again."),
         (DBAPIError, 503, "The catalogue does not answer. Please try again."),
@@ -366,6 +396,11 @@ def create_app(vault: Vault, topics: Topics) -> FastAPI:
 
     def me(user: User) -> dict[str, Any]:
         return {"id": user.id, "name": user.name, "role": user.role}
+
+    def not_in_public_demo() -> None:
+        """Everyone there is the same visitor."""
+        if settings.demo_read_only:
+            raise HTTPException(403, "This demonstration has no accounts of its own.")
 
     def begin(user: User, token: str) -> JSONResponse:
         response = JSONResponse(me(user))
@@ -402,6 +437,35 @@ def create_app(vault: Vault, topics: Topics) -> FastAPI:
             raise HTTPException(401, "That key is not recognised. Check that you copied all of it.")
         return begin(*opened)
 
+    @api.post("/session/password", dependencies=[Depends(same_site)])
+    def sign_in_with_password(body: PasswordSignIn) -> JSONResponse:
+        if settings.demo_read_only:
+            raise HTTPException(404, "This demonstration has no accounts. Look inside without one.")
+        opened = vault.logins.sign_in(body.email, body.password)
+        if opened is None and vault.logins.is_waiting(body.email, body.password):
+            raise HTTPException(403, "An admin has not approved your request yet. Try again later.")
+        if opened is None:
+            raise HTTPException(401, "That email address and password do not belong together here.")
+        return begin(*opened)
+
+    @api.post("/session/link/look", dependencies=[Depends(same_site)])
+    def look_at_link(body: LinkToken) -> dict[str, Any]:
+        """Who a link from an admin is for. Whoever has it could set the password anyway."""
+        found = vault.logins.behind_link(body.token)
+        if found is None:
+            raise HTTPException(404, STALE_LINK)
+        return {"name": found[0].name, "email": found[1]}
+
+    @api.post("/session/link", dependencies=[Depends(same_site)])
+    def use_link(body: LinkUse) -> JSONResponse:
+        """Choose an email address and a password with a link from an admin, and sign in. It works once."""
+        opened = vault.logins.use_link(body.token, body.email, body.password)
+        if opened is None:
+            raise HTTPException(404, STALE_LINK)
+        vault.ledger.publish_soon()
+        topics.announce("people")
+        return begin(*opened)
+
     @api.post("/session/demo", dependencies=[Depends(same_site)])
     def sign_in_to_demo() -> JSONResponse:
         if settings.demo_read_only:
@@ -433,6 +497,26 @@ def create_app(vault: Vault, topics: Topics) -> FastAPI:
             ],
         }
 
+    @api.get("/me/login")
+    def my_login(user: Anyone) -> dict[str, str | None]:
+        login = vault.logins.of(user.id)
+        return {"email": login and login.email, "changed_at": login and login.changed_at}
+
+    @api.put("/me/login", dependencies=[Depends(not_in_public_demo)])
+    def change_my_login(body: LoginChange, request: Request, user: Anyone) -> dict[str, bool]:
+        """Set the email address and password to sign in with. Ends every other session of this person."""
+        keep = request.cookies.get(COOKIE)
+        vault.logins.change(user.id, body.email, body.password, body.proof, keep=keep)
+        topics.announce("people")
+        return {"recorded": vault.ledger.publish_soon()}
+
+    @api.post("/me/login/remove", dependencies=[Depends(not_in_public_demo)])
+    def remove_my_login(body: LoginRemoval, user: Anyone) -> dict[str, bool]:
+        """Delete the address and the password. The access key is then the only way in."""
+        vault.logins.forget(user.id, body.key)
+        topics.announce("people")
+        return {"recorded": vault.ledger.publish_soon()}
+
     @api.get("/people")
     def people(user: Anyone) -> list[dict[str, Any]]:
         """Names are visible to anyone who can share something. Roles and status are for admins."""
@@ -440,9 +524,15 @@ def create_app(vault: Vault, topics: Topics) -> FastAPI:
             return []
         everyone = vault.people.everyone()
         if user.role == "admin":
+            emails = vault.logins.emails()
             return [
                 me(p)
-                | {"active": p.active, "created_at": p.created_at, "locked_out": not has_key(p.key_sha256)}
+                | {
+                    "active": p.active,
+                    "created_at": p.created_at,
+                    "email": emails.get(p.id),
+                    "locked_out": not has_key(p.key_sha256) and p.id not in emails,
+                }
                 for p in everyone
             ]
         return [{"id": p.id, "name": p.name} for p in everyone if p.active]
@@ -458,6 +548,14 @@ def create_app(vault: Vault, topics: Topics) -> FastAPI:
         if key is None:
             raise NotFound
         return {"key": key, "recorded": vault.ledger.publish_soon()}
+
+    @api.post("/people/{person_id}/link")
+    def make_link(person_id: str, user: Admin) -> dict[str, str]:
+        """For someone new, or who forgot their password. Returned only now, and works once."""
+        made = vault.logins.new_link(person_id, actor=user.id)
+        if made is None:
+            raise HTTPException(404, "This person is suspended or not here. Restore them first.")
+        return {"token": made[0], "expires_at": made[1]}
 
     @api.patch("/people/{person_id}")
     def change_person(person_id: str, body: PersonChange, user: Admin) -> dict[str, bool]:
@@ -510,17 +608,23 @@ def create_app(vault: Vault, topics: Topics) -> FastAPI:
         """Open to anyone, if the vault allows it. The key opens nothing until an admin approves."""
         if not settings.account_requests:
             raise HTTPException(404, "This vault does not take requests. Ask whoever runs it for a key.")
-        key, code = vault.requests.ask(body.name, body.note)
+        login = None
+        if body.email or body.password:
+            email = address(body.email or "")
+            acceptable(body.password or "", email)
+            login = email, hashed(body.password or "")
+        key, code = vault.requests.ask(body.name, body.note, login)
         topics.announce("requests")
         return {"key": key, "code": code}
 
     @api.get("/requests")
-    def account_requests(_user: Admin) -> list[dict[str, str]]:
+    def account_requests(_user: Admin) -> list[dict[str, str | None]]:
         return [
             {
                 "id": r.id,
                 "name": r.name,
                 "note": r.note,
+                "email": r.email,
                 "code": code_of(r.key_sha256),
                 "created_at": r.created_at,
             }

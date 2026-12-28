@@ -5,6 +5,7 @@ import { type SyntheticEvent, useEffect, useState } from "react";
 import { type Me, post } from "../api";
 import { about, me, queries } from "../live";
 import { Bands } from "../ui/Bands";
+import { EmailField, PasswordField, typed } from "../ui/Credentials";
 import { Button, Heading, Notice } from "../ui/kit";
 
 // The real SHA-256 of "Keep this safe.", and of the same text with one bit flipped.
@@ -42,15 +43,16 @@ export function SignIn() {
   const navigate = useNavigate();
   const { next } = useSearch({ from: "/sign-in" });
   const vault = useQuery(about).data;
-  const [key, setKey] = useState("");
-  const [busy, setBusy] = useState<"key" | "demo" | null>(null);
+  const [way, setWay] = useState<"password" | "key">("password");
+  const [busy, setBusy] = useState<"form" | "demo" | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
 
-  async function enter(kind: "key" | "demo") {
+  async function enter(kind: "form" | "demo", open: () => Promise<Me>) {
+    if (busy) return;
     setBusy(kind);
     setProblem(null);
     try {
-      await (kind === "key" ? post<Me>("/session", { key }) : post<Me>("/session/demo"));
+      await open();
       await queries.fetchQuery({ ...me, staleTime: 0 });
       await navigate({ href: next ?? "/" });
     } catch (error) {
@@ -59,10 +61,19 @@ export function SignIn() {
     }
   }
 
-  function submit(event: SyntheticEvent) {
+  function submit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (key.trim()) void enter("key");
-    else setProblem("Paste your access key first.");
+    const form = event.currentTarget;
+    if (way === "key") {
+      const key = typed(form, "key").trim();
+      if (key) void enter("form", () => post<Me>("/session", { key }));
+      else setProblem("Paste your access key first.");
+      return;
+    }
+    const email = typed(form, "email").trim();
+    const password = typed(form, "password");
+    if (email && password) void enter("form", () => post<Me>("/session/password", { email, password }));
+    else setProblem("Enter your email address and your password.");
   }
 
   return (
@@ -84,39 +95,67 @@ export function SignIn() {
               This is a demonstration vault with made-up content.{" "}
               {vault.demo_read_only ? "You can look at everything and change nothing." : "Break things freely."}
             </p>
-            <Button look="primary" busy={busy === "demo"} onClick={() => void enter("demo")}>
+            <Button look="primary" busy={busy === "demo"} onClick={() => void enter("demo", () => post<Me>("/session/demo"))}>
               Look inside the demo
             </Button>
           </div>
         )}
-        <form onSubmit={submit} className="field" noValidate>
-          <label htmlFor="key">Access key</label>
-          <div className="key-row">
-            <input
-              id="key"
-              className="input"
-              type="password"
-              autoComplete="current-password"
-              spellCheck={false}
-              value={key}
-              aria-invalid={problem ? true : undefined}
-              aria-describedby="key-hint"
-              onChange={(event) => setKey(event.target.value)}
-            />
-            <Button type="submit" look={vault?.demo ? undefined : "primary"} busy={busy === "key"}>
-              Sign in
-            </Button>
-          </div>
-          <span className="hint" id="key-hint">
-            It starts with dap_ and came from whoever runs this vault.
-          </span>
-        </form>
-        {problem && <Notice tone="bad">{problem}</Notice>}
-        {vault?.account_requests && (
+        {vault?.demo_read_only ? (
           <p>
-            No key yet? <Link to="/join">Ask for an account</Link>
+            There are no accounts here, because everything in the demonstration is reset again and again. In a vault of
+            your own, this is where people sign in with their email address and password.{" "}
+            <Link to="/roles">Who can do what</Link>
           </p>
+        ) : (
+          <>
+            {/* The two do not share what was typed, or a key would end up in the field for an address. */}
+            <form key={way} onSubmit={submit} className="stack" noValidate>
+              {way === "password" ? (
+                <>
+                  <EmailField wrong={problem !== null} />
+                  <PasswordField name="password" label="Password" wrong={problem !== null} />
+                </>
+              ) : (
+                <PasswordField
+                  name="key"
+                  label="Access key"
+                  hint="It starts with dap_ and came from whoever runs this vault, or from you asking for an account."
+                  wrong={problem !== null}
+                />
+              )}
+              {problem && <Notice tone="bad">{problem}</Notice>}
+              <div className="sign-in-ways">
+                <Button type="submit" look={vault?.demo ? undefined : "primary"} busy={busy === "form"}>
+                  Sign in
+                </Button>
+                <Button
+                  look="plain"
+                  onClick={() => {
+                    setProblem(null);
+                    setWay(way === "key" ? "password" : "key");
+                  }}
+                >
+                  {way === "key" ? "Use email and password" : "Use an access key"}
+                </Button>
+              </div>
+            </form>
+            <details className="forgot">
+              <summary>Forgot your password?</summary>
+              <p>
+                Use your access key instead, and then choose a new password under “Your account”. If you do not have the
+                key either, ask an admin of this vault for a password link.
+              </p>
+            </details>
+          </>
         )}
+        <p>
+          {vault?.account_requests && (
+            <>
+              No account yet? <Link to="/join">Ask for one</Link>.{" "}
+            </>
+          )}
+          {!vault?.demo_read_only && <Link to="/roles">Who can do what</Link>}
+        </p>
       </section>
     </main>
   );

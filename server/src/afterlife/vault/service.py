@@ -16,6 +16,7 @@ from .config import Settings
 from .db import Database, Event, Unavailable, fact, state_fact
 from .kit import Kits
 from .ledger import Ledger
+from .logins import Logins
 from .members import KITS, NUDGE, Alone, Members, Shared
 from .monitor import Monitor
 from .nodes import Nodes
@@ -78,6 +79,7 @@ class Vault:
         )
         self.people = People(self.db, self.ledger, settings.session_hours, changed=self.kits.nudge)
         self.requests = Requests(self.db, self.people, changed=self.kits.nudge)
+        self.logins = Logins(self.db, self.ledger, self.people, changed=self.kits.nudge)
         self.archive = Archive(settings, self.db, self.nodes, self.ledger, self.objects, changed)
         self.monitor = Monitor(
             settings,

@@ -37,7 +37,7 @@ from sqlalchemy.orm import Session
 
 from afterlife.core import canonical
 
-from .db import Database, Event, KitFile, NodeState, User, fact, now, stamp, state_fact
+from .db import Database, Event, KitFile, Login, NodeState, User, fact, now, stamp, state_fact
 from .ledger import Ledger
 from .members import KITS, Alone, Members
 from .nodes import NodeClient, NodeRefused, Nodes
@@ -428,6 +428,10 @@ class Kits:
             }
             for person in session.scalars(select(User).order_by(User.created_at, User.id))
         ]
+        logins = {
+            login.user_id: {"email": login.email, "password": login.password, "changed_at": login.changed_at}
+            for login in session.scalars(select(Login))
+        }
         last = session.scalar(select(func.max(Event.seq)))
         content = {
             "format": FORMAT,
@@ -437,6 +441,8 @@ class Kits:
             "vault_key": self._key_path.read_text(encoding="ascii"),
             "people": people,
         }
+        if logins:
+            content["logins"] = logins
         entries = 0 if last is None else last + 1
         content |= {"made_at": now(), "entries": entries, "root": self._ledger.head(entries).root.hex()}
         name = _name(content)

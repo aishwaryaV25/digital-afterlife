@@ -157,8 +157,11 @@ def test_visitors_of_a_public_demo_see_everything_and_change_nothing(api):
         for method in methods
         if method != "get"
     ]
-    ways_in_and_out = {"/api/session", "/api/session/demo", "/api/requests"}
-    tried = [(method, path) for method, path in changing if path not in ways_in_and_out]
+    tried = [
+        (method, path)
+        for method, path in changing
+        if not path.startswith("/api/session") and path != "/api/requests"
+    ]
     assert len(tried) > 10
     before = visitor.get("/api/ledger/checkpoint").json()
     for method, path in tried:

@@ -15,7 +15,7 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import delete, func, select
 
-from .db import AccountRequest, Database, User, stamp
+from .db import AccountRequest, Database, Login, User, stamp
 from .people import KEY_PREFIX, BadName, People, fingerprint
 
 KEPT_FOR = timedelta(days=14)
@@ -44,10 +44,11 @@ class Requests:
     def __init__(self, db: Database, people: People, changed: Callable[[], None] = lambda: None) -> None:
         self._db, self._people, self._changed = db, people, changed
 
-    def ask(self, name: str, note: str = "") -> tuple[str, str]:
+    def ask(self, name: str, note: str = "", login: tuple[str, str] | None = None) -> tuple[str, str]:
         """Keep a request. Returns the key that will work once it is approved, and the code to tell it by.
 
-        A name that is taken is not refused here. That would tell a stranger who has an account.
+        A name or an address that is taken is not refused here. That would tell a stranger who has an account.
+        The login is an address and the hash of a password.
         """
         name, note = _one_line(name), _one_line(note)
         if not 1 <= len(name) <= 80:
@@ -59,7 +60,12 @@ class Requests:
             session.execute(delete(AccountRequest).where(AccountRequest.created_at <= oldest()))
             if (session.scalar(select(func.count()).select_from(AccountRequest)) or 0) >= MOST_WAITING:
                 raise TooMany("Too many people are waiting for an answer. Please try again in a few days.")
-            session.add(AccountRequest(name=name, note=note, key_sha256=fingerprint(key)))
+            email, password = login or (None, None)
+            session.add(
+                AccountRequest(
+                    name=name, note=note, key_sha256=fingerprint(key), email=email, password=password
+                )
+            )
         return key, code_of(fingerprint(key))
 
     def waiting(self) -> list[AccountRequest]:
@@ -82,6 +88,14 @@ class Requests:
                 return None
             user, _ = self._people.add_in(session, request.name if name is None else name, role, actor)
             user.key_sha256 = request.key_sha256
+            if request.email and request.password:
+                taken = session.scalar(select(Login.user_id).where(Login.email == request.email))
+                if taken:
+                    raise BadName(
+                        "Another account here uses the email address in this request. Decline it, and ask "
+                        "them to use the account they have or another address."
+                    )
+                session.add(Login(user_id=user.id, email=request.email, password=request.password))
             session.delete(request)
         self._changed()  # Only now. The recovery kits should have this person, and this key.
         return user

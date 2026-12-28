@@ -69,6 +69,18 @@ const join = createRoute({
   component: lazyRouteComponent(() => import("./pages/Join"), "JoinPage"),
 });
 
+const roles = createRoute({
+  getParentRoute: () => root,
+  path: "/roles",
+  component: lazyRouteComponent(() => import("./pages/Roles"), "RolesPage"),
+});
+
+const newPassword = createRoute({
+  getParentRoute: () => root,
+  path: "/new-password",
+  component: lazyRouteComponent(() => import("./pages/NewPassword"), "NewPasswordPage"),
+});
+
 const shell = createRoute({
   getParentRoute: () => root,
   id: "shell",
@@ -134,6 +146,12 @@ const people = createRoute({
   component: lazyRouteComponent(() => import("./pages/People"), "PeoplePage"),
 });
 
+const account = createRoute({
+  getParentRoute: () => shell,
+  path: "/account",
+  component: lazyRouteComponent(() => import("./pages/Account"), "AccountPage"),
+});
+
 export const router = createRouter({
   routeTree: root.addChildren([
     signIn,
@@ -145,7 +163,9 @@ export const router = createRouter({
     memory,
     plan,
     year,
-    shell.addChildren([vault, asset, map, nodes, ledger, measurements, people]),
+    roles,
+    newPassword,
+    shell.addChildren([vault, asset, map, nodes, ledger, measurements, people, account]),
   ]),
   defaultPreload: "intent",
   scrollRestoration: true,

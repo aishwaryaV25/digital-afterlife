@@ -109,6 +109,7 @@ function Finder({ open, onOpenChange }: { open: boolean; onOpenChange: (open: bo
   for (const [theme, label, Icon] of THEMES) {
     actions.push({ id: theme, label: `Colours: ${label.toLowerCase()}`, Icon, run: () => applyTheme(theme) });
   }
+  pages.push({ id: "/account", label: "Your account", Icon: UserCircleIcon, run: () => void navigate({ to: "/account" }) });
   actions.push({ id: "out", label: "Sign out", Icon: SignOutIcon, run: () => void signOut() });
   const groups = [
     { label: "Pages", items: pages },
@@ -233,6 +234,7 @@ const ROLES: Record<string, string> = { admin: "Admin", archivist: "Can add file
 function Account({ name, role }: { name: string; role: string }) {
   const [theme, setTheme] = useState(readTheme);
   const signOut = useSignOut();
+  const navigate = useNavigate();
   return (
     // The colours may have been changed elsewhere since.
     <Menu.Root onOpenChange={() => setTheme(readTheme())}>
@@ -262,6 +264,10 @@ function Account({ name, role }: { name: string; role: string }) {
               ))}
             </Menu.RadioGroup>
             <Menu.Separator render={<hr />} />
+            <Menu.Item className="item" onClick={() => void navigate({ to: "/account" })}>
+              <UserCircleIcon size={18} aria-hidden />
+              Your account
+            </Menu.Item>
             <Menu.Item className="item" onClick={() => void signOut()}>
               <SignOutIcon size={18} aria-hidden />
               Sign out
