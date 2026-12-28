@@ -106,6 +106,11 @@ export function PeoplePage() {
                   <td data-label="State">
                     {person.active && person.locked_out ? (
                       <StateMark tone="warn">Needs a new key</StateMark>
+                    ) : person.active && person.passed_on_at ? (
+                      <>
+                        <StateMark tone="warn">Are they there?</StateMark>
+                        <div className="small quiet">Their files go to their people on {date(person.passed_on_at)}</div>
+                      </>
                     ) : (
                       <StateMark tone={person.active ? "good" : "off"}>{person.active ? "Active" : "Suspended"}</StateMark>
                     )}

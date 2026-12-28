@@ -1,8 +1,8 @@
 # Independent review
 
-Two AI models worked on this project. Claude Opus 5.5 wrote most of it. GPT Astra 6.2 wrote the part that reads and
-rebuilds software environments, then reviewed the rest, five times, and was told to break it. No person has reviewed
-the code yet.
+Two AI models worked on this project. Claude Opus, first 5.5 and then 5.6, wrote most of it. GPT Astra 6.2 wrote the part
+that reads and rebuilds software environments, then reviewed the rest, six times, and was told to break it. No person has
+reviewed the code yet.
 
 The first review found 34 defects. The second checked those repairs, called 19 of them incomplete, and found 30 more.
 Each of the two had three that were critical. The third looked only at what was added since: recovery kits, the new
@@ -176,6 +176,75 @@ Four more were accepted, and are listed below. That everyone sees how many versi
 | 9 | Someone approved just before the vault is lost is missing afterwards | **Accepted**, as for anyone added by hand, and [documented](operations.md#if-the-vault-is-lost) | |
 | 10 | After asking for an account, signing in leads to the first page, not to the link that the visitor had opened | **Accepted** | |
 
+## Sixth review
+
+Of the two newest parts, [passing files on](architecture.md#files-can-be-passed-on) and
+[locking files with cards](architecture.md#a-file-can-be-locked-with-cards), before they were released.
+
+| | Found | Now | Guarded by |
+| --- | --- | --- | --- |
+| 1 | The page said that nobody gets anything while the owner signs in, but a gift for a date opens on that date | That is what a date is for. The page says so | |
+| 2 | A vault whose clock is days behind could take the last confirmation and set an end that had already passed | The time is counted from one shared mark, see 2 below | `test_a_vault_whose_clock_is_behind_does_not_shorten_the_wait` |
+| 3 | A stop of up to an hour, or being suspended between two rounds, used up waiting time | Any gap of more than ten minutes is added to the wait, and all of the time in which someone could not sign in | `test_a_pause_counts_for_ten_minutes_at_most`, `test_being_locked_out_between_two_rounds_does_not_count_either` |
+| 4 | **Critical.** Choosing one file on its own page could end up as a gift of everything, if the owner has more than 100 files | The file is looked up by itself. If it cannot be passed on, the page says so | |
+| 5 | A forgotten window could change the plan of whoever signed in since | Every change names the person it is meant for | `test_a_forgotten_window_cannot_undo_a_newer_plan_or_touch_that_of_someone_else` |
+| 6 | A forgotten window could bring back an heir who had been removed | Every change names the version of the plan that it replaces | `test_a_plan_that_changed_since_it_was_read_is_not_replaced` |
+| 7 | A stolen access key can change a plan, or speak for someone who is trusted | **Accepted.** The key is the person, here as everywhere. [The threat model](threat-model.md#what-it-does-not-protect-against) says so | |
+| 8 | After a recovery, a file could be given a second time although its owner had taken it back | Every file that is given goes on record, and is given once | `test_what_was_taken_back_does_not_return_with_a_recovery` |
+| 9 | A file that was missing during the handover, and came back later, counted as given | The next round gives it | `test_a_file_that_returns_after_the_handover_is_still_passed_on` |
+| 10 | **Critical.** Cancelling the print dialog, or choosing another file, could lose the only cards | The page asks until the person says that they have the file and the cards | [`pass-on.spec.ts`](../web/e2e/pass-on.spec.ts) |
+| 11 | A second locked file with the same name and size showed what was in the first one | Each file starts locked | `pass-on.spec.ts` |
+| 12 | What an owner took back while a large gift was under way was given again a moment later | The gift remembers how far it got | `test_what_was_taken_back_between_two_parts_stays_so` |
+| 13 | *I am still here* said that nobody gets anything, even if it came too late | It says what has been passed on | `test_who_comes_back_halfway_or_too_late_is_told_so` |
+| 14 | One unreadable plan in the history would have stopped a whole recovery | It is left out, with a warning | `test_a_plan_that_cannot_be_read_does_not_stop_a_recovery` |
+| 15 | A damaged file was blamed on the cards | The message names both possibilities | `pass-on.spec.ts` |
+
+While these were corrected, two more came up. Moving from one locked file to another in the archive could show the
+content of the first, and pressing *Play* could stop the page when the first picture carried a time from before the click.
+
+The same reviewer then checked these repairs. It called ten of the fifteen incomplete, and found twelve defects in all:
+
+| | Found | Now | Guarded by |
+| --- | --- | --- | --- |
+| 1 | If looking up the chosen file failed, the form still began with a gift of everything | There is no form until the file is known, or left out on purpose | `pass-on.spec.ts` |
+| 2 | Vaults that took turns, or restarted often, never let any time pass, and before the first round a wrong clock could still shorten the wait | Each plan says up to when its time was counted, and vaults that share a catalogue go by the clock of the database. A pause counts for ten minutes at most | `test_time_passes_as_usual_when_vaults_take_turns`, `test_a_pause_counts_for_ten_minutes_at_most` |
+| 3 | Being suspended twice between two rounds was counted twice, or not at all | Time is counted at the moment when someone can no longer sign in, and when they can again | `test_being_locked_out_twice_counts_once_each_time` |
+| 4 | A window with an old plan could be told the number of a newer one, and bring back an heir who had been removed | Saving answers with the number of what was saved. An open form keeps what was entered, says that the plan has changed, and cannot save | `pass-on.spec.ts` |
+| 5 | A recovery could give away a file that was added after the handover, if clocks differed | The order in the ledger decides, not the time | `test_what_was_taken_back_does_not_return_with_a_recovery` |
+| 6 | Two gifts that meant the same file for the same person undid each other's taking back | On the day someone is gone, each person gets each file once | `test_what_was_left_twice_is_given_once` |
+| 7 | Saving a plan while a recovery still missed a file dropped the gift of that file. A gift of a deleted file was reported as passed on | Such gifts stay in the plan, and the page says how many there are. It also says if there was nothing to pass on | `test_saving_while_a_file_is_missing_does_not_drop_its_gift`, `test_a_plan_can_come_true_with_nothing_left_to_give` |
+| 8 | A plan that names someone twice stopped the recovery of everything | It is left out. So is any other plan that the database refuses | `test_a_plan_that_cannot_be_read_does_not_stop_a_recovery`, `test_not_even_a_plan_that_the_database_refuses_stops_a_recovery` |
+| 9 | A second file that took long to read could push away the cards of the first | Only what was begun last counts | `pass-on.spec.ts` |
+| 10 | A catalogue made by an earlier build of these features is not upgraded | **No change.** There was no release with them | |
+| 11 | Any file that came back made every completed plan go through all files again | Only the plan of its owner does, with an index for it | |
+| 12 | An admin's open page did not show whom the alert is about, and the alert counted suspended people | Both follow the same rule, and the page keeps up | `test_a_wait_that_an_admin_should_know_of_is_counted` |
+
+A third look, at these twelve only, called eight of them incomplete:
+
+| | Found | Now | Guarded by |
+| --- | --- | --- | --- |
+| 1 | **Critical.** A damaged plan in the history, with a date but no file, would have given away every file on that date | It is left out | `test_a_plan_that_cannot_be_read_does_not_stop_a_recovery` |
+| 2 | Someone who took back that the owner is gone, while the owner was suspended, and then said it again, found the old wait still running | The wait ends with its reason, also while the owner is suspended | `test_taking_it_back_ends_the_wait_even_while_the_owner_is_suspended` |
+| 3 | A gift for a date and one of everything, due at the same moment, could undo that a file was taken back | The one with the date comes first, and the other sees that | `test_a_gift_for_a_date_that_is_due_at_the_same_time_is_the_same_promise` |
+| 4 | When a clock was set back by some minutes and forward again, those minutes counted twice | Nothing counts until it is as late as it was | `test_minutes_do_not_count_twice_when_a_clock_is_corrected` |
+| 5 | *Remove the plan*, asked about one plan, removed the newer one from another window | The question is about the plan that was there when it was asked | `pass-on.spec.ts` |
+| 6 | A file that came back while its owner was changing the plan lost its gift when they saved | A window that has not seen the gift cannot save | `test_saving_while_a_file_is_missing_does_not_drop_its_gift` |
+| 7 | A file that came back while everything was being passed on could be skipped | That gift begins again, and leaves out what it had given | `test_a_file_that_returns_behind_the_others_is_not_missed` |
+| 8 | When one admin suspended somebody, another one's open page did not show it | Every open page hears of it | `test_open_pages_hear_that_someone_was_suspended` |
+
+A fourth look, at these eight, found nothing critical, but five cases that are rare:
+
+| | Found | Now | Guarded by |
+| --- | --- | --- | --- |
+| 1 | Someone who had said by mistake that the owner is gone could not take it back while the owner was suspended, because the button was missing | It is there as long as there is something to take back | `test_taking_it_back_ends_the_wait_even_while_the_owner_is_suspended` |
+| 2 | An owner who came back while everything was being passed on was not told that some files had been, if another file had just come back | The plan remembers it by itself | `test_a_file_that_returns_behind_the_others_is_not_missed` |
+| 3 | Two recoveries in a row could give two different plans the same number | The number includes the recovery | `test_saving_while_a_file_is_missing_does_not_drop_its_gift` |
+| 4 | Minutes could still count twice if someone got a new key while the clock was being corrected | The same rule applies there | `test_minutes_do_not_count_twice_when_a_clock_is_corrected` |
+| 5 | A corrected clock could make a wait that was nearly over begin anew | Once an owner was silent for long enough, only the owner can end the wait | `test_a_clock_that_is_corrected_does_not_begin_a_wait_anew` |
+
+These five have been tested, but not reviewed again. For the last thirteen, except the dialog and the open pages, the repair
+was taken out again to see that its test fails without it.
+
 ## Known and accepted
 
 - If a vault dies while it is moving a copy, the node may keep a copy that the catalogue does not list. It stays
@@ -192,3 +261,7 @@ Four more were accepted, and are listed below. That everyone sees how many versi
 - After a restart, the vault no longer recognises an upload that is sent a second time with the same attempt number. The
   console looks for the content first, so this concerns other programs.
 - While a recovery is missing a version, deletions that might affect it wait. They wait for ever if it never returns.
+- When a file comes back after its owner's plan was carried out, all of that owner's files are gone through again to find
+  the one that is missing. With 100,000 files that takes a while, 500 at a time.
+- A plan that was being carried out when the vault was lost begins anew, with the whole silence, as one does whose owner
+  came back halfway. What its owner took back in between is given again, because the plan still says so.

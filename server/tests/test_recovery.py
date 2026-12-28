@@ -26,6 +26,7 @@ from afterlife.vault.ledger import count_unrecovered
 from afterlife.vault.nodes import NodeRefused, Unreachable
 from afterlife.vault.recover import find, recover, signer_from
 from afterlife.vault.resurrect import CannotResurrect, hand_back, resurrect
+from test_sharing import until
 
 NAME = "vault.afterlife.local"
 
@@ -319,6 +320,64 @@ def test_closing_is_noticed_at_any_moment(world):
     assert not kits._thread.is_alive()
     with pytest.raises(RuntimeError, match="closing"):
         kits.new_key()
+
+
+def test_a_node_that_was_away_gets_the_kit_as_soon_as_it_is_back(world, monkeypatch):
+    """Not an hour later, only because enough of the others have it."""
+    monkeypatch.setattr(kit_module, "LOOK_SECONDS", 0.05)
+    recovery_key(world)
+    world.fault("node-5", "offline")
+    world.vault.monitor.tick()
+    world.person("Late")
+    kits = world.vault.kits
+    kits.start()
+    until(lambda: kits.status()["nodes"] == world.names[:4])
+    assert kits.status()["enough"]
+    world.fault("node-5", "online")
+    world.vault.monitor.tick()
+    until(lambda: kits.status()["nodes"] == world.names)
+
+
+def test_a_node_that_refuses_the_kit_is_asked_again_but_not_all_the_time(world, monkeypatch):
+    monkeypatch.setattr(kit_module, "LOOK_SECONDS", 0.02)
+    recovery_key(world)
+    world.vault.monitor.tick()
+    kits, node, asked = world.vault.kits, world.vault.nodes["node-5"], []
+    real = node.put
+
+    def full(*args):
+        asked.append(args)
+        raise NodeRefused(507, "the disk is full", {})
+
+    monkeypatch.setattr(node, "put", full)
+    world.person("Late")
+    kits.start()
+    until(lambda: asked and kits.status()["nodes"] == world.names[:4])
+    looked = []
+    monkeypatch.setattr(kits, "_without", lambda see=kits._without: looked.append(1) or see())
+    until(lambda: len(looked) > 5)
+    assert len(asked) == 1, "it was looked at several times, and not bothered again"
+    monkeypatch.setattr(node, "put", real)
+    monkeypatch.setattr(kit_module, "AGAIN_SECONDS", 0.1)
+    until(lambda: kits.status()["nodes"] == world.names)
+
+
+def test_kits_are_still_handed_out_after_the_catalogue_was_away(world, monkeypatch):
+    monkeypatch.setattr(kit_module, "LOOK_SECONDS", 0.02)
+    secret = recovery_key(world)
+    kits, failed = world.vault.kits, []
+
+    def away():
+        failed.append(1)
+        raise OSError("the catalogue does not answer")
+
+    kits.start()
+    until(lambda: kits.status()["nodes"] == world.names)
+    with monkeypatch.context() as broken:
+        broken.setattr(kits, "newest", away)
+        until(lambda: len(failed) > 2)
+    world.person("Late")
+    until(lambda: [person["name"] for person in find(world.vault.nodes, secret)["people"]] == ["Late"])
 
 
 def test_kits_for_an_old_key_are_deleted_even_from_nodes_that_were_away(world):

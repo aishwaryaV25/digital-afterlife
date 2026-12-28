@@ -33,6 +33,7 @@
   "noMatch": "Questi pezzi non restituiscono il file. Ricomincia con altri.",
   "know": "Buono a sapersi",
   "notLocked": "I pezzi non sono protetti. Qualcuno potrebbe leggere una parte del tuo file. Dalli solo a persone di fiducia.",
+  "lockFirst": "Proteggi prima il file (in inglese)",
   "apart": "Cinque pezzi nello stesso posto non servono. Spostali in posti diversi.",
   "original": "Conserva anche l’originale.",
   "offline": "Funziona anche senza questo sito. Conserva questo piccolo programma insieme ai pezzi.",

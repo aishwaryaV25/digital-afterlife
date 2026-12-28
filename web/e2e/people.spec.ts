@@ -19,7 +19,7 @@ test("a new person sees only what is shared with them, until they are suspended"
   await theirs.getByLabel("Access key", { exact: true }).fill(key);
   await theirs.getByRole("button", { name: "Sign in" }).click();
   await expect(theirs.getByRole("heading", { name: "Nothing is kept here yet" })).toBeVisible();
-  await expect(theirs.getByRole("button", { name: "Add files" })).toHaveCount(0);
+  await expect(theirs.getByRole("button", { name: "Add files", exact: true })).toHaveCount(0);
   await expect(theirs.getByRole("link", { name: "People" })).toHaveCount(0);
 
   await page.goto(`${path}?tab=sharing`);

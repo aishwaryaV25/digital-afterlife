@@ -66,6 +66,11 @@ class People:
     ) -> None:
         self._db, self._ledger, self._changed = db, ledger, changed
         self._lifetime = timedelta(hours=session_hours)
+        # Told whenever someone signs in, within the same transaction, and again after it if that mattered.
+        self.arrived: Callable[[Session, str], bool] = lambda _session, _person: False
+        self.after_arrival: Callable[[], None] = lambda: None
+        # Told before it changes whether someone can sign in.
+        self.changing: Callable[[Session, str], None] = lambda _session, _person: None
 
     def add(self, name: str, role: str, actor: str = "vault") -> tuple[User, str]:
         """Create a person and return their key, which is shown this once and never again."""
@@ -97,6 +102,7 @@ class People:
             user = session.get(User, user_id)
             if user is None:
                 return None
+            self.changing(session, user_id)
             user.key_sha256 = fingerprint(key)
             _shut_out(session, user_id)
             self._ledger.append(session, "person.key_replaced", actor=actor, person=user_id)
@@ -109,6 +115,7 @@ class People:
             if user is None:
                 return False
             if user.active != active:
+                self.changing(session, user_id)
                 user.active = active
                 _shut_out(session, user_id)
                 kind = "person.restored" if active else "person.suspended"
@@ -155,7 +162,10 @@ class People:
                     expires_at=stamp(datetime.now(UTC) + self._lifetime),
                 )
             )
-            return user, token
+            mattered = self.arrived(session, user.id)
+        if mattered:
+            self.after_arrival()
+        return user, token
 
     def by_session(self, token: str) -> User | None:
         with self._db.read() as session:

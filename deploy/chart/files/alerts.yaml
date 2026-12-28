@@ -93,6 +93,16 @@ groups:
           summary: "{{ $value | humanizePercentage }} of requests fail"
           action: "Look at the vault's log for errors."
 
+  - name: people
+    rules:
+      - alert: SomeoneMayBeGone
+        expr: afterlife_handovers_started > 0
+        for: 1h
+        labels: { severity: warning }
+        annotations:
+          summary: "The files of {{ $value }} people are about to be passed on"
+          action: "The People page says who. Ask them whether they are there. If they are, they only need to sign in."
+
   - name: recovery
     rules:
       - alert: HistoryNotWitnessed

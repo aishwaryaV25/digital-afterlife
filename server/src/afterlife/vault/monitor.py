@@ -52,10 +52,11 @@ class Monitor:
         changed: Callable[[str], None] = lambda _topic: None,
         on_return: Callable[[], None] = lambda: None,
         members: Members | None = None,
+        also: Callable[[], None] = lambda: None,
     ) -> None:
         self._settings, self._db, self._nodes = settings, db, nodes
         self._ledger, self._objects, self._archive, self._changed = ledger, objects, archive, changed
-        self._on_return = on_return
+        self._on_return, self._also = on_return, also
         self._members = members or Alone()
         self._wake = threading.Event()
         self._stopping = False
@@ -101,6 +102,11 @@ class Monitor:
             else:
                 self._db.renew_claim()
             self.poll_nodes()
+            try:
+                self._also()
+            except Exception:
+                # Whatever is wrong there, damaged copies still have to be found and repaired.
+                log.exception("passing files on failed")
             checked = self._objects.audit(*self._due(check_everything))
             repaired = self._repair_all()
             self._objects.discard_abandoned()

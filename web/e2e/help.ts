@@ -24,7 +24,7 @@ export const test = base.extend<{ quiet: undefined }>({
 
 export async function preserve(page: Page, name: string, content: string, title: string): Promise<string> {
   await page.goto("/");
-  await page.getByRole("button", { name: "Add files" }).click();
+  await page.getByRole("button", { name: "Add files", exact: true }).click();
   const dialog = page.locator(".dialog");
   await dialog.locator("input[type=file]").setInputFiles({ name, mimeType: "text/plain", buffer: Buffer.from(content) });
   await dialog.getByLabel("Title").fill(title);

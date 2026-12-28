@@ -101,6 +101,46 @@ be harmless when two do it at once:
 Each vault keeps one connection open, which says that it is alive, carries what the others announce, and holds the lead.
 [The design](design/multi-vault.md) has the reasons and the measurements behind this.
 
+### Files can be passed on
+
+Someone can say who gets which files: on a date, or once they are gone. Nobody can know that a person has died, so a plan
+([`handover.py`](../server/src/afterlife/vault/handover.py)) only looks at two things. The owner has not signed in for as
+long as they said, or enough of the people they trust say that they are gone. Either starts a waiting time, and signing in
+during that time stops it. After it, the heirs can read what they were left. Nothing changes owner.
+
+- **Doubt goes the owner's way.** Time in which they could not have signed in is not silence. Each plan says up to when its
+  time was counted, whichever vault did that. A gap of more than ten minutes means that the vault was off, or that its clock
+  jumped. It counts for ten minutes, and the plan moves along by the rest. All of the time counts for the owner in which they
+  were suspended, or without the key that they lost in a recovery. Vaults that share a catalogue go by its clock.
+- **Signing in is a sign of life, using an access key is not.** A backup script may run for years after its owner.
+- **A plan consists of ids and numbers**, so all of it goes into the ledger. A recovery reads it there and begins the silence
+  anew.
+- **Every file is given once** to each person, and the ledger is the proof, not who can read the file now. So what an owner
+  takes back stays so, and a file that was missing on the day is given when it turns up.
+- **Large gifts are given in parts**, 500 files at a time, because everyone else waits while one is being written. An owner
+  who comes back halfway stops the rest, and is told so.
+- **There is no e-mail.** The archive cannot reach someone who does not look at it. The console offers a calendar file that
+  reminds them three times within the silence they chose.
+
+### A file can be locked with cards
+
+The page *Lock a file* encrypts a file in the browser and splits the key among people, so that any few of them can open it
+together. Fewer learn nothing. The vault only ever gets the locked file, and only if somebody adds it.
+
+It uses two published standards, and nothing of its own, because it has to work when this project is forgotten. The cards
+are [SLIP-39](https://github.com/satoshilabs/slips/blob/master/slip-0039.md): 128 random bits, split with Shamir's scheme
+into cards of 20 words, with a checksum that finds any three wrong words. The file is [age](https://age-encryption.org) with a
+passphrase, which is the secret on the cards in hexadecimal. So this opens it too:
+
+```sh
+pip install shamir-mnemonic
+shamir recover                   # asks for the cards, and prints 32 letters and numbers
+age --decrypt letter.txt.age     # asks for them
+```
+
+The browser's code for the cards is new, so it is tested against cards from the reference program, and the file against
+one that another implementation of age made. Before a page shows any cards, it opens the locked file with them.
+
 ### A capsule outlives the software
 
 Any asset exports as a BagIt ([RFC 8493](https://www.rfc-editor.org/rfc/rfc8493.html)) zip holding the originals,
@@ -177,8 +217,9 @@ erDiagram
 `events` is the ledger. Database triggers refuse to update, delete or replace a row in it. These tables are not drawn:
 `heads` (signed tree heads), `reservations` (copies that an upload or a repair is about to write), `deletions` (copies
 that should not exist), `node_state` (last contact and witnessed size), `account_requests` (visitors waiting for an
-admin's answer) and `attempts` (uploads that may be sent again). Vaults that share an archive also use `vaults` (who is
-running), `facts` (what they have to agree on) and `kits` (recovery kits, sealed).
+admin's answer), `attempts` (uploads that may be sent again), and `plans`, `helpers` and `gifts` (who gets what, one
+day). Vaults that share an archive also use `vaults` (who is running), `facts` (what they have to agree on) and `kits`
+(recovery kits, sealed).
 
 - Two assets with identical content share one `objects` row. Nobody can tell from the outside that they do.
 - A `generation` rises each time a copy is rewritten, so the verdict of a check that started earlier is ignored.
@@ -241,7 +282,7 @@ account, with no isolation. The demo trusts one, the sample it ships with. Only 
 - **No public assets.** Everything is private or shared with named people. Public storage that cannot be changed
   raises privacy and moderation problems this prototype does not solve.
 - **No encryption at rest.** A lost key destroys an archive as surely as a lost disk. If you do not trust the people
-  who run your nodes, encrypt files before adding them.
+  who run your nodes, [lock files with cards](#a-file-can-be-locked-with-cards) before adding them.
 - **No second database.** Several vaults can share an archive, but not outlive its PostgreSQL server. If that stops,
   files wait safely on the nodes, but nobody can read them through a vault until it is back.
 

@@ -185,6 +185,7 @@ class Logins:
             user = session.get(User, user_id)
             if user is None or not hmac.compare_digest(user.key_sha256, fingerprint(key.strip())):
                 raise NotProven("That is not your access key. You need it once the password is gone.")
+            self._people.changing(session, user_id)
             if session.execute(delete(Login).where(Login.user_id == user_id)).rowcount:
                 self._ledger.append(session, "person.password_removed", actor=user_id, person=user_id)
         self._changed()
@@ -202,13 +203,13 @@ class Logins:
                 raise NotProven("That is neither your password nor your access key.")
         self._forgive(user_id)
 
-    @staticmethod
-    def set_in(session: Session, user_id: str, email: str, made: str) -> None:
+    def set_in(self, session: Session, user_id: str, email: str, made: str) -> None:
         """Inside a transaction that does more."""
         if session.scalar(select(Login.user_id).where(Login.email == email, Login.user_id != user_id)):
             raise BadName("Another account here uses that email address.")
         login = session.get(Login, user_id)
         if login is None:
+            self._people.changing(session, user_id)
             session.add(Login(user_id=user_id, email=email, password=made))
         else:
             login.email, login.password, login.changed_at = email, made, now()

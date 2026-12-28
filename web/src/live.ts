@@ -5,6 +5,7 @@ import { useEffect } from "react";
 
 import type {
   AccountRequest,
+  Asked,
   Asset,
   Comparison,
   LedgerEvent,
@@ -15,6 +16,7 @@ import type {
   Overview,
   Person,
   Placement,
+  Plan,
   Rebuild,
   Recovery,
   SealedEvent,
@@ -67,6 +69,14 @@ export const myLogin = queryOptions({
   queryFn: () => get<{ email: string | null; changed_at: string | null }>("/me/login"),
 });
 export const requests = queryOptions({ queryKey: ["requests"], queryFn: () => get<AccountRequest[]>("/requests") });
+export const plan = queryOptions({ queryKey: ["plan"], queryFn: () => get<Plan | null>("/plan") });
+export const asked = queryOptions({ queryKey: ["asked"], queryFn: () => get<Asked[]>("/trusted-by") });
+export const LISTED = 100;
+/** What this person could leave to someone, as far as a list can show it. */
+export const mine = queryOptions({
+  queryKey: ["assets", "mine"],
+  queryFn: async () => (await get<{ items: Listed[] }>(`/assets?mine=true&limit=${LISTED}`)).items,
+});
 export const trust = queryOptions({ queryKey: ["ledger", "trust"], queryFn: () => get<Trust>("/ledger/checkpoint") });
 export const measurements = queryOptions({
   queryKey: ["measurements"],
@@ -124,7 +134,8 @@ export function useMe(): Me {
 
 const ABOUT_ASSETS = ["assets", "asset", "history", "overview", "ledger", "placement"];
 const STALE: Record<string, string[]> = {
-  hello: [...ABOUT_ASSETS, "nodes", "rebuilds", "recovery", "people", "requests", "vaults"],
+  hello: [...ABOUT_ASSETS, "nodes", "rebuilds", "recovery", "people", "requests", "vaults", "plan", "asked"],
+  plans: ["plan", "asked", "people", "ledger"],
   people: ["people", "login"],
   requests: ["requests"],
   rebuilds: ["rebuilds", "history", "ledger"],

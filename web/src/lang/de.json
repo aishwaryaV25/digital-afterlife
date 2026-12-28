@@ -33,6 +33,7 @@
   "noMatch": "Diese Teile ergeben die Datei nicht. Beginnen Sie neu mit anderen.",
   "know": "Gut zu wissen",
   "notLocked": "Die Teile sind nicht verschlüsselt. Jemand könnte einen Teil Ihrer Datei lesen. Geben Sie sie nur Menschen, denen Sie vertrauen.",
+  "lockFirst": "Zuerst die Datei verschlüsseln (auf Englisch)",
   "apart": "Fünf Teile an einem Ort helfen nicht. Bringen Sie sie an verschiedene Orte.",
   "original": "Behalten Sie auch das Original.",
   "offline": "Es geht auch ohne diese Website. Bewahren Sie dieses kleine Programm bei Ihren Teilen auf.",
