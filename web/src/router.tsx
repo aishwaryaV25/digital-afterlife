@@ -34,6 +34,8 @@ const tryIt = createRoute({
 const keep = createRoute({
   getParentRoute: () => root,
   path: "/keep",
+  validateSearch: (search: Record<string, unknown>): { lang?: string } =>
+    typeof search.lang === "string" ? { lang: search.lang } : {},
   component: lazyRouteComponent(() => import("./pages/Keep"), "KeepPage"),
 });
 
