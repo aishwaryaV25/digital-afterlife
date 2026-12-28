@@ -21,6 +21,7 @@ import logging
 import os
 import tempfile
 import threading
+import time
 from collections.abc import Callable, Iterable
 from contextlib import nullcontext, suppress
 from dataclasses import asdict, dataclass, field, replace
@@ -54,6 +55,10 @@ KEEP = 10
 """Only the newest is needed. The others are for a mistake that is noticed late."""
 EVERY_SECONDS = 3600.0
 """How often to make sure that the nodes still have it. A change to the people makes a new one at once."""
+AGAIN_SECONDS = 60.0
+"""How soon to try again when a node that answers did not take it, or too few have it."""
+LOOK_SECONDS = 5.0
+"""How often to see whether a node that could not have it before now can."""
 
 ABOUT = (
     "Made by a Digital Afterlife vault for the day it is lost. On a new computer, give the vault the same "
@@ -218,14 +223,41 @@ class Kits:
                 return
             enough = False
             if not self._members.leads:
-                self._wake.wait(60)
+                self._wake.wait(AGAIN_SECONDS)
                 continue
             try:
                 enough = self.keep()["enough"]
             except Exception:
                 log.exception("the recovery kit could not be renewed")
-            # Until enough nodes have it, try again soon.
-            self._wake.wait(EVERY_SECONDS if enough else 60)
+            self._rest(EVERY_SECONDS if enough else AGAIN_SECONDS)
+
+    def _rest(self, seconds: float) -> None:
+        """Until the kits have to be looked after again.
+
+        Enough nodes can have the kit while one was away, or had not signed the history yet. It should not go
+        without for as long as the others need no attention, because the next to fail may be one of those.
+        """
+        began, tried = time.monotonic(), self._without()
+        while (passed := time.monotonic() - began) < seconds:
+            if self._wake.wait(min(LOOK_SECONDS, seconds - passed)):
+                return
+            without = self._without()
+            if without - tried or (without and passed >= AGAIN_SECONDS):
+                return
+
+    def _without(self) -> set[str]:
+        """The nodes that could have the kit a recovery would use, and are not known to."""
+        try:
+            newest = self.newest()
+            if newest is None:
+                return set()
+            with self._db.read() as session:
+                up = set(session.scalars(select(NodeState.name).where(NodeState.up)))
+            return (up & self._vouching(_entries(newest)).keys()) - set(self.status()["nodes"])
+        except Exception:
+            # The catalogue may be away for a moment. This thread has to outlive that.
+            log.exception("could not see which nodes have the recovery kit")
+            return set()
 
     def _refuse_when_closing(self) -> None:
         if self._stopping:

@@ -25,6 +25,7 @@ What the system defends against, what it does not, and where each defence is tes
 | Two people replace the recovery key at the same moment | Each answer names the key it carries, and only the newest can be confirmed | `test_a_new_key_comes_with_its_own_name` |
 | Someone begins a new vault on the nodes of a lost one | `afterlife init` refuses, and a vault deletes kits only where its own history is vouched for | `test_a_new_vault_does_not_begin_on_the_nodes_of_a_lost_one`, `test_the_kits_of_another_vault_are_left_alone` |
 | A node claims to have the recovery kit | The vault reads it back before it counts | `test_a_node_that_only_says_it_has_the_kit_does_not_count` |
+| A node was away when the kits were handed out | It gets one as soon as it is back, even if enough others have it | `test_a_node_that_was_away_gets_the_kit_as_soon_as_it_is_back` |
 | A right is taken away, and the vault is lost a moment later | It is on the nodes before the answer is sent, and the answer says if it is not | `test_taking_something_away_is_on_record_at_once` |
 | Nodes offer a recovery an older history than there was | The kit says how long it was at least | `test_a_history_older_than_the_kit_is_not_believed` |
 | Someone else signs in while files are being uploaded in the same browser | Uploads belong to the person who began them, and the vault refuses them from anyone else | `test_an_upload_is_only_taken_from_the_person_who_began_it`, [`console.spec.ts`](../web/e2e/console.spec.ts) |
