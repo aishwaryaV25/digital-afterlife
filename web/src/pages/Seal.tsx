@@ -8,7 +8,7 @@ import {
 } from "@phosphor-icons/react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useBlocker } from "@tanstack/react-router";
-import { type ChangeEvent, type SyntheticEvent, useEffect, useMemo, useRef, useState } from "react";
+import { type ChangeEvent, type ReactNode, type SyntheticEvent, useEffect, useMemo, useRef, useState } from "react";
 
 import { type Me, newAttempt, upload } from "../api";
 import { bytes as inBytes, date, many } from "../lib/format";
@@ -16,7 +16,7 @@ import { fingerprint } from "../lib/proof";
 import { isSealed, MOST, seal, type Sealed, unlockedName, unseal } from "../lib/seal";
 import { type Card, read } from "../lib/slip39";
 import { me, refresh } from "../live";
-import { Opened, OpenWithCards } from "../ui/Cards";
+import { Opened, OpenLockedFile } from "../ui/Cards";
 import { Button, Heading, Notice } from "../ui/kit";
 import { Site } from "../ui/Site";
 import { complain } from "../ui/toast";
@@ -27,14 +27,9 @@ const LOSE =
 const LETTER = "Dear family,\n\nThe keys to the boat are behind the blue tin.\nLook after each other.\n";
 
 interface Chosen {
-  /** Two files can have the same name and size. */
-  id: number;
   name: string;
   content: Uint8Array<ArrayBuffer>;
 }
-
-let chosenSoFar = 0;
-const choose = (name: string, content: Uint8Array<ArrayBuffer>): Chosen => ({ id: ++chosenSoFar, name, content });
 
 /** Locks a file so that only several people together can open it. Everything happens in the browser. */
 export function SealPage() {
@@ -64,8 +59,9 @@ export function SealPage() {
             <li>
               <h3>It works without this website</h3>
               <p>
-                The file and the cards follow two public standards, called age and SLIP-39. Free programs for both exist, and
-                each card says how to use them.
+                Keep the <OpeningPage>opening page</OpeningPage> next to the locked file. It is one small file that opens
+                locked files in the browser of a computer, without internet. Other programs can do it too, because the file
+                and the cards follow two public standards. Each card says how.
               </p>
             </li>
             <li>
@@ -106,7 +102,7 @@ function Lock() {
       const content = new Uint8Array(await file.arrayBuffer());
       if (now !== turn.current) return;
       if (isSealed(content)) return setProblem("This file is locked already. You can open it further down.");
-      setChosen(choose(file.name, content));
+      setChosen({ name: file.name, content });
       setSealed(null);
       setSafe(false);
     } catch {
@@ -142,7 +138,7 @@ function Lock() {
             className="large"
             onClick={() => {
               turn.current += 1;
-              setChosen(choose("letter.txt", new TextEncoder().encode(LETTER)));
+              setChosen({ name: "letter.txt", content: new TextEncoder().encode(LETTER) });
               setProblem(null);
             }}
           >
@@ -247,8 +243,16 @@ function Locked({ sealed, names, safe, onSafe }: LockedProps) {
           <PrinterIcon size={18} aria-hidden />
           Print the {total} cards
         </Button>
+        <OpeningPage className="button large">
+          <DownloadSimpleIcon size={18} aria-hidden />
+          Save the opening page
+        </OpeningPage>
         <KeepHere sealed={sealed} />
       </div>
+      <p className="hint">
+        Give everyone the opening page together with the locked file. It opens the file on a computer, without internet and
+        without this website. Try it once yourself.
+      </p>
       <label className="choice have-both">
         <input type="checkbox" checked={safe} onChange={(event) => onSafe(event.target.checked)} />
         I have the locked file, and all {total} cards on paper
@@ -368,7 +372,10 @@ interface PaperProps {
   name: string;
 }
 
-/** Only printed. It has to make sense to someone who finds it in thirty years. */
+/**
+ * Only printed. It has to make sense to someone who finds it in thirty years. The command has names of its own, because
+ * "$" in a name could mean something else there, and an empty folder, because it writes over a file without asking.
+ */
 function Paper({ words, index, sealed, name }: PaperProps) {
   return (
     <article>
@@ -386,9 +393,16 @@ function Paper({ words, index, sealed, name }: PaperProps) {
         ))}
       </ol>
       <p>
-        To open the file, bring {sealed.needed} cards together and go to {location.origin}/seal. If that no longer exists: the
-        cards follow the standard SLIP-39 and the file follows age. The program “shamir recover” (Python package
-        shamir-mnemonic) turns the cards into a password of 32 letters and numbers, and “age --decrypt” asks for it.
+        To open the file, bring {sealed.needed} cards together. Then open the page{" "}
+        <span className="whole">“open-locked-file.html”</span> on a computer. It should be next to the locked file, and it needs
+        no internet. If it is missing, look at {location.origin}/seal, but only if you are sure who runs that website.
+      </p>
+      <p>
+        It also works without us. The cards follow the standard SLIP-39 and the file follows age. The program “shamir
+        recover” (Python package shamir-mnemonic) turns the cards into a password of 32 letters and numbers. Copy the locked
+        file into an empty folder, and call it “locked.age”. There, this asks for the password:{" "}
+        <span className="mono whole">age --decrypt -o opened locked.age</span>. Then rename “opened” to “
+        {unlockedName(sealed.name)}”.
       </p>
       <p>Made on {date(new Date().toISOString())}</p>
     </article>
@@ -398,44 +412,23 @@ function Paper({ words, index, sealed, name }: PaperProps) {
 // --- opening ----------------------------------------------------------------------------------------------
 
 function Unlock() {
-  const [chosen, setChosen] = useState<Chosen | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
-
-  async function pick(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) return;
-    setProblem(null);
-    const content = await file.arrayBuffer().then(
-      (buffer) => new Uint8Array(buffer),
-      () => null,
-    );
-    if (!content || !isSealed(content)) {
-      setChosen(null);
-      return setProblem("This is not a file that was locked with cards. Its name usually ends in .age.");
-    }
-    setChosen(choose(file.name, content));
-  }
-
   return (
     <section className="seal-part" aria-labelledby="unlock-title">
       <h2 id="unlock-title">Open a locked file</h2>
-      <p>You need the locked file, and enough people with their cards.</p>
-      <div className="start">
-        <label className="button large file-button">
-          {chosen ? "Choose another locked file" : "Choose the locked file"}
-          <input type="file" className="hidden" onChange={(event) => void pick(event)} />
-        </label>
-      </div>
-      {problem && <Notice tone="bad">{problem}</Notice>}
-      {chosen && (
-        <div className="seal-form">
-          <p>
-            <strong>{chosen.name}</strong>
-          </p>
-          <OpenWithCards key={chosen.id} name={unlockedName(chosen.name)} load={() => Promise.resolve(chosen.content)} />
-        </div>
-      )}
+      <p>
+        You need the locked file, and enough people with their cards. The <OpeningPage>opening page</OpeningPage> does the
+        same without internet.
+      </p>
+      <OpenLockedFile />
     </section>
+  );
+}
+
+/** One file that opens locked files without this website. Made by vite.open.config.ts. */
+function OpeningPage({ className, children }: { className?: string; children: ReactNode }) {
+  return (
+    <a className={className} href="/open-locked-file.html" download>
+      {children}
+    </a>
   );
 }
