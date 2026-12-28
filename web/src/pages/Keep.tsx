@@ -1,61 +1,136 @@
 import { CheckCircleIcon, DownloadSimpleIcon } from "@phosphor-icons/react";
-import { type ChangeEvent, type DragEvent, useEffect, useRef, useState } from "react";
+import { useNavigate, useSearch } from "@tanstack/react-router";
+import { type ChangeEvent, createContext, type DragEvent, useContext, useEffect, useRef, useState } from "react";
 
-import { bytes as inBytes, list } from "../lib/format";
+import { ENGLISH, fill, pick, read, RIGHT_TO_LEFT, size as inBytes, type Words } from "../lib/languages";
 import { ENOUGH, PIECES } from "../lib/pieces";
 import { harmless, MOST, open, pack, type Piece, restore } from "../lib/saved";
 import { Button, Heading, Notice } from "../ui/kit";
+import { LanguagePicker } from "../ui/LanguagePicker";
 import { Rebuilt } from "../ui/Rebuilt";
 import { Site } from "../ui/Site";
 
-const PLACES = [
-  "this phone or computer",
-  "a USB stick in a drawer",
-  "an email to yourself",
-  "someone in your family",
-  "a friend in another town, or an online drive",
-];
+const PLACES = ["place1", "place2", "place3", "place4", "place5"] as const;
+
+interface Language {
+  code: string;
+  words: Words;
+}
+
+/** A sentence that is kept until it is shown, so that it follows when the language is changed. */
+interface Said {
+  key: keyof Words;
+  values?: Record<string, string>;
+}
+
+const Spoken = createContext<Language>({ code: "en", words: ENGLISH });
+
+function useSay() {
+  const { code, words } = useContext(Spoken);
+  return (key: keyof Words, values: Record<string, string> = {}) => fill(words[key], values, code);
+}
+
+const REMEMBERED = "afterlife.language";
+
+/** The language in the address, or chosen here before, or of the browser. */
+function useLanguage(): Language | null {
+  const { lang } = useSearch({ from: "/keep" });
+  const [language, setLanguage] = useState<Language | null>(null);
+  const code = pick([lang, stored(), ...navigator.languages]);
+  useEffect(() => {
+    let current = true;
+    read(code)
+      .then((words) => current && setLanguage({ code, words }))
+      // Without a connection the page still works, in the language it has.
+      .catch(() => current && setLanguage((old) => old ?? { code: "en", words: ENGLISH }));
+    return () => {
+      current = false;
+    };
+  }, [code]);
+  return language;
+}
+
+// Some browsers refuse storage in private windows.
+function stored(): string | null {
+  try {
+    return localStorage.getItem(REMEMBERED);
+  } catch {
+    return null;
+  }
+}
+
+function remember(code: string) {
+  try {
+    localStorage.setItem(REMEMBERED, code);
+  } catch {
+    // Then it is in the address only.
+  }
+}
 
 /** Something anyone can use today, without an account. Everything happens in the browser. */
 export function KeepPage() {
+  const language = useLanguage();
   return (
     <Site>
-      <div className="try">
-        <div className="hero-words">
-          <Heading title="Keep one file safe, for free" />
-          <p>
-            Your file becomes five pieces. You put them in five different places. If two places are lost, the other three
-            still bring your file back. No account, and nothing is sent anywhere.
-          </p>
-        </div>
-        <Save />
-        <Return />
-        <section className="keep-part" aria-labelledby="know-title">
-          <h2 id="know-title">Good to know</h2>
-          <ul className="more-list">
-            <li>
-              <h3>The pieces are not locked</h3>
-              <p>Someone with one piece may be able to read a part of your file. Give pieces only to people you trust.</p>
-            </li>
-            <li>
-              <h3>All five in one place do not help</h3>
-              <p>If they are all on one phone, they are all lost with that phone. Move them as soon as you have saved them.</p>
-            </li>
-            <li>
-              <h3>Keep your original too</h3>
-              <p>These pieces are one more way to get it back. They do not have to be the only one.</p>
-            </li>
-            <li>
-              <h3>It works even if this website is gone</h3>
-              <p>
-                Keep <a href="/bring-back.py" download>this small program</a> with your pieces. It brings the file back on
-                any computer with Python, without the internet.
-              </p>
-            </li>
-          </ul>
-        </section>
-      </div>
+      {language && (
+        <Spoken value={language}>
+          <div className="try keep" lang={language.code} dir={RIGHT_TO_LEFT.has(language.code) ? "rtl" : "ltr"}>
+            <Page />
+          </div>
+        </Spoken>
+      )}
     </Site>
+  );
+}
+
+function Page() {
+  const say = useSay();
+  const { code } = useContext(Spoken);
+  const navigate = useNavigate();
+  const note = say("machine");
+  return (
+    <>
+      <div className="hero-words">
+        <LanguagePicker
+          code={code}
+          label={say("language")}
+          ask={say("search")}
+          onPick={(lang) => {
+            remember(lang);
+            void navigate({ to: "/keep", search: { lang }, replace: true, resetScroll: false });
+          }}
+        />
+        <Heading title={say("title")} />
+        <p>{say("intro")}</p>
+        {note && (
+          <p className="translated">
+            <a href="https://github.com/aishwaryaV25/digital-afterlife/issues/new">{note}</a>
+          </p>
+        )}
+      </div>
+      <Save />
+      <Return />
+      <section className="keep-part" aria-labelledby="know-title">
+        <h2 id="know-title">{say("know")}</h2>
+        <ul className="more-list">
+          <li>
+            <p>{say("notLocked")}</p>
+          </li>
+          <li>
+            <p>{say("apart")}</p>
+          </li>
+          <li>
+            <p>{say("original")}</p>
+          </li>
+          <li>
+            <p>{say("offline")}</p>
+            <a href="/bring-back.py" download dir="ltr">
+              bring-back.py (Python)
+            </a>
+          </li>
+        </ul>
+      </section>
+    </>
   );
 }
 
@@ -88,19 +163,20 @@ interface Ready {
 }
 
 function Save() {
+  const say = useSay();
+  const { code } = useContext(Spoken);
   const [ready, setReady] = useState<Ready | null>(null);
   const [saved, setSaved] = useState<ReadonlySet<number>>(new Set());
   const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problem, setProblem] = useState(false);
   const links = useRef<HTMLOListElement>(null);
 
   useEffect(() => () => ready?.pieces.forEach(({ address }) => URL.revokeObjectURL(address)), [ready]);
 
   async function take([file]: File[]) {
-    setProblem(null);
+    setProblem(false);
     if (!file) return;
-    if (file.size === 0) return setProblem("This file is empty. Try another one.");
-    if (file.size > MOST) return setProblem(`This file is ${inBytes(file.size)}. Choose one below ${inBytes(MOST)}.`);
+    if (file.size === 0 || file.size > MOST) return setProblem(true);
     setBusy(true);
     try {
       const pieces = await pack(file.name, file.type, new Uint8Array(await file.arrayBuffer()));
@@ -110,7 +186,7 @@ function Save() {
       });
       setSaved(new Set());
     } catch {
-      setProblem("This browser could not read that file. Try another one.");
+      setProblem(true);
     } finally {
       setBusy(false);
     }
@@ -126,20 +202,18 @@ function Save() {
 
   return (
     <section className="keep-part" aria-labelledby="save-title" {...dropped((files) => void take(files))}>
-      <h2 id="save-title">Keep a file</h2>
-      <p>A photo, a certificate, a letter. Up to {inBytes(MOST)}.</p>
+      <h2 id="save-title">{say("keep")}</h2>
+      <p>{say("what", { size: inBytes(MOST, code) })}</p>
       <div className="start">
-        <FileButton label={busy ? "Making the pieces…" : ready ? "Choose another file" : "Choose a file"} onFiles={(files) => void take(files)} />
+        <FileButton label={say(busy ? "making" : "choose")} onFiles={(files) => void take(files)} />
       </div>
-      {problem && <Notice tone="bad">{problem}</Notice>}
+      {problem && <Notice tone="bad">{say("unusable", { size: inBytes(MOST, code) })}</Notice>}
       {ready && (
         <>
           <p role="status" className="verdict">
             <CheckCircleIcon size={28} weight="fill" aria-hidden />
             <span>
-              {saved.size === PIECES
-                ? "All five are saved. Now move each one to its own place."
-                : `${ready.name} is now five pieces. Save each one, then move it to its own place.`}
+              {saved.size === PIECES ? say("allSaved") : say("ready", { name: ready.name })}
             </span>
           </p>
           <ol className="parcels" ref={links}>
@@ -147,8 +221,8 @@ function Save() {
               <li key={address}>
                 <strong>{index + 1}</strong>
                 <span>
-                  For {PLACES[index]}
-                  <span className="quiet small block">{inBytes(size)}</span>
+                  {say(PLACES[index]!)}
+                  <span className="quiet small block">{inBytes(size, code)}</span>
                 </span>
                 <a
                   className={saved.has(index) ? "button" : "button primary"}
@@ -157,14 +231,14 @@ function Save() {
                   onClick={() => setSaved((old) => new Set(old).add(index))}
                 >
                   {saved.has(index) ? <CheckCircleIcon size={18} aria-hidden /> : <DownloadSimpleIcon size={18} aria-hidden />}
-                  {saved.has(index) ? "Saved" : "Save"}
-                  <span className="hidden"> piece {index + 1}</span>
+                  {say(saved.has(index) ? "saved" : "save")}
+                  <span className="hidden"> {say(PLACES[index]!)}</span>
                 </a>
               </li>
             ))}
           </ol>
           <div className="start">
-            <Button onClick={() => void all()}>Save all five at once</Button>
+            <Button onClick={() => void all()}>{say("saveAll")}</Button>
           </div>
         </>
       )}
@@ -178,26 +252,23 @@ interface Whole {
 }
 
 function Return() {
+  const say = useSay();
   const [pieces, setPieces] = useState<readonly Piece[]>([]);
   const [whole, setWhole] = useState<Whole | null>(null);
-  const [problems, setProblems] = useState<string[]>([]);
+  const [problems, setProblems] = useState<Said[]>([]);
   const first = pieces[0];
   const numbers = pieces.map(({ piece }) => piece);
   const more = ENOUGH - pieces.length;
 
   async function take(files: File[]) {
     const next = [...pieces];
-    const wrong: string[] = [];
+    const wrong: Said[] = [];
     for (const file of files) {
       const opened = await open(file).catch(() => ({ problem: "damaged" as const, name: file.name }));
       if ("problem" in opened) {
-        wrong.push(
-          opened.problem === "damaged"
-            ? `${opened.name} is damaged, so it is not used. Try another piece.`
-            : `${opened.name} is not one of the pieces.`,
-        );
+        wrong.push({ key: opened.problem === "damaged" ? "damaged" : "notPiece", values: { name: opened.name } });
       } else if (next[0] && next[0].file !== opened.piece.file) {
-        wrong.push(`${file.name} belongs to another file, ${opened.piece.name}.`);
+        wrong.push({ key: "otherFile", values: { name: file.name } });
       } else if (!next.some(({ piece }) => piece === opened.piece.piece)) next.push(opened.piece);
     }
     setPieces(next);
@@ -205,15 +276,15 @@ function Return() {
     if (next.length < ENOUGH || whole) return;
     const content = await restore(next);
     if (content) setWhole({ piece: next[0]!, content });
-    else setProblems([...wrong, "These pieces do not give back the original file. Start again with other ones."]);
+    else setProblems([...wrong, { key: "noMatch" }]);
   }
 
   return (
     <section className="keep-part" aria-labelledby="return-title" {...dropped((files) => void take(files))}>
-      <h2 id="return-title">Bring a file back</h2>
-      <p>Collect any three of its five pieces and choose them here, together or one by one.</p>
+      <h2 id="return-title">{say("back")}</h2>
+      <p>{say("backHow")}</p>
       <div className="start">
-        <FileButton label={pieces.length > 0 ? "Add more pieces" : "Choose the pieces"} many onFiles={(files) => void take(files)} />
+        <FileButton label={say(pieces.length > 0 ? "addPieces" : "choosePieces")} many onFiles={(files) => void take(files)} />
         {pieces.length > 0 && (
           <Button
             className="large"
@@ -223,13 +294,13 @@ function Return() {
               setProblems([]);
             }}
           >
-            Start again
+            {say("again")}
           </Button>
         )}
       </div>
-      {problems.map((problem) => (
-        <Notice key={problem} tone="bad">
-          {problem}
+      {problems.map(({ key, values }) => (
+        <Notice key={key + (values?.name ?? "")} tone="bad">
+          {say(key, values)}
         </Notice>
       ))}
       {first && (
@@ -238,22 +309,22 @@ function Return() {
             {Array.from({ length: PIECES }, (_, index) => (
               <li key={index} className={numbers.includes(index + 1) ? "holds" : ""}>
                 <strong>{index + 1}</strong>
-                <span>{numbers.includes(index + 1) ? "Here" : "Not here"}</span>
+                <span>{say(numbers.includes(index + 1) ? "here" : "missing")}</span>
               </li>
             ))}
           </ol>
           <p role="status" className="verdict">
             <span>
               {whole
-                ? `${first.name} is back.`
+                ? say("returned", { name: first.name })
                 : more > 0
-                  ? `${numbers.length > 1 ? "Pieces" : "Piece"} ${list([...numbers].sort().map(String))} of ${first.name}. Add ${more} more.`
-                  : "Putting it together…"}
+                  ? say("count", { have: [...numbers].sort().join(", "), need: String(more) })
+                  : ""}
             </span>
           </p>
         </>
       )}
-      {whole && <Rebuilt name={whole.piece.name} type={harmless(whole.piece.type)} content={whole.content} same />}
+      {whole && <Rebuilt name={whole.piece.name} type={harmless(whole.piece.type)} content={whole.content} same says={{ same: say("same"), download: say("download") }} />}
     </section>
   );
 }

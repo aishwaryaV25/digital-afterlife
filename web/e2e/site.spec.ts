@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 
 import type { Page } from "@playwright/test";
 
@@ -130,14 +130,14 @@ test.describe("a visitor", () => {
     const words = "Grandmother's recipes, all of them.";
     await keep.locator("input").setInputFiles({ name: "recipes.txt", mimeType: "text/plain", buffer: Buffer.from(words) });
     const saved: string[] = [];
-    for (const piece of [2, 4, 5]) {
+    for (const place of ["A USB stick", "Someone in your family", "A friend in another town"]) {
       const download = page.waitForEvent("download");
-      await keep.getByRole("link", { name: `Save piece ${piece}` }).click();
+      await keep.getByRole("link", { name: `Save ${place}` }).click();
       const path = info.outputPath((await download).suggestedFilename());
       await (await download).saveAs(path);
       saved.push(path);
     }
-    await expect(keep.getByRole("link", { name: "Saved piece 4" })).toBeVisible();
+    await expect(keep.getByRole("link", { name: "Saved Someone in your family" })).toBeVisible();
 
     const damaged = readFileSync(saved[0]!);
     damaged[damaged.length - 1]! ^= 1;
@@ -148,7 +148,7 @@ test.describe("a visitor", () => {
     await expect(back).toContainText("damaged is damaged, so it is not used");
     await expect(back).toContainText("holiday.txt is not one of the pieces");
     await back.locator("input").setInputFiles(saved.slice(0, 2));
-    await expect(back.getByRole("status")).toHaveText("Pieces 2 and 4 of recipes.txt. Add 1 more.");
+    await expect(back.getByRole("status")).toHaveText("Pieces you have: 2, 4. Still needed: 1.");
     await back.locator("input").setInputFiles(saved[2]!);
     await expect(back.getByRole("status")).toHaveText("recipes.txt is back.");
     await expect(back).toContainText(words);
@@ -163,6 +163,66 @@ test.describe("a visitor", () => {
     execFileSync(python, ["bring-back.py", ...saved], { cwd: info.outputDir });
     expect(readFileSync(info.outputPath("recipes.txt"), "utf8")).toBe(words);
   });
+
+  test("reads the page in their own language, found by where they live", async ({ page }, info) => {
+    await page.goto("/keep");
+    await page.getByRole("button", { name: "Language: English" }).click();
+    const search = page.getByRole("searchbox", { name: "Your country, state or language" });
+    await expect(search).toBeFocused();
+    await search.fill("greece");
+    await expect(page.locator(".languages-list")).toContainText("Not here yet: Greek");
+    await accessible(page);
+    await search.fill("kerala");
+    await page.getByRole("button", { name: "മലയാളം" }).click();
+    await expect(page.locator(".keep")).toHaveAttribute("lang", "ml");
+    await expect(page).toHaveURL(/lang=ml/);
+    // It is remembered without the address too.
+    await page.goto("/keep");
+    await expect(page.locator(".keep")).toHaveAttribute("lang", "ml");
+
+    // A whole round in a language that is written from right to left, and changed on the way.
+    await page.goto("/keep?lang=ar");
+    await expect(page.locator(".keep")).toHaveAttribute("dir", "rtl");
+    const [first, second] = [page.locator(".keep input[type=file]").first(), page.locator(".keep input[type=file]").nth(1)];
+    await first.setInputFiles({ name: "letter.txt", mimeType: "text/plain", buffer: Buffer.from("مرحبا") });
+    const saved: string[] = [];
+    for (const index of [0, 2, 3]) {
+      const download = page.waitForEvent("download");
+      await page.locator(".parcels a").nth(index).click();
+      const path = info.outputPath(`piece-${index}`);
+      await (await download).saveAs(path);
+      saved.push(path);
+    }
+    await second.setInputFiles(saved.slice(0, 2));
+    await page.locator(".languages > button").click();
+    await page.getByRole("button", { name: "Deutsch" }).click();
+    await expect(page.locator("#return-title ~ .verdict")).toHaveText("Vorhandene Teile: 1, 3. Noch nötig: 1.");
+    await second.setInputFiles(saved[2]!);
+    await expect(page.locator(".rebuilt")).toContainText("Genau gleich wie das Original");
+    await expect(page.locator(".rebuilt pre")).toHaveText("مرحبا");
+  });
+
+  test("fits a narrow phone in every language", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    for (const lang of readdirSync("src/lang").map((name) => name.replace(".json", ""))) {
+      await page.goto(`/keep?lang=${lang}`);
+      await expect(page.locator(`.keep[lang="${lang}"]`)).toBeVisible();
+      await page.locator(".keep input[type=file]").first().setInputFiles({ name: "a.txt", mimeType: "text/plain", buffer: Buffer.from("a") });
+      await expect(page.locator(".parcels li")).toHaveCount(5);
+      expect(await spills(page), lang).toEqual([]);
+    }
+  });
+
+  for (const lang of ["ar", "ml", "zh"]) {
+    test(`the page in ${lang}: accessible, and fits every width`, async ({ page }) => {
+      await page.goto(`/keep?lang=${lang}`);
+      await page.locator(".keep input[type=file]").first().setInputFiles({ name: "a.txt", mimeType: "text/plain", buffer: Buffer.from("a") });
+      await expect(page.locator(".parcels li")).toHaveCount(5);
+      await page.locator(".languages > button").click();
+      await accessible(page);
+      await fits(page);
+    });
+  }
 
   test("compares the ways to keep a file by switching computers off", async ({ page }) => {
     await page.goto("/welcome");
@@ -226,18 +286,22 @@ test.describe("a visitor", () => {
   }
 });
 
+/** What sticks out on the right or on the left, where Arabic text grows. */
+function spills(page: Page) {
+  return page.evaluate(() => {
+    const edge = document.documentElement.clientWidth + 1;
+    return [...document.querySelectorAll("#root *:not(.hidden)")]
+      .filter((element) => element.getBoundingClientRect().right > edge || element.getBoundingClientRect().left < -1)
+      .map((element) => `${element.tagName}.${element.className}`);
+  });
+}
+
 async function fits(page: Page) {
   for (const width of [320, 375, 768, 1024, 1920]) {
     await page.setViewportSize({ width, height: 800 });
     // Until it is drawn again, some sizes are still those of the last width.
     await page.evaluate(() => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn))));
-    const spills = await page.evaluate(() => {
-      const edge = document.documentElement.clientWidth + 1;
-      return [...document.querySelectorAll("#root *:not(.hidden)")]
-        .filter((element) => element.getBoundingClientRect().right > edge)
-        .map((element) => `${element.tagName}.${element.className}`);
-    });
-    expect(spills, `at ${width}`).toEqual([]);
+    expect(await spills(page), `at ${width}`).toEqual([]);
   }
 }
 

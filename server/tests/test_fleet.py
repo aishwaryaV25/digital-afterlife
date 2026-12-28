@@ -62,9 +62,13 @@ class Process:
         self.fleet, self.name = fleet, name
         self.folder = fleet.world.root / f"control-{name}"
         self.folder.mkdir(exist_ok=True)
-        with socket.create_server(("127.0.0.1", 0)) as free:
-            self.port = free.getsockname()[1]
+        self.starts = 0
         self.start()
+
+    @property
+    def port(self):
+        """The vault chooses it. Until then this is one where nobody answers."""
+        return int(self.port_file.read_text(encoding="ascii")) if self.port_file.exists() else 1
 
     def environment(self):
         settings = self.fleet.settings(self.name)
@@ -83,6 +87,9 @@ class Process:
     def start(self):
         pid = self.folder / "pid"
         pid.unlink(missing_ok=True)
+        # A new one each time, because others may be reading the last one.
+        self.starts += 1
+        self.port_file = self.folder / f"port {self.starts}"
         for left in self.folder.glob("* reached"):
             left.unlink()
         environment = os.environ | self.environment()
@@ -90,7 +97,7 @@ class Process:
             command = [
                 sys.executable,
                 Path(__file__).with_name("stoppable_vault.py"),
-                str(self.port),
+                self.port_file,
                 self.folder,
             ]
             self.process = subprocess.Popen(command, env=environment, stdout=log, stderr=log)
