@@ -39,6 +39,30 @@ const keep = createRoute({
   component: lazyRouteComponent(() => import("./pages/Keep"), "KeepPage"),
 });
 
+const check = createRoute({
+  getParentRoute: () => root,
+  path: "/check",
+  component: lazyRouteComponent(() => import("./pages/Check"), "CheckPage"),
+});
+
+const memory = createRoute({
+  getParentRoute: () => root,
+  path: "/memory",
+  component: lazyRouteComponent(() => import("./pages/Memory"), "MemoryPage"),
+});
+
+const year = createRoute({
+  getParentRoute: () => root,
+  path: "/year",
+  component: lazyRouteComponent(() => import("./pages/Year"), "YearPage"),
+});
+
+const plan = createRoute({
+  getParentRoute: () => root,
+  path: "/plan",
+  component: lazyRouteComponent(() => import("./pages/Plan"), "PlanPage"),
+});
+
 const join = createRoute({
   getParentRoute: () => root,
   path: "/join",
@@ -117,6 +141,10 @@ export const router = createRouter({
     tryIt,
     keep,
     join,
+    check,
+    memory,
+    plan,
+    year,
     shell.addChildren([vault, asset, map, nodes, ledger, measurements, people]),
   ]),
   defaultPreload: "intent",

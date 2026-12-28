@@ -8,6 +8,7 @@ import { type Me, post } from "../api";
 import { about, me, queries } from "../live";
 import { Button } from "./kit";
 import { complain } from "./toast";
+import { TOOLS } from "./Tools";
 
 export function Site({ children }: { children: ReactNode }) {
   const vault = useQuery(about).data;
@@ -24,8 +25,8 @@ export function Site({ children }: { children: ReactNode }) {
           <Link to="/welcome" hash="how" className="site-section">
             How it works
           </Link>
-          <Link to="/try" className="site-section">
-            Try your own file
+          <Link to="/welcome" hash="tools" className="site-section">
+            What you can do
           </Link>
           <Link to="/keep" className="site-section">
             Keep a file
@@ -37,6 +38,13 @@ export function Site({ children }: { children: ReactNode }) {
         {children}
       </main>
       <footer className="site-foot">
+        <nav aria-label="Without an account">
+          {TOOLS.map(({ to, name }) => (
+            <Link key={to} to={to}>
+              {name}
+            </Link>
+          ))}
+        </nav>
         <p>{vault ? `${vault.name}, version ${vault.version}` : "\u00a0"}</p>
         <p>
           <a href="/api/openapi.json">API description</a>
