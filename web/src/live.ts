@@ -68,6 +68,8 @@ export const myLogin = queryOptions({
   queryKey: ["login"],
   queryFn: () => get<{ email: string | null; changed_at: string | null }>("/me/login"),
 });
+/** How much of their room someone has used, in bytes. A room of 0 has no limit. */
+export const myRoom = queryOptions({ queryKey: ["assets", "room"], queryFn: () => get<{ used: number; room: number }>("/me/room") });
 export const requests = queryOptions({ queryKey: ["requests"], queryFn: () => get<AccountRequest[]>("/requests") });
 export const plan = queryOptions({ queryKey: ["plan"], queryFn: () => get<Plan | null>("/plan") });
 export const asked = queryOptions({ queryKey: ["asked"], queryFn: () => get<Asked[]>("/trusted-by") });

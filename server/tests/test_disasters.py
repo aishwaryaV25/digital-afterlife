@@ -41,6 +41,9 @@ from conftest import POSTGRES, drop_database, new_database
 DATA = random.Random(12).randbytes(30_000)
 SHA = hashlib.sha256(DATA).hexdigest()
 
+# These look for files on the nodes by their digests. test_encryption.py and others do so for encrypted ones.
+pytestmark = pytest.mark.plain
+
 
 def lose_the_database(world):
     key = (world.root / "vault/vault-key.pem").read_bytes()
@@ -706,7 +709,7 @@ def test_a_bad_signature_is_not_covered_for_by_an_older_good_one(world, monkeypa
     assert len(ledger.witnesses(ledger.witnessed_head())) == 5
 
 
-@pytest.mark.parametrize("start", [None, "0001", "0002", "0003", "0004", "0005", "0006"])
+@pytest.mark.parametrize("start", [None, "0001", "0002", "0003", "0004", "0005", "0006", "0007"])
 def test_the_tables_are_what_the_migrations_build(tmp_path, start):
     """From nothing, and from every release before this one."""
     url = new_database() if POSTGRES else f"sqlite:///{(tmp_path / 'new.db').as_posix()}"

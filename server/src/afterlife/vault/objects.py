@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import logging
 import math
+import os
 import shutil
 import tempfile
 import threading
@@ -25,7 +26,7 @@ from sqlalchemy import and_, delete, exists, func, or_, select, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, selectinload
 
-from afterlife.core import erasure
+from afterlife.core import erasure, sealed
 from afterlife.core.erasure import Policy
 from afterlife.only_one import AlreadyRunning
 
@@ -121,7 +122,12 @@ class Objects:
         scratch: Path,
         relocate_after: float,
         members: Members | None = None,
+        *,
+        encrypt: bool = True,
     ) -> None:
+        self._encrypt = encrypt
+        # Whoever recovers this vault has its signing key, from the recovery kit, and so has this one too.
+        self._key_lock = sealed.KeyLock(ledger.signer.secret_for(b"afterlife keys of files"))
         self._db, self._nodes, self._ledger = db, nodes, ledger
         self._members = members or Alone()
         self._relocate_after = timedelta(seconds=relocate_after)
@@ -261,15 +267,18 @@ class Objects:
     # --- writing ------------------------------------------------------------------------------------
 
     @contextmanager
-    def store(self, source: Path, sha256: str, size: int, policy: Policy) -> Iterator[Stored]:
+    def store(
+        self, source: Path, sha256: str, size: int, policy: Policy, person: str = ""
+    ) -> Iterator[Stored]:
         """Put an object on its nodes, and keep its copies reserved while the caller commits it.
 
         The caller must hold locked(sha256). Without a commit the object is cleaned up again.
+        Encrypted content is shared only with what the same person has stored.
 
         The plan is saved before any bytes move. If the vault dies half way, the plan says what to clean up.
         """
         with self._job() as job:
-            yield self._store(job, source, sha256, size, policy)
+            yield self._store(job, source, sha256, size, policy, person)
 
     def commit(self, session: Session, stored: Stored) -> Object:
         """Make sure that the copies are safe, in the transaction that adds whatever needs them."""
@@ -279,22 +288,57 @@ class Objects:
         self._finish(session, [stored.job])
         return held
 
-    def _store(self, job: str, source: Path, sha256: str, size: int, policy: Policy) -> Stored:
+    def _prepare(
+        self, source: Path, sha256: str, size: int, policy: Policy, person: str, folder: Path
+    ) -> tuple[Path, Object]:
+        """The file to cut into pieces, and what the catalogue would say about it."""
+        planned = Object(id=new_id(), sha256=sha256, size=size, k=policy.k, n=policy.n, scope="")
+        if not self._encrypt:
+            return source, planned
+        mine = {"sha256": sha256, "k": policy.k, "n": policy.n, "scope": person}
+        with self._db.read() as session:
+            known = session.scalar(select(Object).filter_by(**mine))
+        key, locked = sealed.new_key(), None
+        if known is not None and known.locked_key:
+            # The same key makes the same pieces, which heals a node that has lost one of them.
+            with suppress(sealed.CannotOpen):
+                key, locked = self._key_lock.open(known.locked_key, sha256), known.locked_key
+        try:
+            made = sealed.seal(source, sha256, key, folder)
+            # A mistake here would only be found by whoever wants the file back.
+            if sealed.unseal(made.path, key, size, Path(os.devnull)) != sha256:
+                raise sealed.Different
+        except (sealed.Different, sealed.CannotOpen) as error:
+            raise ChangedOnTheWay("the upload changed on this server before it was stored") from error
+        planned.scope = person
+        planned.sealed_sha256, planned.sealed_size = made.sha256, made.size
+        planned.locked_key = locked or self._key_lock.lock(key, sha256)
+        return made.path, planned
+
+    def _store(self, job: str, source: Path, sha256: str, size: int, policy: Policy, person: str) -> Stored:
         with self.workspace() as folder:
+            source, planned = self._prepare(source, sha256, size, policy, person, folder)
+            stored_sha256, stored_size = planned.stored
             fragments = erasure.encode(source, policy, folder)
             # The upload was hashed as it came in, and has waited on a disk of ours since. If that changed it,
             # the pieces would match their own digests and still be of the wrong file. Nobody would know until
             # it was read.
-            length = policy.fragment_size(size)
+            length = policy.fragment_size(stored_size)
             actual = fragments[0].sha256 if policy.k == 1 else erasure.digest_file(source)
-            if actual != sha256 or any(fragment.size != length for fragment in fragments):
+            if actual != stored_sha256 or any(fragment.size != length for fragment in fragments):
                 raise ChangedOnTheWay("the upload changed on this server before it was stored")
             up = self._up()
             with self._db.write() as session:
-                known = session.scalar(select(Object).filter_by(sha256=sha256, k=policy.k, n=policy.n))
+                known = session.scalar(
+                    select(Object).filter_by(sha256=sha256, k=policy.k, n=policy.n, scope=planned.scope)
+                )
+                if known is not None and known.stored != planned.stored:
+                    # Another vault was first, with another key, or this one now compresses differently. These
+                    # pieces would not fit those, so they become an object that nothing else shares.
+                    known, planned.scope = None, planned.id
                 if known is None:
                     homes = self.place(sha256, policy.n, up)
-                    known = Object(sha256=sha256, size=size, k=policy.k, n=policy.n)
+                    known = planned
                     known.fragments = [
                         Fragment(position=f.index, sha256=f.sha256, size=f.size, node=home)
                         for f, home in zip(fragments, homes, strict=True)
@@ -406,15 +450,28 @@ class Objects:
         if found.sha256 != expected:
             raise Unrecoverable("the catalogue points at different content than this version recorded")
         with self.workspace() as folder:
-            return self._assemble(found, copies, folder, target)
+            if found.locked_key is None:
+                return self._assemble(found, copies, folder, target)
+            closed = folder / "sealed"
+            sources = self._assemble(found, copies, folder, closed)
+            try:
+                key = self._key_lock.open(found.locked_key, found.sha256)
+                if sealed.unseal(closed, key, found.size, target) != found.sha256:
+                    raise sealed.CannotOpen("what was encrypted is not the original")
+            except sealed.CannotOpen as error:
+                target.unlink(missing_ok=True)
+                raise Unrecoverable(str(error)) from error
+            return sources
 
     def _assemble(self, found: Object, copies: list[Copy], folder: Path, target: Path) -> list[str]:
+        """Put the pieces together. If the content is encrypted, so is the result: this needs no key."""
         policy = Policy(found.k, found.n)
         good = self._gather(found, copies, policy.k, folder)
         if len(good) < policy.k:
             raise Unrecoverable(f"{len(good)} of the {policy.k} fragments needed can be reached")
         pieces = {position: path for position, (_, path) in good.items()}
-        if erasure.decode(pieces, policy, found.size, target) != found.sha256:
+        sha256, size = found.stored
+        if erasure.decode(pieces, policy, size, target) != sha256:
             raise Unrecoverable("the fragments match their digests but not the original")
         return sorted({copy.node for copy, _ in good.values()})
 

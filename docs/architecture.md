@@ -26,12 +26,39 @@ Nodes are separate HTTP services, each with its own disk and its own key. There 
 
 A storage policy is `(k, n)`: any `k` of `n` pieces rebuild the file.
 
-- `k = 1` is plain copies. Every piece *is* the original file, byte for byte, so it can be read off a node's disk
-  with no software of ours.
+- `k = 1` is copies. Every piece is the whole file, [encrypted](#files-are-encrypted-before-they-leave-the-vault). With
+  `AFTERLIFE_ENCRYPT=false` it is the original, byte for byte, and can be read off a node's disk with no software of ours.
 - `k > 1` is Reed–Solomon coding over GF(2⁸) with a Cauchy matrix. It survives as many losses as copies do with
   less disk. The price is that one piece is not readable on its own.
 
 Placement, checking, reading, repair and measurement are the same code for both.
+
+### Files are encrypted before they leave the vault
+
+A new file is compressed if that makes it smaller, encrypted, and only then cut into pieces. So the order is
+
+    file → zlib → AES-256-GCM → Reed–Solomon → nodes
+
+- **Each file has a random key of its own.** That key is locked with one that the vault works out from its signing key
+  (HKDF-SHA256), and is kept in the catalogue and in the manifest. The recovery kit holds the signing key, so there is
+  no further secret to lose, and what brings back the history also opens the files.
+- **Nothing here was invented.** The chunks of 1 MiB follow the STREAM construction, which age uses too. A chunk that
+  was changed, moved, repeated or cut off does not open. [`sealed.py`](../server/src/afterlife/core/sealed.py) describes
+  every byte, and a test opens a file from that description alone.
+- **No key and nonce are used for two contents.** The key for the chunks depends on the file's key, on what is encrypted,
+  and on whether it was compressed.
+- **Checking and repairing need no key.** The catalogue has the digest of the encrypted form as well. Only reading opens
+  it, and then checks the original's digest too. A new file is opened once before an upload is acknowledged.
+- **One person's identical files are stored once, but not those of different people.** Pieces shared between people
+  would show each of them that somebody else has the same file. That costs room, and privacy is worth it.
+
+Files that were stored before this stay as they are. They can be read, checked, repaired and recovered as before.
+Adding one again stores it encrypted, and withdrawing the old one deletes its plain pieces.
+
+**What it does not hide.** The vault holds the key, so whoever runs it can read every file. For what they must not read
+there is [*Lock a file*](#a-file-can-be-locked-with-cards). Nodes still see manifests: names, titles, descriptions and
+the SHA-256 of the original, which confirms a guess at what a file is. They also see how large its encrypted form is.
+A locked key lies in the same backups as its file, so deleting it does not reach into a backup made earlier.
 
 ### The ledger has witnesses
 
@@ -281,8 +308,7 @@ account, with no isolation. The demo trusts one, the sample it ships with. Only 
 
 - **No public assets.** Everything is private or shared with named people. Public storage that cannot be changed
   raises privacy and moderation problems this prototype does not solve.
-- **No encryption at rest.** A lost key destroys an archive as surely as a lost disk. If you do not trust the people
-  who run your nodes, [lock files with cards](#a-file-can-be-locked-with-cards) before adding them.
+- **No pieces shared between versions.** A new version is stored whole, even if one word changed.
 - **No second database.** Several vaults can share an archive, but not outlive its PostgreSQL server. If that stops,
   files wait safely on the nodes, but nobody can read them through a vault until it is back.
 

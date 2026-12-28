@@ -412,7 +412,15 @@ def _object(
     session: Session, object_id: str, manifest: dict[str, Any], inventories: dict[str, set[str]]
 ) -> Object:
     storage, file = manifest["storage"], manifest["file"]
-    known = session.scalar(select(Object).filter_by(sha256=file["sha256"], k=storage["k"], n=storage["n"]))
+    same = {"sha256": file["sha256"], "k": storage["k"], "n": storage["n"]}
+    closed, scope = storage.get("sealed"), ""
+    if closed is None:
+        known = session.scalar(select(Object).filter_by(**same, scope=scope))
+    else:
+        # Only pieces made with the same key fit together. The same person may have stored it anew since.
+        known, scope = session.get(Object, object_id), manifest["provenance"]["submitted_by"]
+        if session.scalar(select(Object.id).filter_by(**same, scope=scope)):
+            scope = object_id
     if known is not None:
         # An upload may have put it here and then failed. A version needs it now.
         known.committed = True
@@ -423,6 +431,10 @@ def _object(
         size=file["size"],
         k=storage["k"],
         n=storage["n"],
+        scope=scope,
+        sealed_sha256=closed and closed["sha256"],
+        sealed_size=closed and closed["size"],
+        locked_key=closed and closed["key"],
         committed=True,
     )
     used: set[str] = set()

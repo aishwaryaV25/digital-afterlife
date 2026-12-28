@@ -36,7 +36,8 @@ POSTGRES = os.environ.get("AFTERLIFE_TEST_POSTGRES")
 class World:
     """Five nodes and a vault. Nodes outlive the vault, as they would in life."""
 
-    def __init__(self, root, count=5):
+    def __init__(self, root, count=5, encrypt=True):
+        self.encrypt = encrypt
         self.root = root
         self.databases = {}
         self.names = [f"node-{index + 1}" for index in range(count)]
@@ -66,7 +67,12 @@ class World:
                 for name in names
             ],
             policies=POLICIES,
-            **{"relocate_after_seconds": 3600, "allow_faults": True, "database_url": self.database(folder)}
+            **{
+                "relocate_after_seconds": 3600,
+                "allow_faults": True,
+                "encrypt": self.encrypt,
+                "database_url": self.database(folder),
+            }
             | overrides,
         )
         headers = {"authorization": f"Bearer {SECRET}"}
@@ -166,8 +172,8 @@ def migrated():
 
 
 @pytest.fixture
-def world(tmp_path):
-    world = World(tmp_path)
+def world(tmp_path, request):
+    world = World(tmp_path, encrypt=not request.node.get_closest_marker("plain"))
     world.vault.monitor.tick()
     yield world
     world.close()

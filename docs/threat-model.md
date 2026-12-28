@@ -15,6 +15,11 @@ What the system defends against, what it does not, and where each defence is tes
 | --- | --- | --- |
 | A disk changes a bit | Every file on a node is named by its SHA-256 and re-read on a schedule | `test_damage_is_found_repaired_and_recorded` |
 | The vault's own disk changes an upload before it is stored | It is hashed again after it was cut into pieces, and refused if it is not what arrived | `test_an_upload_that_went_bad_on_this_server_is_refused_not_stored` |
+| The disk of a node is stolen, or whoever runs it looks | Files are encrypted with keys that no node can open. Names, descriptions and fingerprints are not | `test_no_node_sees_what_is_in_a_file` |
+| Encrypted pieces are changed, swapped or cut off | They do not open, and the original's digest is checked as well | `test_any_change_is_noticed`, `test_chunks_cannot_be_swapped_or_left_out` |
+| Someone changes a file's key in the database | It opens only with this vault's key and for this content. Nothing is handed out | `test_a_key_that_was_changed_in_the_catalogue_gives_nothing` |
+| A few bytes unpack to gigabytes | Opening stops at the size on record | `test_no_more_comes_out_than_was_put_in` |
+| One person fills all the room | A limit for each person, `AFTERLIFE_ROOM_PER_PERSON`, off unless set. `afterlife site` sets 50 MB | `test_one_person_cannot_take_all_the_room`, `test_uploads_at_the_same_time_do_not_get_past_the_limit` |
 | A node lies about a file it lost | The vault can fetch the bytes and hash them itself, and always does before serving | `test_the_vault_checks_bytes_itself_when_asked` |
 | As many nodes disappear as the policy allows | Any `k` pieces rebuild the file | `test_reads_survive_exactly_the_losses_the_policy_promises` |
 | The database is lost | It is rebuilt from the nodes and a backup of the vault's key | `test_a_vault_from_its_first_day_to_its_worst` |
@@ -35,7 +40,7 @@ What the system defends against, what it does not, and where each defence is tes
 | A faulty node says that it holds a good copy, so that the last one is deleted | The vault fetches and hashes what remains before it deletes | `test_a_node_cannot_have_the_last_good_copy_deleted_by_claiming_to_have_one` |
 | One hostile node during recovery | Histories count only if the vault signed them. A conflict stops recovery instead of being guessed away | `test_one_lying_node_cannot_stop_or_win_a_recovery` |
 | A guess at someone else's asset ID | "Not yours" and "does not exist" give the same answer | `test_private_means_indistinguishable_from_absent` |
-| An upload used to learn whether a file is already here | Nothing in the answer, the history or the timestamps differs | `test_a_second_owner_cannot_tell_that_the_file_was_here_before` |
+| An upload used to learn whether a file is already here | Nothing in the answer, the history or the timestamps differs, and people do not share pieces | `test_a_second_owner_cannot_tell_that_the_file_was_here_before`, `test_people_do_not_share_so_nobody_learns_what_others_have` |
 | An uploaded web page tries to act as the console | Files are always sent as downloads, with a policy that allows no scripts | `test_stored_files_can_never_act_as_part_of_the_site` |
 | A stranger who asked for an account uses the key before anyone approved it | Until an admin approves, the key belongs to no account and opens nothing | `test_a_key_opens_nothing_until_an_admin_approves_it` |
 | A stranger asks for accounts to learn who has one | A name that is taken is not refused. Only the admin sees the clash | `test_asking_does_not_tell_who_has_an_account` |
