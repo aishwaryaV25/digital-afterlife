@@ -363,7 +363,7 @@ function Editor({ plan, start, others, files, more, example, onOutdated }: Edito
   }
 
   return (
-    <div className="plan">
+    <div className="handover">
       <TimeTravel rules={rules} needed={draft.helpers.length ? draft.needed : 0} />
       <form
         className="plan-form"

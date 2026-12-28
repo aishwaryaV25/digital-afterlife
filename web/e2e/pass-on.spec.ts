@@ -190,7 +190,7 @@ test("a file is locked, printed, kept, and opened with cards", async ({ page }) 
 
   // Leaving or choosing another file would lose the cards, so the page asks. Staying keeps them.
   page.once("dialog", (dialog) => void dialog.dismiss());
-  await page.getByRole("link", { name: "Try your own file" }).click();
+  await page.getByRole("link", { name: "How it works" }).click();
   await expect(page).toHaveURL(/\/seal$/);
   const another = { name: "another.txt", mimeType: "text/plain", buffer: Buffer.from("something else") };
   page.once("dialog", (dialog) => void dialog.dismiss());

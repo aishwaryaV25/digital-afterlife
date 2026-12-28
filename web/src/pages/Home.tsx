@@ -1,10 +1,13 @@
 import { Link } from "@tanstack/react-router";
 
+import { Facts } from "../ui/Facts";
 import { Film } from "../ui/Film";
 import { Needs } from "../ui/Needs";
+import { SelfTest } from "../ui/SelfTest";
 import { Site, Start } from "../ui/Site";
 import { Story } from "../ui/Story";
 import { Strength } from "../ui/Strength";
+import { Tools } from "../ui/Tools";
 
 const TROUBLES = [
   {
@@ -34,6 +37,15 @@ const TROUBLES = [
 ];
 
 const ANSWERS = [
+  {
+    question: "Is a cloud drive not enough?",
+    answer:
+      "It is a good second copy. But it follows what you do: a file you delete or spoil is soon gone or spoiled there too. And if you lose the account, you lose the copy.",
+  },
+  {
+    question: "What does it cost?",
+    answer: "Nothing. The code is open, so anybody can run it, change it, or check that it does what it says.",
+  },
   {
     question: "Can a file still be lost?",
     answer: "Yes, if too many computers with a copy fail before new copies are made. Above you can see how many that is.",
@@ -79,6 +91,35 @@ export function HomePage() {
     <Site>
       <Story />
 
+      <section id="tools" className="site-part" aria-labelledby="tools-title">
+        <div className="lead">
+          <h2 id="tools-title">Start with something small, today</h2>
+          <p>All of this is free, needs no account, and happens on your own device. Your files and memories are sent nowhere.</p>
+        </div>
+        <Tools />
+      </section>
+
+      <section className="site-part" aria-labelledby="test-title">
+        <h2 id="test-title">How safe are your files right now?</h2>
+        <SelfTest />
+      </section>
+
+      <section className="site-part" aria-labelledby="facts-title">
+        <div className="lead">
+          <h2 id="facts-title">What most people learn too late</h2>
+          <p>Losing files is normal. These numbers say how normal, and what to do about it.</p>
+        </div>
+        <Facts />
+      </section>
+
+      <section className="site-part" aria-labelledby="needs-title">
+        <div className="lead">
+          <h2 id="needs-title">What do you want to keep?</h2>
+          <p>Everybody has something that must not get lost. Choose yours.</p>
+        </div>
+        <Needs />
+      </section>
+
       <section id="video" className="site-part" aria-labelledby="video-title">
         <h2 id="video-title">Watch the real thing do it</h2>
         <figure className="film">
@@ -97,14 +138,6 @@ export function HomePage() {
             </details>
           </figcaption>
         </figure>
-      </section>
-
-      <section className="site-part" aria-labelledby="needs-title">
-        <div className="lead">
-          <h2 id="needs-title">What do you want to keep?</h2>
-          <p>Everybody has something that must not get lost. Choose yours.</p>
-        </div>
-        <Needs />
       </section>
 
       <section id="survives" className="site-part" aria-labelledby="survives-title">

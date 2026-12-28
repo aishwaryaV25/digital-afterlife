@@ -57,7 +57,7 @@
   white-space: normal;
 }
 
-.plan {
+.handover {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
   gap: 2rem 2.5rem;
@@ -82,7 +82,7 @@
 }
 
 @media (max-width: 72rem) {
-  .plan {
+  .handover {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -349,7 +349,7 @@
   vertical-align: -0.1875rem;
 }
 
-.names {
+.card-names {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
   gap: 0.5rem;

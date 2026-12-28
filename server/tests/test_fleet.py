@@ -26,7 +26,7 @@ import pytest
 import uvicorn
 from sqlalchemy import func, select
 
-from afterlife.vault.db import Asset, Fragment, Reservation, Version
+from afterlife.vault.db import Asset, Deletion, Fragment, Reservation, Version
 from afterlife.vault.nodes import Nodes
 from afterlife.vault.service import Vault
 from conftest import SECRET
@@ -194,16 +194,25 @@ class RealFleet(Fleet):
     def settle(self, seconds=60):
         """Wait until nothing is left over from those that died, and everything is whole."""
         vault = self.observer
+        found = {}
 
         def whole():
             # What any vault may do at any time, whoever leads.
             vault.monitor.tick(check_everything=True)
             with vault.db.read() as session:
-                states = set(session.scalars(select(Fragment.state)))
-                left = session.scalar(select(func.count()).select_from(Reservation))
-            return not left and states <= {"intact"} and self.strays() == []
+                states = sorted(set(session.scalars(select(Fragment.state))))
+                reserved = session.execute(select(Reservation.vault, Reservation.node, Reservation.sha256))
+                found.update(states=states, reserved=[tuple(row) for row in reserved])
+            found["strays"] = self.strays()
+            return not found["reserved"] and set(states) <= {"intact"} and not found["strays"]
 
-        until(whole, seconds)
+        try:
+            until(whole, seconds)
+        except AssertionError as error:
+            # Without this, nobody could tell what was left over, and why.
+            with vault.db.read() as session:
+                queued = [(d.node, d.kind, d.sha256) for d in session.scalars(select(Deletion))]
+            raise AssertionError(f"not whole after {seconds} s: {found}, {queued=}") from error
         vault.ledger.publish()
         report = vault.ledger.recheck()
         assert report["chain_intact"] and report["matches_witnesses"]

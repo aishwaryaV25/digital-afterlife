@@ -188,7 +188,7 @@ function Lock() {
           </div>
           <details className="more">
             <summary>Write names on the cards</summary>
-            <div className="names">
+            <div className="card-names">
               {Array.from({ length: people }, (_, index) => (
                 <input
                   key={index}
