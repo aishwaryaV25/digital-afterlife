@@ -420,7 +420,7 @@ export const put = <T = void>(path: string, body?: unknown, person?: string) => 
 export const patch = <T = void>(path: string, body: unknown) => call<T>("PATCH", path, body);
 export const remove = <T = void>(path: string, person?: string) => call<T>("DELETE", path, undefined, person);
 
-/** Who read a question: the language model that the operator runs, or fixed rules. */
+/** Who read a question: a language model at Groq, or fixed rules on the server. */
 export type Reader = "model" | "rules";
 
 export interface Understanding {

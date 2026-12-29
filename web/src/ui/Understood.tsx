@@ -16,7 +16,7 @@ interface UnderstoodProps {
 }
 
 const READ_BY: Record<Reader, string> = {
-  model: "A small AI model of this vault read your question. It can be wrong.",
+  model: "An AI model at Groq read your question. It can be wrong.",
   rules: "Simple rules for English read your question. They can be wrong.",
 };
 

@@ -57,7 +57,10 @@ DEFAULT_POLICIES = [
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_prefix="AFTERLIFE_", env_nested_delimiter="__")
+    # What was given can hold secrets, and an error about something else would show them.
+    model_config = SettingsConfigDict(
+        env_prefix="AFTERLIFE_", env_nested_delimiter="__", hide_input_in_errors=True
+    )
 
     data: Path = Path("data/vault")
     database_url: str = ""
@@ -107,13 +110,16 @@ class Settings(BaseSettings):
         default=None, description="Lets whoever sends it read /metrics. Without one there are no metrics"
     )
 
-    ask_model: str = Field(
-        default="",
-        max_length=200,
-        description="The model in Ollama that reads questions about the archive. Without one, fixed rules do",
+    groq_key: SecretStr | None = Field(
+        default=None, description="Lets a model at Groq read questions. Without a key, fixed rules do"
     )
-    ask_address: str = Field(default="http://127.0.0.1:11434", description="Where that Ollama is")
-    ask_seconds: float = Field(default=30.0, gt=0, description="How long to wait for it")
+    ask_model: str = Field(
+        default="openai/gpt-oss-120b", max_length=200, description="Which of Groq's models"
+    )
+    ask_seconds: float = Field(default=10.0, gt=0, description="How long to wait for it")
+    ask_per_person: int = Field(
+        default=20, ge=0, description="How many questions of one person go to Groq in a day. 0 for no limit"
+    )
 
     session_hours: int = Field(default=12, gt=0)
     secure_cookies: bool = True
@@ -141,6 +147,13 @@ class Settings(BaseSettings):
         if len(token.get_secret_value()) < 24:
             raise ValueError("use at least 24 characters")
         return token
+
+    @field_validator("groq_key")
+    @classmethod
+    def _filled_in(cls, key: SecretStr | None) -> SecretStr | None:
+        # Copied by hand, so a space or a line end may have come along.
+        given = key.get_secret_value().strip() if key else ""
+        return SecretStr(given) if given else None
 
     @field_validator("nodes")
     @classmethod

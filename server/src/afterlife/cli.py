@@ -226,7 +226,7 @@ def serve(
 ) -> None:
     """Run the API, the console and the background monitor."""
     try:
-        serve_app(Settings(), host, port)  # type: ignore[call-arg]
+        serve_app(read_settings(), host, port)
     except AlreadyRunning as error:
         raise fail(f"Stop the running vault first: {error}.") from error
     except Unavailable as error:

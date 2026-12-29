@@ -1,10 +1,10 @@
-"""Asks a model that a company runs, to compare it with our own.
+"""Asks a model that a company runs. The vault does the same with Groq, in asking.py.
 
-Only for made-up questions. With the real thing, the question and the names in it would go to that company.
+Only for made-up questions.
 Keys are read from keys.env beside this file, which Git ignores. Each is sent only to the service it is for.
 
     python hosted.py groq                                    lists the models it has
-    python measure.py practice groq/NAME --examples
+    python measure.py practice groq/NAME
 """
 
 from __future__ import annotations
@@ -55,17 +55,27 @@ def _call(service: str, path: str, body: dict[str, Any] | None = None) -> Any:
             wait = error.headers.get("Retry-After") or ""
             seconds = float(wait) if wait.replace(".", "", 1).isdigit() else 15.0
             if error.code not in (429, 500, 502, 503) or not left or seconds > LONGEST_WAIT:
-                said = error.read().decode(errors="replace")[:400]
+                said = error.read().decode(errors="replace")[:400].replace(key_of(service), "(the key)")
+                if "json_validate_failed" in said:
+                    # Groq's way of saying that the model wrote something else than the form.
+                    return {"choices": [{"message": {"content": ""}}]}
                 raise SystemExit(f"{service} answered {error.code}: {said}") from None
             time.sleep(seconds + 1)
     raise AssertionError
 
 
-def ask(name: str, messages: list[dict[str, str]]) -> tuple[Any, float]:
+def ask(name: str, messages: list[dict[str, str]], form: dict[str, Any] | None = None) -> tuple[Any, float]:
     """The form, and how long that took, with any waiting for a free place. None if it is not a form."""
     service, _, model = name.partition("/")
+    body: dict[str, Any] = {"model": model, "messages": messages, "temperature": 0}
+    if form:
+        body["response_format"] = {
+            "type": "json_schema",
+            "json_schema": {"name": "search", "strict": True, "schema": form},
+        }
+        body["reasoning_effort"] = "low"
     began = time.perf_counter()
-    said = _call(service, "/chat/completions", {"model": model, "messages": messages, "temperature": 0})
+    said = _call(service, "/chat/completions", body)
     seconds = time.perf_counter() - began
     text = said["choices"][0]["message"].get("content") or ""
     try:

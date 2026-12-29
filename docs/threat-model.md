@@ -39,6 +39,7 @@ What the system defends against, what it does not, and where each defence is tes
 | Nodes were exchanged before the database was lost | The ledger records who the witnesses are, and recovery needs enough of those too | `test_recovery_asks_the_nodes_that_were_witnesses_not_only_those_it_is_given` |
 | A faulty node says that it holds a good copy, so that the last one is deleted | The vault fetches and hashes what remains before it deletes | `test_a_node_cannot_have_the_last_good_copy_deleted_by_claiming_to_have_one` |
 | One hostile node during recovery | Histories count only if the vault signed them. A conflict stops recovery instead of being guessed away | `test_one_lying_node_cannot_stop_or_win_a_recovery` |
+| The key for Groq gets out | It stays on the server. No page, answer or log contains it | `test_the_key_goes_to_groq_and_into_nothing_else` |
 | The language model that reads questions is wrong, or is tricked by what someone calls themselves | It can only fill in a search form, which is checked. The catalogue searches, and shows nobody more than they may see. The model hears only of people whose files the asker can see | `test_a_name_cannot_give_the_model_orders`, `test_the_rules_step_in_when_the_model_is_of_no_use`, `test_only_those_whose_files_someone_can_see_are_mentioned` |
 | A guess at someone else's asset ID | "Not yours" and "does not exist" give the same answer | `test_private_means_indistinguishable_from_absent` |
 | An upload used to learn whether a file is already here | Nothing in the answer, the history or the timestamps differs, and people do not share pieces | `test_a_second_owner_cannot_tell_that_the_file_was_here_before`, `test_people_do_not_share_so_nobody_learns_what_others_have` |
@@ -82,6 +83,13 @@ What the system defends against, what it does not, and where each defence is tes
   the vault can set that clock, but can read the files anyway.
 - **The people who run the nodes.** Nodes hold plain originals. Anyone with access to a node's disk can read them. Lock a
   file [with cards](architecture.md#a-file-can-be-locked-with-cards) before adding it, and they cannot.
+- **Groq reading your questions, if you turn that on.** Whoever chooses *Ask* sends the question to Groq, a company in the
+  United States, with the date, their first name and those of up to 12 people whose files they can see. If two of these have
+  the same first name, it is their whole names. The page says so before, and the server sends nothing for a page that did
+  not. Files, results and the list of titles stay in the vault, but whatever someone types into a question goes along. [Groq
+  says](https://console.groq.com/docs/your-data) that it does not keep questions, except for up to 30 days to look into
+  errors or abuse. You can switch that off in its settings. Without a key nothing is sent, and searching without *Ask* never
+  sends anything.
 - **A stolen access key.** Whoever has it is that person, for everything: they can read and delete files, change a plan, or
   say in their name that someone else is gone. A new key, from an admin, ends that at once. The ledger shows what was done.
 - **Lost cards.** If fewer are left than it takes, a locked file stays locked for ever. Nothing here can open it.

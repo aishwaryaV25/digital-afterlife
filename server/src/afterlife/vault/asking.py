@@ -1,9 +1,13 @@
 """Turns a question such as "Sana's videos from last month" into a search.
 
-A small language model does it if the operator runs one, and fixed rules for English if not. Either way the
-result is only a filled-in form. The search itself is done by the catalogue, which shows people nothing that
-they may not see. So the worst that a wrong answer, or a trick in someone's name, can do is a search for the
-wrong thing.
+A language model at Groq does it if the operator has a key for that, and fixed rules for English if not.
+Either way the result is only a filled-in form. The search itself is done by the catalogue, which shows people
+nothing that they may not see. So the worst that a wrong answer, or a trick in someone's name, can do is a
+search for the wrong thing.
+
+Groq is a company. It gets the question, the day, the first name of the person and those of the people whose
+files they can see, or whole names if two are the same. It gets no file and no result. It is only asked for
+people whose page told them so.
 
 The rules and the request to the model are those that were measured, as ask/README.md describes.
 """
@@ -15,6 +19,8 @@ import json
 import logging
 import re
 import threading
+import time
+from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
@@ -34,9 +40,12 @@ log = logging.getLogger("afterlife.asking")
 LONGEST = 200
 MOST_WORDS = 8
 MOST_PEOPLE = 12
-"""Whom the model is told about. It learned with a handful, and a long list would not fit."""
+"""Whom the model is told about. Nobody else's name has to leave the vault."""
 MOST_TITLES = 2000
-AT_ONCE = 2
+AT_ONCE = 8
+GROQ = "https://api.groq.com/openai/v1"
+LONGEST_REST = 3600.0
+"""Seconds. However long Groq says that its free share is used up, it is asked again after this."""
 
 
 @dataclass(frozen=True)
@@ -165,15 +174,71 @@ def by_rules(question: str, asker: Asker, known: frozenset[str] = frozenset()) -
 # --- the model --------------------------------------------------------------------------------------------
 
 
+INSTRUCTIONS = """\
+You turn a question about a family archive into a search form. Answer with JSON only.
+
+Fields:
+- "words": the subject of the files, in English and spelled correctly. If the question names a subject, it must
+  be here. Leave out words for the kind of file, for who added it, for when, and words like "files",
+  "everything" or "stuff". Use [] only if no subject is named.
+- "kind": "photo", "video", "sound", "document" (also papers and scans) or "table" (spreadsheets), if the
+  question asks for one kind of file. Otherwise null.
+- "by": who added or shared the files: one of the names at the end, or "me" if the question says "my" or "I added".
+  Null if the question does not say who. In "Ann's photos" the photos are by Ann. In "Ann's birthday" Ann is part of
+  the subject, so she belongs in "words".
+- "since", "until": the first and the last day the files were added, as YYYY-MM-DD. Null if the question says
+  nothing about time. For "since" fill in only the first day. For "before" fill in only the last day, which is
+  the day before the time that is named.
+
+Take care:
+- "my", "mine" and "I added", in any language, mean that "by" is "me".
+- A name is "by" if it belongs to a word for files, or to nothing else, also in other languages: "fotos de Leo".
+- A name that belongs to an event or a thing is part of the subject, so it goes into "words", and not into "by".
+- "kind" is only for a question that says photo, video, paper or the like. A contract is a subject.
+
+In these examples today is Friday, 2024-06-14, and the others are Leo and Mia.
+zoo
+{"words": ["zoo"], "kind": null, "by": null, "since": null, "until": null}
+Leo's pictures of the zoo from last year
+{"words": ["zoo"], "kind": "photo", "by": "Leo", "since": "2023-01-01", "until": "2023-12-31"}
+everything I added since April
+{"words": [], "kind": null, "by": "me", "since": "2024-04-01", "until": null}
+Leo's birthday
+{"words": ["Leo", "birthday"], "kind": null, "by": null, "since": null, "until": null}
+Mia's vidoes of Leo's brithday
+{"words": ["Leo", "birthday"], "kind": "video", "by": "Mia", "since": null, "until": null}
+tractor papers before 2022
+{"words": ["tractor"], "kind": "document", "by": null, "since": null, "until": "2021-12-31"}
+les documents de Mia
+{"words": [], "kind": "document", "by": "Mia", "since": null, "until": null}
+files from March 2022
+{"words": [], "kind": null, "by": null, "since": "2022-03-01", "until": "2022-03-31"}
+my pictures of the zoo
+{"words": ["zoo"], "kind": "photo", "by": "me", "since": null, "until": null}
+fotos de Leo de 2022
+{"words": [], "kind": "photo", "by": "Leo", "since": "2022-01-01", "until": "2022-12-31"}
+what I shared of Mia's concert
+{"words": ["Mia", "concert"], "kind": null, "by": "me", "since": null, "until": null}
+the contract from Leo
+{"words": ["contract"], "kind": null, "by": "Leo", "since": null, "until": null}"""  # noqa: E501
+
+
 def messages(question: str, asker: Asker) -> list[dict[str, str]]:
-    """What the model was trained with, word for word. Small models count days badly, so it is told them."""
+    """What is the same for everyone comes first. Groq does not count a beginning that it has just seen.
+
+    Models count days badly, so it is told them.
+    """
     today = asker.today
     told = "; ".join(f"{name} is {since} to {until}" for name, (since, until) in _spans(today).items())
-    system = (
-        f"Turn the question into a search form.\nAsking: {asker.me}. Others: {', '.join(asker.others)}.\n"
+    now = (
+        f"Now for the real question. The person asking is {asker.me}. "
+        f"Others who add files: {', '.join(asker.others)}.\n"
         f"Today is {today:%A}, {today}. Here {told}."
     )
-    return [{"role": "system", "content": system}, {"role": "user", "content": question}]
+    return [
+        {"role": "system", "content": f"{INSTRUCTIONS}\n\n{now}"},
+        {"role": "user", "content": question},
+    ]
 
 
 def form(asker: Asker) -> dict[str, Any]:
@@ -189,6 +254,7 @@ def form(asker: Asker) -> dict[str, Any]:
             "until": day,
         },
         "required": ["words", "kind", "by", "since", "until"],
+        "additionalProperties": False,
     }
 
 
@@ -211,6 +277,7 @@ def read(answer: Any, asker: Asker) -> Search:
     if since and until and since > until:
         raise ValueError("ends before it begins")
     split = tuple(word.lower() for text in words for word in text.split())
+    " ".join(split).encode()  # Half a character cannot be sent to a browser. That is a ValueError too.
     return Search(split, kind, names[by.lower()] if by else None, since, until)
 
 
@@ -256,12 +323,19 @@ class Asking:
     def __init__(self, settings: Settings, db: Database, client: httpx2.Client | None = None) -> None:
         self._db, self._model = db, settings.ask_model
         self._client = client
-        if self._model and client is None:
-            # Nobody has to wait long to learn that there is no model today.
-            patience = httpx2.Timeout(settings.ask_seconds, connect=1.0)
-            self._client = httpx2.Client(base_url=settings.ask_address, timeout=patience, trust_env=False)
-        # A model takes all of a small computer. Whoever comes while it is busy gets the rules.
+        if settings.groq_key and client is None:
+            self._client = httpx2.Client(
+                base_url=GROQ,
+                headers={"authorization": f"Bearer {settings.groq_key.get_secret_value()}"},
+                # Nobody has to wait long to learn that it cannot be reached today.
+                timeout=httpx2.Timeout(settings.ask_seconds, connect=3.0),
+            )
+        # So that a slow answer cannot keep everyone else waiting. Whoever comes then gets the rules.
         self._free = threading.BoundedSemaphore(AT_ONCE)
+        self._rested = 0.0
+        # Everyone who visits a public demo is the same person there, so nobody could be told apart.
+        self._share = 0 if settings.demo_read_only else settings.ask_per_person
+        self._day, self._asked, self._counting = 0, Counter[str](), threading.Lock()
 
     def owners(self, user: User) -> list[str]:
         """Everyone whose files this person can see."""
@@ -277,45 +351,80 @@ class Asking:
             texts = [f"{title} {description[:500]}" for title, description in session.execute(newest)]
         return frozenset(re.findall(r"\w+", " ".join(texts).lower()))
 
-    def understand(self, user: User, question: str, today: date) -> tuple[Search, Literal["model", "rules"]]:
+    def understand(
+        self, user: User, question: str, today: date, *, groq: bool
+    ) -> tuple[Search, Literal["model", "rules"]]:
         """What the question looks for, and who read it. Nothing about it is logged here."""
         called = single_words({user.name, *self.owners(user)})
         full = {short: name for name, short in called.items()}
         question = _renamed(" ".join(question.split()), called)
         me = called[user.name]
         asker = Asker(me, _likely(set(full) - {me}, question), today)
-        search, reader = self._ask_model(question, asker), "model"
+        search, reader = self._ask_model(user, question, asker) if groq else None, "model"
         if search is None:
             everyone = replace(asker, others=tuple(sorted(set(full) - {me})))
             search, reader = by_rules(question, everyone, self._known(user)), "rules"
         by = full[search.by] if search.by else None
         return replace(search, by=by, words=search.words[:MOST_WORDS]), reader
 
-    def _ask_model(self, question: str, asker: Asker) -> Search | None:
-        """None if there is no model, or if it is busy, slow or wrong. The rules have to do then."""
-        if self._client is None or not self._free.acquire(blocking=False):
+    def _has_a_share_left(self, user: User) -> bool:
+        """So that one person cannot use up what Groq gives everyone together."""
+        if not self._share:
+            return True
+        with self._counting:
+            if (day := int(time.monotonic() // 86400)) != self._day:
+                self._day = day
+                self._asked.clear()
+            self._asked[user.id] += 1
+            return self._asked[user.id] <= self._share
+
+    def _ask_model(self, user: User, question: str, asker: Asker) -> Search | None:
+        """None if there is no key, or if Groq is used up, slow or wrong. The rules have to do then."""
+        if self._client is None or time.monotonic() < self._rested or not self._free.acquire(blocking=False):
             return None
         try:
+            if not self._has_a_share_left(user):
+                return None
             response = self._client.post(
-                "/api/chat",
+                "/chat/completions",
                 json={
                     "model": self._model,
                     "messages": messages(question, asker),
-                    "format": form(asker),
-                    "stream": False,
-                    "keep_alive": "5m",
-                    # Small, because this may have to fit beside everything else on a laptop.
-                    "options": {"temperature": 0, "seed": 1, "num_ctx": 1536, "num_predict": 160},
+                    "response_format": {
+                        "type": "json_schema",
+                        "json_schema": {"name": "search", "strict": True, "schema": form(asker)},
+                    },
+                    "reasoning_effort": "low",
+                    "temperature": 0,
+                    "max_completion_tokens": 1000,
                 },
             )
+            if response.status_code == 429:
+                said = response.headers.get("retry-after", "")
+                self._rest(float(said) if said.replace(".", "", 1).isdigit() else 60.0)
+                log.warning("Groq has no room for more questions now, so the rules read them")
+                return None
+            if response.status_code in {401, 403}:
+                self._rest(LONGEST_REST)
+                log.error("Groq refuses the key in AFTERLIFE_GROQ_KEY, so the rules read the questions")
+                return None
             response.raise_for_status()
-            return read(json.loads(response.json()["message"]["content"]), asker)
-        except (httpx2.HTTPError, ValueError, KeyError, TypeError) as error:
+            answer = json.loads(response.json()["choices"][0]["message"]["content"])
+            # An empty form would look for everything, and seem to have understood.
+            if not isinstance(answer, dict) or set(answer) != set(form(asker)["required"]):
+                raise ValueError("not the whole form")
+            return read(answer, asker)
+        except (httpx2.HTTPError, ValueError, LookupError, TypeError) as error:
             # Without its text, which could repeat the question.
             log.warning("the model gave no usable answer: %s", type(error).__name__)
             return None
         finally:
             self._free.release()
+
+    def _rest(self, seconds: float) -> None:
+        """Asking again before that is over helps nobody, and sends questions for nothing."""
+        with self._counting:
+            self._rested = max(self._rested, time.monotonic() + min(seconds, LONGEST_REST))
 
     def close(self) -> None:
         if self._client:

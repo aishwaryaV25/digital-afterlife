@@ -346,20 +346,22 @@ never been started.
 ## Questions in plain words
 
 The search box also takes questions such as *Sana's videos from last month*. Fixed rules for English read them, unless you
-run the small language model that was trained for this. It understands more, and other languages too:
-[how it was made and measured](../ask/README.md). It needs [Ollama](https://ollama.com), 1.8 GB of memory and no graphics
-card. Once `ask/join.py` has made its file:
+give the vault a key for [Groq](https://groq.com). A language model there understands more, and other languages too:
+[how it is measured](../ask/README.md). Everyone who may use the vault can then ask, with nothing to install.
 
-```sh
-cd ask && ollama create ask-archive -f trained/Modelfile && cd ../server
-AFTERLIFE_ASK_MODEL=ask-archive .venv/bin/afterlife demo
-```
+1. Make a key at [console.groq.com/keys](https://console.groq.com/keys).
+2. Give it to the vault as `AFTERLIFE_GROQ_KEY`. With Docker Compose, put it into `.env`. On Vercel:
+   `vercel env add AFTERLIFE_GROQ_KEY production`, and then deploy again.
 
-On a laptop an answer takes about 4 seconds, and the first one about 15, because the model is loaded then. If it is off, slow, wrong
-or busy with two other questions, the rules answer. People see how their question was understood, and can change it.
+Know this before you do:
 
-Keep Ollama on the vault's own computer, or reach it over a connection you trust. It has not been tried with the vault in
-Docker yet, where `127.0.0.1` would be the container itself.
+- **Questions and names go to Groq,** mostly first names. The page says so beside the search box.
+  [What that means](threat-model.md#what-it-does-not-protect-against).
+- **The free plan takes 100 questions a day** for each model, and 10 a minute, from all your visitors together (December
+  2026). One person gets 20 of them. In a public demonstration everyone is the same visitor, so there one can use them all
+  up. After that, or if Groq is slow, gone or wrong, the rules answer. The vault leaves Groq alone for as long as it asks
+  for, but for an hour at most.
+- **It can be wrong.** People see how their question was understood, and can change it.
 
 ## Settings
 
@@ -387,9 +389,10 @@ Set as environment variables. A list or an object is written as JSON.
 | `AFTERLIFE_METRICS_TOKEN` | none | At least 24 characters. Whoever sends it may read `/metrics`. Without it there are none |
 | `AFTERLIFE_REBUILDS` | `off` | `docker` lets owners rebuild software. [Read this first](threat-model.md#running-archived-software) |
 | `AFTERLIFE_TRUSTED_REBUILDS` | none | SHA-256 digests that may run without a container |
-| `AFTERLIFE_ASK_MODEL` | none | The model in [Ollama](#questions-in-plain-words) that reads questions. Without one, fixed rules for English do |
-| `AFTERLIFE_ASK_ADDRESS` | `http://127.0.0.1:11434` | Where that Ollama is. Questions and first names are sent there |
-| `AFTERLIFE_ASK_SECONDS` | 30 | How long to wait for it before the rules step in |
+| `AFTERLIFE_GROQ_KEY` | none | Lets a model at [Groq](#questions-in-plain-words) read questions. Without it, fixed rules for English do |
+| `AFTERLIFE_ASK_MODEL` | `openai/gpt-oss-120b` | Which of Groq's models. It has to accept a strict JSON schema |
+| `AFTERLIFE_ASK_SECONDS` | 10 | How long to wait for it before the rules step in |
+| `AFTERLIFE_ASK_PER_PERSON` | 20 | How many questions of one person go to Groq in a day, counted by each running vault. 0 for no limit |
 | `AFTERLIFE_SESSION_HOURS` | 12 | How long a browser stays signed in |
 | `AFTERLIFE_ACCOUNT_REQUESTS` | false | Lets visitors ask for an account on the website. An admin approves or declines under *People* |
 | `AFTERLIFE_SECURE_COOKIES` | true | Turn off only for plain HTTP on your own computer |

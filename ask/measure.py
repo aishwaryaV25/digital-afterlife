@@ -1,7 +1,7 @@
 """How often does a question find exactly the right files?
 
     python measure.py practice rules
-    python measure.py test qwen2.5:3b --examples
+    python measure.py practice groq/openai/gpt-oss-120b
 
 Writes every answer to results/, so that a number can be looked into, and goes on where it was interrupted.
 """
@@ -82,7 +82,7 @@ def sure(form: Any, world: World, files: list[File], known: frozenset[str]) -> b
 def main() -> None:
     options = argparse.ArgumentParser(description=__doc__)
     options.add_argument("which", choices=("practice", "test", "final"))
-    options.add_argument("who", help="`today`, `rules`, `rules-spelling`, or the name of a model in Ollama")
+    options.add_argument("who", help="`today`, `rules`, `rules-spelling`, or a model as `groq/NAME`")
     options.add_argument("--examples", action="store_true", help="show the model a few examples")
     options.add_argument(
         "--rules-first", action="store_true", help="ask the model only if the rules are unsure"
@@ -108,7 +108,10 @@ def main() -> None:
         elif chosen.who == "rules-spelling":
             form = rules.understand(one.text, world, known)
         elif chosen.who.partition("/")[0] in hosted.SERVICES:
-            form, _ = hosted.ask(chosen.who, model.messages(one.text, world, examples=chosen.examples))
+            if chosen.who.startswith("groq/"):
+                form, _ = hosted.ask(chosen.who, model.groq_messages(one.text, world), model.form_of(world))
+            else:
+                form, _ = hosted.ask(chosen.who, model.messages(one.text, world, examples=chosen.examples))
         else:
             try:
                 form = model.understand(

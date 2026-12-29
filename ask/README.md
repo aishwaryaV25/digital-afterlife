@@ -1,13 +1,36 @@
 # Ask your archive
 
-Can a small language model turn "photos of Goa that Ravi shared last year" into an exact search? This measures it, before
-anything is trained, and then again after training. The vault uses the result: its search box also takes questions.
-[How to turn the model on](../docs/operations.md#questions-in-plain-words).
+Can a language model turn "photos of Goa that Ravi shared last year" into an exact search? This measures it: for fixed rules,
+for a small model before and after training, and for the models at Groq. **The vault uses Groq,** and the rules if there is
+no key for it. [How to turn it on](../docs/operations.md#questions-in-plain-words).
 
 The model only fills in a form (words, kind of file, person, first and last day). It cannot open, change, share or delete
-anything. It runs on this computer, and the archive and the people in the questions are made up.
+anything. The archive and the people in the questions are made up.
 
-## What was found
+## With Groq
+
+Groq needs nothing on anybody's computer, so everyone who may use the vault can ask. The model there has not been trained
+for this. It gets instructions and 12 examples. Measured on 2026-12-29 with the 38 practice questions:
+
+| Who answers the practice questions | Right | In other languages |
+| --- | --- | --- |
+| Fixed rules that also correct spelling | 34 of 38 | 1 of 5 |
+| `openai/gpt-oss-20b`, first instructions | 31 | 2 |
+| `openai/gpt-oss-120b`, first instructions | 33 | 4 |
+| **`openai/gpt-oss-120b`, present instructions, as in the vault** | **35** | **5** |
+| `qwen/qwen3.8-27b`, first instructions | 36 | 5 |
+| Our own small model after training, described below | 37 | 4 |
+
+- **This is practice, not a result.** The instructions were improved with these questions, so new ones may go worse. The 100
+  locked questions have not been put to Groq yet. The free plan allows 100 a day for each model.
+- **In English the rules are about as good.** Other languages are what Groq adds.
+- **`qwen/qwen3.8-27b` may be better,** but Groq offers it as a preview that can end at short notice. One setting changes the model.
+- **A strict form is not quite a promise.** The 20b model twice gave nothing at all. In the vault the rules then answer.
+- **How it goes wrong.** It takes "Yuki's graduation" for something that Yuki added, and a lease for a kind of file.
+
+## A small model on a laptop
+
+The vault does not use this model any more. What follows is how it was measured and trained.
 
 100 test questions, on a laptop without a graphics card, 2026-12-28 and 29. "Right" means that a question finds exactly the
 right files, no more and no fewer. The range is where the true share probably is (95 %).
@@ -55,28 +78,28 @@ The 100 questions in [`final.txt`](questions/final.txt) were written and locked 
   [`join.py`](join.py) makes that file.
 - **How it goes wrong.** It put Lisbon into London, left out "Momo" and took January 2026 for January 2027. So the app has to
   show what was searched for, and let people change it.
-- **In the vault** the model gets the same words as here, and the rules are the same too. A test in
-  [`test_asking.py`](../server/tests/test_asking.py) compares them for every question. New there are full names, which become first names before the
-  model sees them. That part has tests, but no measurement of its own.
-- **Not tried yet:** the models of Groq and Gemini, for which [`hosted.py`](hosted.py) is ready.
 
 ## How far to trust this
 
 - Claude wrote the questions, the rules and the instructions. Real people ask differently, and nobody was asked.
+- The vault sends Groq the same words as [`measure.py`](measure.py), and its rules are the same too. A test in
+  [`test_asking.py`](../server/tests/test_asking.py) compares them for every question. New there are full names, which become
+  first names before the model sees them. That part has tests, but no measurement of its own.
 - Rules and instructions were written with 38 practice questions, about other people, files and days. They were fixed before
   the test questions were run, once.
 - A hundred questions are few. Between 65 and 71 there may be no real difference.
 - Each question has files that are wrong in one respect only, so half an answer does not pass.
-- One model was tried, a small one. Its memory was limited to 1536 tokens, which its instructions and answers fit into.
+- Only one small model was tried on the laptop. Its memory was limited to 1536 tokens, which its instructions and answers fit into.
 
 ## Run it
 
+Put your key into `keys.env` beside these files, as `GROQ_API_KEY=…`. Git ignores that file.
+
 ```sh
-python measure.py test rules-spelling
-python measure.py test qwen2.5:3b --examples                 # needs Ollama
-python measure.py test qwen2.5:3b --examples --rules-first
+python measure.py practice rules-spelling
+python measure.py practice groq/openai/gpt-oss-120b
 python -m pytest
 ```
 
-Every answer is in `results/`. Delete a file there to ask the model again. `practice-…-first-try.json` was made with an earlier
-version of the instructions (18 of 38, and 17 with the present ones).
+Every answer is in `results/`. Delete a file there to ask the model again. Each `…-first-try.json` was made with earlier
+instructions. For the small model on the laptop these were 18 of 38, and 17 with the later ones.

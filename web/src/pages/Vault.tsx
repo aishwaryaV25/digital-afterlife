@@ -6,7 +6,7 @@ import { type FormEvent, type PointerEvent, useEffect, useRef, useState } from "
 import { type Listed, type Overview, post, type Reader, type Understanding } from "../api";
 import { count, date, every, bytes as inBytes, many, plainFormat } from "../lib/format";
 import { filtersFrom, today } from "../lib/search";
-import { assets, overview, PAGE, useMe } from "../live";
+import { about, assets, overview, PAGE, useMe } from "../live";
 import { Ago, Bones, Button, Copies, Failure, Heading, Notice } from "../ui/kit";
 import { Cover } from "../ui/Cover";
 import { Guide } from "../ui/Guide";
@@ -67,6 +67,7 @@ export function VaultPage() {
   const navigate = useNavigate({ from: "/" });
   const person = useMe();
   const summary = useQuery(overview);
+  const groq = useQuery(about).data?.groq;
   const { data, error, refetch, isPlaceholderData } = useQuery(assets(filters, withdrawn, page));
   // What the box holds: the question if there was one, or else the words.
   const said = filters.asked ?? filters.q ?? "";
@@ -74,7 +75,7 @@ export function VaultPage() {
   const [asList, setAsList] = useState(wasList);
 
   const question = useMutation({
-    mutationFn: (asked: string) => post<Understanding>("/ask", { question: asked, today: today() }),
+    mutationFn: (asked: string) => post<Understanding>("/ask", { question: asked, today: today(), groq: groq ?? false }),
   });
   // Whoever types on has changed their mind. An answer that comes after that is for a question nobody asks any more.
   const latest = useRef("");
@@ -135,7 +136,7 @@ export function VaultPage() {
               onChange={(event) => setText(event.target.value)}
             />
           </label>
-          <Button type="submit" busy={waiting}>
+          <Button type="submit" busy={waiting} aria-describedby={groq ? "where-questions-go" : undefined}>
             Ask
           </Button>
         </form>
@@ -164,6 +165,12 @@ export function VaultPage() {
           ))}
         </div>
       </search>
+      {groq && (
+        <p className="quiet small" id="where-questions-go">
+          <strong>Ask</strong> sends your question to Groq, an AI company, with today’s date, your name and the names of the people
+          whose files you can see. The files stay here. Searching without <strong>Ask</strong> sends it nothing.
+        </p>
+      )}
       {question.error && question.variables === text.trim() && <Notice tone="bad">{question.error.message}</Notice>}
       {filters.asked && !waiting && (
         <Understood

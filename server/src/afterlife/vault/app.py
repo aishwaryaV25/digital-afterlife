@@ -289,6 +289,8 @@ class Question(BaseModel):
     question: str = Field(min_length=1, max_length=LONGEST)
     today: date = Field(ge=date(1970, 1, 1), le=date(9000, 1, 1))
     """Where the person is, which can be another day than here."""
+    groq: bool = False
+    """Whether they were told that their question goes to Groq. If not, it stays here."""
 
 
 class Days(BaseModel):
@@ -462,6 +464,7 @@ def create_app(vault: Vault, topics: Topics) -> FastAPI:
             "demo_read_only": settings.demo_read_only,
             "account_requests": settings.account_requests,
             "notice": settings.notice,
+            "groq": settings.groq_key is not None,
         }
 
     @api.post("/session", dependencies=[Depends(same_site)])
@@ -734,7 +737,7 @@ def create_app(vault: Vault, topics: Topics) -> FastAPI:
     @api.post("/ask")
     def ask(body: Question, user: Anyone) -> dict[str, Any]:
         """What a question seems to look for. It searches nothing yet, so that people can put it right."""
-        search, reader = vault.asking.understand(user, body.question, body.today)
+        search, reader = vault.asking.understand(user, body.question, body.today, groq=body.groq)
         return {
             "words": list(search.words),
             "kind": search.kind,

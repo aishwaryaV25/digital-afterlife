@@ -32,7 +32,7 @@ SUPPORTS = ["conditional-delete", "ledger-ahead"]
 
 
 class NodeSettings(BaseSettings):
-    model_config = SettingsConfigDict(env_prefix="AFTERLIFE_NODE_")
+    model_config = SettingsConfigDict(env_prefix="AFTERLIFE_NODE_", hide_input_in_errors=True)
 
     name: str = Field(pattern=r"^[a-z0-9][a-z0-9.-]{0,62}$")
     secret: SecretStr = Field(min_length=24)

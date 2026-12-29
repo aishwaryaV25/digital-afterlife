@@ -245,6 +245,22 @@ A fourth look, at these eight, found nothing critical, but five cases that are r
 These five have been tested, but not reviewed again. For the last thirteen, except the dialog and the open pages, the repair
 was taken out again to see that its test fails without it.
 
+## Review of the questions that go to Groq
+
+A model at Groq replaced the one on the operator's own computer. GPT Astra 6.2 looked through that change and found eight
+defects:
+
+| | Found | Repair | Test |
+| --- | --- | --- | --- |
+| 1 | An error in one setting showed the others, and so the key for Groq or a node's secret | The message names the setting and shows no values | `test_an_error_in_the_settings_does_not_show_the_secrets` |
+| 2 | A page that could not learn about Groq showed no notice, and its questions were sent all the same | The page tells the server that it showed the notice. Without that nothing is sent | `test_nothing_is_sent_for_someone_who_was_not_told` |
+| 3 | The notice did not mention the date, or that whole names are sent if two people share a first name | It says "today's date" and "names" | |
+| 4 | A shorter pause that Groq asked for ended a longer one | The longer one counts | `test_a_shorter_rest_does_not_end_a_longer_one` |
+| 5 | After Groq had refused the key, every further question was still sent | Groq is left alone for an hour | `test_a_refused_key_is_not_tried_with_every_question` |
+| 6 | An empty answer counted as a search for everything, and half a character in one made the server fail | Both count as no answer, and the rules step in | `test_the_rules_step_in_when_the_model_is_of_no_use` |
+| 7 | One person could use up the questions that everyone shares | 20 a day for each person | `test_one_person_cannot_use_up_what_everyone_shares` |
+| 8 | An answer that arrives in many slow pieces can take longer than the time limit | **No change.** The limit is for each piece, and Groq sends such a short answer in one | |
+
 ## Known and accepted
 
 - If a vault dies while it is moving a copy, the node may keep a copy that the catalogue does not list. It stays

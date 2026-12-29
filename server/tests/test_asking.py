@@ -10,11 +10,14 @@ from pathlib import Path
 
 import httpx2
 import pytest
+from pydantic import ValidationError
 from sqlalchemy import update
 from tests.test_api import Api, add
 
+from afterlife.node.app import NodeSettings
 from afterlife.vault import asking
 from afterlife.vault.asking import Asker, Asking, Search, by_rules, read, single_words
+from afterlife.vault.config import Settings
 from afterlife.vault.db import Asset
 
 TODAY = date(2026, 12, 29)
@@ -41,13 +44,13 @@ def measured(monkeypatch):
 
 
 class Model:
-    """Answers in place of Ollama."""
+    """Answers in place of Groq."""
 
-    def __init__(self, api, answer):
+    def __init__(self, api, answer, **settings):
         self.answer, self.asked = answer, []
-        settings = api.world.vault.settings.model_copy(update={"ask_model": "ask-archive"})
         client = httpx2.Client(base_url="http://model", transport=httpx2.MockTransport(self._reply))
-        api.world.vault.asking = Asking(settings, api.world.vault.db, client)
+        changed = api.world.vault.settings.model_copy(update=settings)
+        api.world.vault.asking = Asking(changed, api.world.vault.db, client)
 
     def _reply(self, request):
         self.asked.append(json.loads(request.content))
@@ -56,11 +59,11 @@ class Model:
         if isinstance(self.answer, httpx2.Response):
             return self.answer
         text = self.answer if isinstance(self.answer, str) else json.dumps(NOTHING | self.answer)
-        return httpx2.Response(200, json={"message": {"content": text}})
+        return httpx2.Response(200, json={"choices": [{"message": {"content": text}}]})
 
 
-def ask(client, question, today=TODAY):
-    response = client.post("/api/ask", json={"question": question, "today": str(today)})
+def ask(client, question, today=TODAY, groq=True):
+    response = client.post("/api/ask", json={"question": question, "today": str(today), "groq": groq})
     assert response.status_code == 200, response.text
     return response.json()
 
@@ -83,8 +86,8 @@ def test_the_vault_reads_questions_as_the_measured_programs_do(measured, which):
     for one in asked:
         for words in (frozenset(), known):
             assert by_rules(one.text, asker, words) == read(rules.understand(one.text, world, words), asker)
-        assert asking.messages(one.text, asker) == model.short_messages(one.text, world)
-    assert asking.form(asker) == model._form(world)
+        assert asking.messages(one.text, asker) == model.groq_messages(one.text, world)
+    assert asking.form(asker) == model.form_of(world)
 
 
 # --- finding ----------------------------------------------------------------------------------------------
@@ -156,8 +159,10 @@ def test_the_model_reads_the_question_if_there_is_one(api):
     assert found["reader"] == "model" and found["by"] == "Ravi Kumar" and found["until"] is None
     assert found["words"] == ["goa", "beach"] and found["since"] == "2026-01-01"
     system, question = model.asked[0]["messages"]
-    assert question["content"] == "Ravi's pictures of goa beach this year", "it learned with first names"
-    assert "Asking: Sana. Others: Ravi." in system["content"]
+    assert question["content"] == "Ravi's pictures of goa beach this year", "first names are enough"
+    assert "The person asking is Sana. Others who add files: Ravi." in system["content"]
+    assert "Kumar" not in json.dumps(model.asked), "the rest of a name stays here"
+    assert "goa.jpg" not in json.dumps(model.asked) and "Goa beach" not in json.dumps(model.asked)
 
 
 def test_two_people_with_one_first_name_are_told_apart(api):
@@ -182,9 +187,15 @@ def test_two_people_with_one_first_name_are_told_apart(api):
         httpx2.ConnectError("not running"),
         httpx2.ReadTimeout("too slow"),
         httpx2.Response(404, json={"error": "no such model"}),
+        httpx2.Response(401, json={"error": "wrong key"}),
+        httpx2.Response(429, json={"error": "enough for today"}),
         httpx2.Response(200, json={"error": "out of memory"}),
+        httpx2.Response(200, json={"choices": []}),
         "sorry, I cannot",
         "[]",
+        "{}",
+        '{"words": [], "kind": null, "by": null, "since": null}',
+        {"words": ["half a character \ud83d"]},
         {"by": "Somebody Else"},
         {"kind": "secret"},
         {"since": "2026-02-31"},
@@ -201,6 +212,112 @@ def test_the_rules_step_in_when_the_model_is_of_no_use(api, answer, caplog):
     assert found == NOTHING | {"words": ["zanzibar"], "kind": "photo", "reader": "rules"}
     assert len(model.asked) == 1
     assert "zanzibar" not in caplog.text, "what people look for is nobody else's business"
+
+
+def test_the_key_goes_to_groq_and_into_nothing_else(api, monkeypatch, caplog):
+    """Everything a person or a log can see is looked through, also after Groq refused the key."""
+    secret = "gsk_only-for-this-test"
+    monkeypatch.setenv("AFTERLIFE_GROQ_KEY", f" {secret}\n")
+    settings = Settings(nodes=api.world.vault.settings.nodes, policies=api.world.vault.settings.policies)
+    asks = Asking(settings, api.world.vault.db)
+    assert str(asks._client.base_url) == "https://api.groq.com/openai/v1/"
+    assert asks._client.headers["authorization"] == f"Bearer {secret}", "without the space and the line end"
+    sent = []
+
+    def refuse(request):
+        sent.append(request)
+        return httpx2.Response(401, json={"error": f"{secret} is wrong"})
+
+    asks._client._transport = httpx2.MockTransport(refuse)
+    asks._client._mounts = {}
+    api.world.vault.asking = asks
+    ravi = api.person("Ravi")
+    with caplog.at_level(logging.DEBUG):
+        assert ask(ravi, "photos")["reader"] == "rules"
+    assert str(sent[0].url) == "https://api.groq.com/openai/v1/chat/completions"
+    assert "AFTERLIFE_GROQ_KEY" in caplog.text and secret not in caplog.text
+    assert secret not in repr(settings) and secret not in api.client().get("/api/about").text
+
+
+def test_a_refused_key_is_not_tried_with_every_question(api, monkeypatch):
+    now = 1000.0
+    monkeypatch.setattr(asking.time, "monotonic", lambda: now)
+    ravi = api.person("Ravi")
+    model = Model(api, httpx2.Response(401))
+    for _ in range(3):
+        assert ask(ravi, "photos")["reader"] == "rules"
+    assert len(model.asked) == 1
+    now += asking.LONGEST_REST + 1
+    model.answer = {"kind": "photo"}
+    assert ask(ravi, "photos")["reader"] == "model"
+
+
+def test_nothing_is_sent_for_someone_who_was_not_told(api):
+    """An old tab, or one that could not learn whether there is a key, shows no notice."""
+    ravi = api.person("Ravi")
+    model = Model(api, {"kind": "photo"})
+    assert ask(ravi, "photos", groq=False)["reader"] == "rules"
+    response = ravi.post("/api/ask", json={"question": "photos", "today": str(TODAY)})
+    assert response.json()["reader"] == "rules" and not model.asked
+
+
+def test_one_person_cannot_use_up_what_everyone_shares(api, monkeypatch):
+    now = 1000.0
+    monkeypatch.setattr(asking.time, "monotonic", lambda: now)
+    ravi, sana = api.person("Ravi"), api.person("Sana")
+    model = Model(api, {"kind": "photo"}, ask_per_person=2)
+    assert [ask(ravi, "photos")["reader"] for _ in range(4)] == ["model", "model", "rules", "rules"]
+    assert ask(sana, "photos")["reader"] == "model" and len(model.asked) == 3
+    now += 86400
+    assert ask(ravi, "photos")["reader"] == "model", "the next day"
+    for unlimited in ({"ask_per_person": 0}, {"ask_per_person": 1, "demo_read_only": True}):
+        Model(api, {"kind": "photo"}, **unlimited)
+        assert {ask(ravi, "photos")["reader"] for _ in range(3)} == {"model"}
+
+
+def test_a_shorter_rest_does_not_end_a_longer_one(api, monkeypatch):
+    now = 1000.0
+    monkeypatch.setattr(asking.time, "monotonic", lambda: now)
+    ravi = api.person("Ravi")
+    model = Model(api, {"kind": "photo"})
+    for seconds in (600, 2):
+        api.world.vault.asking._rest(seconds)
+    now += 599
+    assert ask(ravi, "photos")["reader"] == "rules" and not model.asked
+
+
+def test_an_error_in_the_settings_does_not_show_the_secrets(monkeypatch):
+    monkeypatch.setenv("AFTERLIFE_GROQ_KEY", "gsk_only-for-this-test")
+    monkeypatch.delenv("AFTERLIFE_NODES", raising=False)
+    with pytest.raises(ValidationError) as failed:
+        Settings()
+    assert "nodes" in str(failed.value) and "gsk_" not in str(failed.value)
+    monkeypatch.setenv("AFTERLIFE_NODE_SECRET", "only for this test, and long enough")
+    with pytest.raises(ValidationError) as failed:
+        NodeSettings()
+    assert "name" in str(failed.value) and "only for" not in str(failed.value)
+
+
+def test_without_a_key_nobody_is_asked(api, monkeypatch):
+    for nothing in ("", "  "):
+        monkeypatch.setenv("AFTERLIFE_GROQ_KEY", nothing)
+        settings = Settings(nodes=api.world.vault.settings.nodes, policies=api.world.vault.settings.policies)
+        assert settings.groq_key is None and Asking(settings, api.world.vault.db)._client is None
+    assert api.client().get("/api/about").json()["groq"] is False
+
+
+@pytest.mark.parametrize(("said", "rest"), [("7", 7), ("0.5", 0.5), ("99999", 3600), ("", 60), ("soon", 60)])
+def test_when_the_share_is_used_up_groq_is_left_alone_for_a_while(api, monkeypatch, said, rest):
+    now = 1000.0
+    monkeypatch.setattr(asking.time, "monotonic", lambda: now)
+    ravi = api.person("Ravi")
+    model = Model(api, httpx2.Response(429, headers={"retry-after": said}))
+    assert ask(ravi, "photos")["reader"] == "rules" and len(model.asked) == 1
+    model.answer = {"kind": "photo"}
+    now += rest - 0.1
+    assert ask(ravi, "photos")["reader"] == "rules" and len(model.asked) == 1, "it was not even asked"
+    now += 0.2
+    assert ask(ravi, "photos")["reader"] == "model"
 
 
 def test_nobody_waits_for_a_busy_model(api):
@@ -223,7 +340,7 @@ def test_only_those_whose_files_someone_can_see_are_mentioned(api):
     model = Model(api, {})
     ask(sana, "zanzibra from Tom")
     said = json.dumps(model.asked)
-    assert "Others: Ravi." in said and "Others: Ravi, " not in said
+    assert "Others who add files: Ravi." in said and "add files: Ravi, " not in said
     # Nor does the correction of spelling show what others keep.
     model.answer = "nothing"
     assert ask(sana, "zanzibra")["words"] == ["zanzibra"]
@@ -235,7 +352,7 @@ def test_a_name_cannot_give_the_model_orders(api):
     add(api.person(api_name), b"x", "x.jpg")
     model = Model(api, {})
     ask(api.person("Sana", role="admin"), "photos")
-    assert "Others: Eve.\nToday" in model.asked[0]["messages"][0]["content"]
+    assert "Others who add files: Eve.\nToday" in model.asked[0]["messages"][0]["content"]
 
 
 def test_a_crowd_is_cut_down_to_who_could_be_meant():

@@ -34,7 +34,7 @@ remembered for 7 days. Using it for another file, or with other details, is refu
 | `GET /api/assets?q=&sha256=&withdrawn=&mine=&limit=&offset=` | Search titles, descriptions, filenames and formats, or find exactly one content. `mine` leaves out what others own |
 | `GET /api/assets?kind=&by=&added_from=&added_before=` | Narrow the same search down. `kind` is `photo`, `video`, `sound`, `document` or `table`, `by` the name of an owner, and the times need a time zone |
 | `GET /api/owners` | The names of everyone whose files you can see |
-| `POST /api/ask` | `{"question", "today"}` in, a filled-in search out. It searches nothing itself. `reader` says whether the `model` or the `rules` read it |
+| `POST /api/ask` | `{"question", "today", "groq"}` in, a filled-in search out. Only with `"groq": true` may the question go to Groq. It searches nothing itself. `reader` says whether the `model` or the `rules` read it |
 | `POST /api/assets` | Add a file |
 | `POST /api/assets/{id}/versions` | Add a version. Earlier ones stay as they were |
 | `GET /api/assets/{id}` | Everything about an asset: versions, formats, where each copy is |

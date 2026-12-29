@@ -41,6 +41,19 @@ EXAMPLES: list[tuple[str, tuple[Any, ...]]] = [
     ("les documents de Mia", ([], "document", "Mia", None, None)),
     ("files from March 2022", ([], None, None, "2022-03-01", "2022-03-31")),
 ]
+# Added after the first try with Groq, for what went wrong with the practice questions.
+MORE_EXAMPLES: list[tuple[str, tuple[Any, ...]]] = [
+    ("my pictures of the zoo", (["zoo"], "photo", "me", None, None)),
+    ("fotos de Leo de 2022", ([], "photo", "Leo", "2022-01-01", "2022-12-31")),
+    ("what I shared of Mia's concert", (["Mia", "concert"], None, "me", None, None)),
+    ("the contract from Leo", (["contract"], None, "Leo", None, None)),
+]
+TAKE_CARE = """\
+Take care:
+- "my", "mine" and "I added", in any language, mean that "by" is "me".
+- A name is "by" if it belongs to a word for files, or to nothing else, also in other languages: "fotos de Leo".
+- A name that belongs to an event or a thing is part of the subject, so it goes into "words", and not into "by".
+- "kind" is only for a question that says photo, video, paper or the like. A contract is a subject."""  # noqa: E501
 EXAMPLE_DAY = "In these examples today is Friday, 2024-06-14, and the others are Leo and Mia."
 
 
@@ -64,7 +77,7 @@ def calendar_of(today: date) -> str:
 DAY = {"type": ["string", "null"], "pattern": r"^\d{4}-\d{2}-\d{2}$"}
 
 
-def _form(world: World) -> dict[str, Any]:
+def form_of(world: World) -> dict[str, Any]:
     """The model can only write forms like this, so what is measured is what it understood."""
     return {
         "type": "object",
@@ -76,6 +89,7 @@ def _form(world: World) -> dict[str, Any]:
             "until": DAY,
         },
         "required": ["words", "kind", "by", "since", "until"],
+        "additionalProperties": False,
     }
 
 
@@ -87,6 +101,26 @@ def messages(question: str, world: World, *, examples: bool) -> list[dict[str, s
         )
         system += f"\n\n{EXAMPLE_DAY}\n{shown}"
     return [{"role": "system", "content": system}, {"role": "user", "content": question}]
+
+
+def groq_messages(question: str, world: World) -> list[dict[str, str]]:
+    """Much the same instructions, for Groq. What is the same for everyone comes first, because Groq does not
+    count a beginning that it has just seen, and there are only so many words a minute.
+    """
+    rules = RULES.replace("The person asking is {me}. Others who add files: {people}.\n{calendar}\n\n", "")
+    rules = rules.replace("one of the names above", "one of the names at the end")
+    shown = "\n".join(
+        f"{asked}\n{json.dumps(dict(zip(FIELDS, form, strict=True)))}"
+        for asked, form in EXAMPLES + MORE_EXAMPLES
+    )
+    now = (
+        f"Now for the real question. The person asking is {world.me}. "
+        f"Others who add files: {', '.join(world.people)}.\n{calendar_of(world.today)}"
+    )
+    return [
+        {"role": "system", "content": f"{rules}\n\n{TAKE_CARE}\n\n{EXAMPLE_DAY}\n{shown}\n\n{now}"},
+        {"role": "user", "content": question},
+    ]
 
 
 def short_messages(question: str, world: World) -> list[dict[str, str]]:
@@ -106,7 +140,7 @@ def understand(
         "messages": short_messages(question, world)
         if trained
         else messages(question, world, examples=examples),
-        "format": _form(world),
+        "format": form_of(world),
         "stream": False,
         "keep_alive": "3m",
         # Small, because this has to fit beside everything else on a laptop.

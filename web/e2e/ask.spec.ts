@@ -53,3 +53,34 @@ test("an answer that comes too late is ignored", async ({ page }) => {
   await expect(box).toHaveValue("lighthouse");
   await expect(page.locator(".file .title")).toHaveText(["Lighthouse at dusk"]);
 });
+
+test("with Groq, the page says beforehand where a question goes", async ({ page }) => {
+  await page.goto("/");
+  const notice = page.getByText("sends your question to Groq, an AI company");
+  await expect(page.getByRole("button", { name: "Ask", exact: true })).toBeVisible();
+  await expect(notice, "nothing is sent without a key").toBeHidden();
+
+  await page.route("**/api/about", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), groq: true } });
+  });
+  const questions: unknown[] = [];
+  await page.route("**/api/ask", async (route) => {
+    questions.push(route.request().postDataJSON());
+    const json = { words: ["lighthouse"], kind: null, by: null, since: null, until: null, reader: "model" };
+    await route.fulfill({ json });
+  });
+  await page.reload();
+  await expect(notice).toBeVisible();
+  await accessible(page);
+  const box = page.getByRole("searchbox");
+  await box.fill("lighthouse");
+  await expect(page.locator(".file .title")).toHaveText(["Lighthouse at dusk"]);
+  expect(questions, "typing alone sends nothing").toEqual([]);
+
+  await box.fill("where is the lighthouse");
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  await expect(page.getByText("An AI model at Groq read your question. It can be wrong.")).toBeVisible();
+  await expect(page.locator(".file .title")).toHaveText(["Lighthouse at dusk"]);
+  expect(questions).toMatchObject([{ question: "where is the lighthouse", groq: true }]);
+});
