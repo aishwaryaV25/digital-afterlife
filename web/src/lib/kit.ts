@@ -24,7 +24,7 @@ export async function recipientOf(typed: string): Promise<string> {
   try {
     return await identityToRecipient(cleaned(typed));
   } catch {
-    throw new Error("This is not a complete recovery key. It starts with AGE-SECRET-KEY-1. Check each group of letters.");
+    throw new Error("This is not a complete recovery key. It starts with AGE-SECRET-KEY-. Check each group of letters.");
   }
 }
 

@@ -19,6 +19,8 @@ What the system defends against, what it does not, and where each defence is tes
 | Encrypted pieces are changed, swapped or cut off | They do not open, and the original's digest is checked as well | `test_any_change_is_noticed`, `test_chunks_cannot_be_swapped_or_left_out` |
 | Someone changes a file's key in the database | It opens only with this vault's key and for this content. Nothing is handed out | `test_a_key_that_was_changed_in_the_catalogue_gives_nothing` |
 | A few bytes unpack to gigabytes | Opening stops at the size on record | `test_no_more_comes_out_than_was_put_in` |
+| Finding what changed between two versions goes wrong | The new version is put together again and compared before the upload is acknowledged | `test_steps_that_lead_elsewhere_are_never_acknowledged`, `test_any_edit_gives_back_the_new_version` |
+| A file is withdrawn, but another one was built on it | Only versions of the same asset build on each other | `test_nothing_of_a_withdrawn_file_is_kept_for_another_one` |
 | One person fills all the room | A limit for each person, `AFTERLIFE_ROOM_PER_PERSON`, off unless set. `afterlife site` sets 50 MB | `test_one_person_cannot_take_all_the_room`, `test_uploads_at_the_same_time_do_not_get_past_the_limit` |
 | A node lies about a file it lost | The vault can fetch the bytes and hash them itself, and always does before serving | `test_the_vault_checks_bytes_itself_when_asked` |
 | As many nodes disappear as the policy allows | Any `k` pieces rebuild the file | `test_reads_survive_exactly_the_losses_the_policy_promises` |
@@ -26,6 +28,7 @@ What the system defends against, what it does not, and where each defence is tes
 | The vault and its key are lost | A recovery kit on every node, encrypted to a key on paper | `test_one_key_and_the_nodes_bring_back_everything`, [`smoke.py`](../deploy/smoke.py) |
 | A node plants a recovery kit of its own making | A kit ends in a code that takes the recovery key or the vault's own files to compute | `test_a_node_cannot_plant_a_kit` |
 | A recovery key was replaced, perhaps because someone saw it | Every older kit is deleted from the nodes, and a vault that was recovered with the old key asks for a new one | `test_a_key_that_was_replaced_stays_replaced`, `test_a_replaced_key_does_not_come_back_into_use` |
+| Someone copies a kit now and has a quantum computer later | New keys combine ML-KEM-768 with X25519, and both have to be broken. Files are encrypted with AES-256, which has no public key to attack | `test_both_halves_of_the_lock_are_needed`, `test_replacing_an_older_key_leaves_nothing_that_a_quantum_computer_could_open` |
 | A new recovery key is lost before anyone wrote it down | The old one works until somebody confirms having the new one | `test_the_old_key_works_until_someone_has_the_new_one` |
 | Two people replace the recovery key at the same moment | Each answer names the key it carries, and only the newest can be confirmed | `test_a_new_key_comes_with_its_own_name` |
 | Someone begins a new vault on the nodes of a lost one | `afterlife init` refuses, and a vault deletes kits only where its own history is vouched for | `test_a_new_vault_does_not_begin_on_the_nodes_of_a_lost_one`, `test_the_kits_of_another_vault_are_left_alone` |
@@ -63,7 +66,6 @@ What the system defends against, what it does not, and where each defence is tes
 | An altered capsule is given to `afterlife rebuild` | It is checked before anything in it runs | `test_a_project_is_rebuilt_from_a_capsule` |
 | A vault brings in witnesses of its own making | Most of the nodes your browser knew before must sign as well | [`trust.test.ts`](../web/src/lib/trust.test.ts) |
 | A node in the Docker setup is taken over | It can reach the vault, but no other node | [`smoke.py`](../deploy/smoke.py) |
-
 | Files are passed on although their owner is alive | Months of silence, then a waiting time, and signing in stops it. No order of events may cut that time short | `test_nothing_is_passed_on_unless_the_owner_had_the_whole_waiting_time_to_stop_it` |
 | The vault was switched off for a year, its clock jumps ahead, or the owner was suspended | Time in which the owner could not sign in is not silence. A pause of the vault counts for ten minutes at most, however long it was | `test_time_without_a_vault_is_not_silence`, `test_a_pause_counts_for_ten_minutes_at_most`, `test_a_clock_that_goes_back_and_forth_starts_nothing`, `test_somebody_who_cannot_sign_in_is_not_silent` |
 | An heir says that the owner is gone, to get the files sooner | Only the people whom the owner named can, only together if the owner wants that, and it goes on record. The waiting time still runs | `test_only_those_who_were_named_have_a_say`, `test_enough_trusted_people_start_it_and_the_owner_can_still_stop_it` |
@@ -79,8 +81,12 @@ What the system defends against, what it does not, and where each defence is tes
   not change or delete them. Longer times make this less likely, and later.
 - **A clock that is wrong on the day of a dated gift.** A gift for a date opens when the vault's clock says so. Whoever runs
   the vault can set that clock, but can read the files anyway.
-- **The people who run the nodes.** Nodes hold plain originals. Anyone with access to a node's disk can read them. Lock a
-  file [with cards](architecture.md#a-file-can-be-locked-with-cards) before adding it, and they cannot.
+- **The people who run the nodes, in part.** They cannot open encrypted files, but they see names, titles, descriptions
+  and the SHA-256 of each original, which confirms a guess at what a file is. Files stored before the vault encrypted
+  them, or with `AFTERLIFE_ENCRYPT=false`, are plain on the nodes, and anyone with access to a node's disk can read them.
+  Adding such a file again and withdrawing the old one ends that.
+- **The people who run the vault.** They can read every file that is not locked. Lock a file
+  [with cards](architecture.md#a-file-can-be-locked-with-cards) before adding it, and neither they nor the nodes can.
 - **A stolen access key.** Whoever has it is that person, for everything: they can read and delete files, change a plan, or
   say in their name that someone else is gone. A new key, from an admin, ends that at once. The ledger shows what was done.
 - **Lost cards.** If fewer are left than it takes, a locked file stays locked for ever. Nothing here can open it.
@@ -103,6 +109,9 @@ What the system defends against, what it does not, and where each defence is tes
 - **Someone with the recovery key and a kit.** Together they give the vault's signing key and the hashes of the access
   keys, and the email addresses and slow hashes of the passwords. Any node can keep an old kit that it was told to
   delete, so a key that was replaced is still worth guarding. Reading files also takes the secrets of the nodes.
+- **A quantum computer that forges signatures.** The history is signed with Ed25519, which one could break. It could then
+  make up a history, but not read a file. No such computer is known to exist today. A kit that was copied while an older
+  recovery key was in use stays as weak as it was, because replacing the key cannot reach that copy.
 - **Copies someone already downloaded.** Withdrawal cannot reach them.
 - **An admin who turns on people.** Admins can make a password link or a new key for anyone, and so sign in as them. The
   history shows that they did, and it cannot be taken back.

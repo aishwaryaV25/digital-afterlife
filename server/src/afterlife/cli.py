@@ -366,6 +366,9 @@ def site(
                 key_file=key_file,
                 nodes=cluster.addresses,
                 policies=[
+                    # Saving needs all five nodes. Here they share one database, so they come and go together,
+                    # and a spare piece only helps if one is damaged. For losing more there are the backups.
+                    PolicyOption(id="coded-4-5", label="Coded, any 4 of 5", k=4, n=5),
                     PolicyOption(id="coded-3-5", label="Coded, any 3 of 5", k=3, n=5),
                     PolicyOption(id="copies-3", label="Three copies", k=1, n=3),
                 ],

@@ -81,6 +81,7 @@ class Views:
             "checksum_supplied": bool(manifest and manifest["provenance"]["checksum_supplied"]),
             "related": self._related(manifest["related"], user) if manifest else [],
             "health": health(version, self.up),
+            "stored": self._stored(version),
             "copies": [
                 {
                     "position": fragment.position,
@@ -128,6 +129,20 @@ class Views:
             .order_by(Check.id.desc())
             .limit(1)
         )
+
+    @staticmethod
+    def _stored(version: Version) -> dict[str, Any] | None:
+        """How large it is as it is kept, and which version it builds on if it is only what changed."""
+        held = version.object
+        if held is None:
+            return None
+        before = (v.number for v in version.asset.versions if held.base_id and v.object_id == held.base_id)
+        return {
+            "size": held.stored[1],
+            "encrypted": held.locked_key is not None,
+            "only_changes": held.base_id is not None,
+            "since": next(before, None),
+        }
 
     def detail(self, asset: Asset, user: User) -> dict[str, Any]:
         can_manage = user.role == "admin" or asset.owner_id == user.id

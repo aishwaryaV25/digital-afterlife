@@ -2,10 +2,14 @@ import { expect, test } from "vitest";
 
 import { openKit, recipientOf } from "./kit";
 import vectors from "./kit.vectors.json";
+import older from "./kit.x25519.vectors.json";
 
 const bytes = (text: string) => Uint8Array.from(atob(text), (character) => character.charCodeAt(0));
 
-test("opens a kit that the vault made, with a key typed from paper", async () => {
+test.each([
+  ["of today", vectors],
+  ["from before quantum computers were thought of", older],
+])("opens a kit %s that the vault made, with a key typed from paper", async (_, vectors) => {
   const typed = vectors.secret.toLowerCase().replace(/(.{6})/g, "$1 ");
   expect(await recipientOf(typed)).toBe(vectors.recipient);
   expect(await openKit(bytes(vectors.kit), typed)).toEqual({
@@ -16,7 +20,7 @@ test("opens a kit that the vault made, with a key typed from paper", async () =>
 });
 
 test("says what is wrong with a key or a kit", async () => {
-  for (const wrong of ["", "AGE-SECRET-KEY-1", vectors.secret.slice(0, -1), `${vectors.secret.slice(0, -2)}QQ`]) {
+  for (const wrong of ["", "AGE-SECRET-KEY-1", "AGE-SECRET-KEY-PQ-1", vectors.secret.slice(0, -1), `${vectors.secret.slice(0, -2)}QQ`]) {
     await expect(recipientOf(wrong)).rejects.toThrow("not a complete recovery key");
   }
   await expect(openKit(bytes(vectors.kit), vectors.other_secret)).rejects.toThrow("does not open the newest");

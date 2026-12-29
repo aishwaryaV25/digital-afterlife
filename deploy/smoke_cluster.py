@@ -182,7 +182,7 @@ def main(config: Path) -> None:
         ready(f"afterlife--node-{number}")
     ready("afterlife")
     access, paper = re.findall(
-        r"^  (dap_\S+|AGE-SECRET-KEY-1\S+)\s*$", in_vault("afterlife", "init", "Ada"), re.M
+        r"^  (dap_\S+|AGE-SECRET-KEY-PQ-1\S+)\s*$", in_vault("afterlife", "init", "Ada"), re.M
     )
     assert "counts from now on" in in_vault("afterlife", "recovery-key", "--confirm", typed=f"{paper}\n")
     kept = node_secrets()

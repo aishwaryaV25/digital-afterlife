@@ -114,6 +114,14 @@ export interface Version {
   checksum_supplied: boolean;
   related: { asset: string; relation: string }[];
   health: Health;
+  /** What is kept of it, before it is spread over computers. Null once it is withdrawn. */
+  stored: {
+    size: number;
+    encrypted: boolean;
+    /** Only what changed is kept, and `since` says after which version, if that is known here. */
+    only_changes: boolean;
+    since: number | null;
+  } | null;
   copies: Copy[];
 }
 
@@ -193,6 +201,8 @@ export interface Recovery {
   recipient: string | null;
   /** That of a newer key, until somebody says that they have it. */
   waiting: string | null;
+  /** False if a quantum computer could one day open a kit that somebody copied. */
+  withstands_quantum: boolean;
   made_at: string | null;
   size: number;
   confirmed_at: string | null;

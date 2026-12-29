@@ -121,7 +121,7 @@ def test_a_vault_from_its_first_day_to_its_worst(cluster, tmp_path):
 def test_a_lost_vault_comes_back_from_a_key_on_paper(cluster, tmp_path, monkeypatch):
     first = run("init", "Ada")
     key = key_in(first)
-    (paper,) = re.findall(r"^  (AGE-SECRET-KEY-1\S+)$", first.output, re.M)
+    (paper,) = re.findall(r"^  (AGE-SECRET-KEY-PQ-1\S+)$", first.output, re.M)
     vault = Vault(Settings())
     vault.monitor.tick()
     ada = vault.people.by_key(key)
@@ -150,7 +150,7 @@ def test_a_lost_vault_comes_back_from_a_key_on_paper(cluster, tmp_path, monkeypa
     vault.close()
     assert printed_json(run("check-ledger"))["matches_witnesses"] is True
 
-    (newer,) = re.findall(r"^  (AGE-SECRET-KEY-1\S+)$", run("recovery-key").output, re.M)
+    (newer,) = re.findall(r"^  (AGE-SECRET-KEY-PQ-1\S+)$", run("recovery-key").output, re.M)
     assert run("recovery-key", "--confirm", "--key-file", written(tmp_path, newer)).exit_code == 0
     shutil.rmtree(tmp_path / "vault")
     assert "none that this key opens" in run("recover", "--key-file", written(tmp_path, paper)).output
@@ -160,7 +160,7 @@ def test_a_lost_vault_comes_back_from_a_key_on_paper(cluster, tmp_path, monkeypa
 @pytest.mark.cluster
 def test_a_key_replaced_by_command_is_on_record_at_once(cluster, tmp_path):
     first = run("init", "Ada")
-    (paper,) = re.findall(r"^  (AGE-SECRET-KEY-1\S+)$", first.output, re.M)
+    (paper,) = re.findall(r"^  (AGE-SECRET-KEY-PQ-1\S+)$", first.output, re.M)
     run("check")
     replaced = run("new-key", "Ada")
     assert "Too few nodes" not in replaced.output
@@ -175,7 +175,7 @@ def test_a_key_replaced_by_command_is_on_record_at_once(cluster, tmp_path):
 @pytest.mark.cluster
 def test_a_recovery_key_counts_once_it_was_typed(cluster, tmp_path):
     def paper(result):
-        (secret,) = re.findall(r"^  (AGE-SECRET-KEY-1\S+)$", result.output, re.M)
+        (secret,) = re.findall(r"^  (AGE-SECRET-KEY-PQ-1\S+)$", result.output, re.M)
         return secret
 
     def in_use():
@@ -204,7 +204,7 @@ def test_a_recovery_key_counts_once_it_was_typed(cluster, tmp_path):
 def test_a_new_vault_does_not_begin_on_the_nodes_of_a_lost_one(cluster, tmp_path):
     """Whoever is in a panic may well try this first."""
     first = run("init", "Ada")
-    (secret,) = re.findall(r"^  (AGE-SECRET-KEY-1\S+)$", first.output, re.M)
+    (secret,) = re.findall(r"^  (AGE-SECRET-KEY-PQ-1\S+)$", first.output, re.M)
     shutil.rmtree(tmp_path / "vault")
     refused = run("init", "Ada")
     assert refused.exit_code == 1 and "already hold the history of a vault" in refused.output

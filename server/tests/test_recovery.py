@@ -9,12 +9,12 @@ import shutil
 import threading
 import time
 
-import pyrage
 import pytest
 from pyrage import x25519
 from sqlalchemy import event, select
 
 from afterlife.cli import REPOSITORY
+from afterlife.core import age
 from afterlife.only_one import AlreadyRunning
 from afterlife.vault import kit as kit_module
 from afterlife.vault import recover as recover_module
@@ -268,7 +268,7 @@ def test_a_new_key_is_returned_even_if_its_kits_cannot_be_handed_out(world, monk
         raise OSError("disk full")
 
     monkeypatch.setattr(world.vault.kits, "_hand_out", broken)
-    assert world.vault.kits.new_key().startswith("AGE-SECRET-KEY-1")
+    assert world.vault.kits.new_key().startswith("AGE-SECRET-KEY-PQ-1")
     assert world.vault.kits.status()["recipient"] == key_from(old).recipient
 
 
@@ -419,9 +419,10 @@ def test_a_vault_that_was_taken_over_deletes_no_kits(world):
     assert kits_on(world, "node-1") == before and len(before) == 2
 
 
-def test_the_console_is_tested_with_kits_like_these(world):
-    """Its own check has samples of its own, which have to keep up."""
-    samples = json.loads((REPOSITORY / "web/src/lib/kit.vectors.json").read_text(encoding="utf-8"))
+@pytest.mark.parametrize("made", ["kit.vectors.json", "kit.x25519.vectors.json"])
+def test_the_console_is_tested_with_kits_like_these(world, made):
+    """Its own check has samples of its own, which have to keep up. The older ones show that old kits open."""
+    samples = json.loads((REPOSITORY / "web/src/lib" / made).read_text(encoding="utf-8"))
     sample = open_kit(base64.b64decode(samples["kit"]), samples["secret"])
     assert sample.keys() == find(world.vault.nodes, recovery_key(world)).keys()
 
@@ -564,7 +565,7 @@ def test_a_node_cannot_plant_a_kit(world):
     real = open_kit(world.vault.kits.newest().read_bytes(), secret)
     forged = json.dumps(real | {"entries": 10**6, "people": []}).encode() + b"\n"
     for code in (b"0" * 64, b""):
-        planted = pyrage.encrypt(forged + code + b"\n", [x25519.Recipient.from_str(recipient)])
+        planted = age.encrypt(forged + code + b"\n", recipient)
         world.vault.nodes["node-1"].put("kits", hashlib.sha256(planted).hexdigest(), planted)
         assert open_kit(planted, secret) is None
     assert find(world.vault.nodes, secret) == real
@@ -575,7 +576,40 @@ def test_nodes_and_thieves_cannot_read_a_kit(world):
     world.vault.kits.new_key()
     sealed = world.vault.kits.newest().read_bytes()
     assert b"Ada" not in sealed and b"PRIVATE KEY" not in sealed
-    assert open_kit(sealed, str(x25519.Identity.generate())) is None
+    for other in (age.Identity, x25519.Identity):
+        assert open_kit(sealed, str(other.generate())) is None
+
+
+def old_key(world, monkeypatch):
+    """What a vault made before quantum computers were thought of. Confirmed, and with kits on the nodes."""
+    monkeypatch.setattr(kit_module.age.Identity, "generate", x25519.Identity.generate)
+    secret = recovery_key(world)
+    monkeypatch.undo()
+    assert secret.startswith("AGE-SECRET-KEY-1") and not world.vault.kits.status()["withstands_quantum"]
+    return secret
+
+
+def test_a_vault_comes_back_with_an_older_kind_of_key(world, monkeypatch):
+    ada = world.person("Ada", "admin")
+    secret = old_key(world, monkeypatch)
+    asset_id, _ = world.add(ada, b"kept")
+    world.vault.ledger.publish()
+    lose_everything(world, secret)
+    assert world.read(world.vault.people.by_name("Ada"), asset_id) == b"kept"
+    assert world.vault.kits.status()["recipient"] == key_from(secret).recipient
+
+
+def test_replacing_an_older_key_leaves_nothing_that_a_quantum_computer_could_open(world, monkeypatch):
+    world.person("Ada", "admin")
+    old = old_key(world, monkeypatch)
+    new = recovery_key(world)
+    status = world.vault.kits.status()
+    assert new.startswith("AGE-SECRET-KEY-PQ-1") and status["withstands_quantum"] and status["enough"]
+    kits = [path.read_bytes() for path in (world.root / "vault/kits").iterdir()]
+    for name in world.names:
+        kits += [kit_module.fetch(world.vault.nodes[name], digest) for digest in kits_on(world, name)]
+    assert kits and all(b"-> mlkem768x25519 " in kit and b"-> X25519 " not in kit for kit in kits)
+    assert all(open_kit(kit, new) and open_kit(kit, old) is None for kit in kits)
 
 
 def test_the_newest_kit_wins_wherever_it_is(world):

@@ -793,7 +793,7 @@ def test_only_admins_see_the_recovery_kit_and_its_key_is_shown_once(api):
     assert root.get("/api/recovery").json()["recipient"] is None
     assert root.get("/api/recovery/kit").status_code == 404
     made = root.post("/api/recovery/key").json()
-    assert made["enough"] and made["key"].startswith("AGE-SECRET-KEY-1")
+    assert made["enough"] and made["key"].startswith("AGE-SECRET-KEY-PQ-1")
     assert made["key"] not in root.get("/api/recovery").text
     download = root.get("/api/recovery/kit")
     assert download.content.startswith(b"age-encryption.org/v1\n")

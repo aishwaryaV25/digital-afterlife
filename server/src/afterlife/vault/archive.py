@@ -16,7 +16,7 @@ from sqlalchemy import Select, delete, exists, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from afterlife import __version__
-from afterlife.core import canonical, sealed
+from afterlife.core import canonical, changes, sealed
 from afterlife.core.erasure import Policy
 from afterlife.environments.capture import capture
 from afterlife.formats.identify import identifier
@@ -40,12 +40,19 @@ from .db import (
 )
 from .ledger import Ledger
 from .nodes import Nodes
-from .objects import Objects, Superseded, Unrecoverable
+from .objects import Earlier, Objects, Superseded, Unrecoverable
 
 SCHEMA = "digital-afterlife/manifest/1"
 
 # These entries name people who were given an asset. Other readers have no need to know who they are.
 ABOUT_READERS = {"access.granted", "access.removed", "capsule.exported"}
+
+
+_HELD = selectinload(Asset.versions).selectinload(Version.object)
+WITH_PIECES = (
+    _HELD.selectinload(Object.fragments),
+    _HELD.selectinload(Object.base).selectinload(Object.fragments),
+)
 
 
 class Rejected(ValueError):
@@ -143,7 +150,7 @@ class Archive:
         query = select(Asset).where(Asset.id == asset_id)
         asset = session.scalar(
             self.visible_to(user, query).options(
-                selectinload(Asset.versions).selectinload(Version.object).selectinload(Object.fragments),
+                *WITH_PIECES,
                 selectinload(Asset.grants).selectinload(Grant.user),
                 selectinload(Asset.owner),
             )
@@ -226,9 +233,11 @@ class Archive:
         if declared and declared != submission.sha256:
             raise Rejected("The file changed on its way here: its checksum does not match the one supplied.")
 
+        earlier = None
         with self._db.read() as session:
             if asset_id:
                 asset = self.get(session, user, asset_id, manage=True)
+                earlier = _earlier(asset)
                 if asset.withdrawn_at:
                     raise Rejected("This asset has been withdrawn, so it cannot take new versions.")
                 policy = Policy(asset.k, asset.n)
@@ -246,7 +255,9 @@ class Archive:
                 locks.enter_context(self._objects.locked(asset_id))
             locks.enter_context(self._objects.locked(submission.sha256))
             stored = locks.enter_context(
-                self._objects.store(submission.path, submission.sha256, submission.size, policy, user.id)
+                self._objects.store(
+                    submission.path, submission.sha256, submission.size, policy, user.id, earlier
+                )
             )
             with self._db.write() as session:
                 held = self._objects.commit(session, stored)
@@ -301,14 +312,7 @@ class Archive:
                             "software": f"afterlife/{__version__}",
                         },
                         "related": related,
-                        "storage": {
-                            "k": policy.k,
-                            "n": policy.n,
-                            "code": "copies" if policy.k == 1 else "reed-solomon/gf256-11d/cauchy",
-                            "fragment_size": policy.fragment_size(held.stored[1]),
-                            "fragments": [f.sha256 for f in held.fragments],
-                            **_sealed(held),
-                        },
+                        "storage": _storage(held),
                         "environment": environment,
                     }
                 )
@@ -541,7 +545,7 @@ class Archive:
                 .limit(limit)
                 .offset(offset)
                 .options(
-                    selectinload(Asset.versions).selectinload(Version.object).selectinload(Object.fragments),
+                    *WITH_PIECES,
                     selectinload(Asset.owner),
                 )
             )
@@ -633,12 +637,43 @@ def _mb(size: int) -> str:
     return f"{size / (1 << 20):.1f} MB".replace(".0 MB", " MB")
 
 
-def _sealed(held: Object) -> dict[str, Any]:
-    """What it takes to open the content, next to this vault's key. Without that it is of no use to anyone."""
-    if held.locked_key is None:
-        return {}
+def _earlier(asset: Asset) -> Earlier | None:
+    """The newest version that is stored whole. Changes never build on changes, so no chain can break."""
+    for version in reversed(asset.versions):
+        held = version.object
+        if held is not None and held.base_id is None:
+            return Earlier(asset.id, held.id, held.sha256)
+    return None
+
+
+def _storage(held: Object) -> dict[str, Any]:
+    """How an object can be put together again, for the manifest."""
+    policy = Policy(held.k, held.n)
     sha256, size = held.stored
-    return {"sealed": {"form": sealed.FORM, "sha256": sha256, "size": size, "key": held.locked_key}}
+    about: dict[str, Any] = {
+        "k": policy.k,
+        "n": policy.n,
+        "code": "copies" if policy.k == 1 else "reed-solomon/gf256-11d/cauchy",
+        "fragment_size": policy.fragment_size(size),
+        "fragments": [fragment.sha256 for fragment in held.fragments],
+    }
+    if held.locked_key is not None:
+        # What it takes to open the content, next to this vault's key. Without that it is of no use to anyone.
+        about["sealed"] = {"form": sealed.FORM, "sha256": sha256, "size": size, "key": held.locked_key}
+    if held.base is not None:
+        # Described in full, so that this version can be recovered even if the other's manifest is lost.
+        about["changes"] = {
+            "form": changes.FORM,
+            "size": held.changes_size,
+            "since": {
+                "object": held.base.id,
+                "sha256": held.base.sha256,
+                "size": held.base.size,
+                "scope": held.base.scope,
+                "storage": _storage(held.base),
+            },
+        }
+    return about
 
 
 def may_see(user: User, owner_id: str, event: Event) -> bool:
@@ -652,10 +687,16 @@ def health(version: Version, up: set[str]) -> dict[str, Any]:
     """How safe a version is right now, counting only copies that are intact and reachable."""
     if version.object is None:
         return {"state": "withdrawn", "good": 0, "k": 0, "n": 0}
-    held: Object = version.object
-    good = sum(_good(fragment, up) for fragment in held.fragments)
+    parts = [part for part in (version.object, version.object.base) if part is not None]
+    # What changed is of no use without the version it builds on, so the worse of the two counts.
+    held = min(parts, key=lambda part: _intact(part, up))
+    good = _intact(held, up)
     state = "safe" if good == held.n else "weakened" if good >= held.k else "unreadable"
     return {"state": state, "good": good, "k": held.k, "n": held.n}
+
+
+def _intact(held: Object, up: set[str]) -> int:
+    return sum(_good(fragment, up) for fragment in held.fragments)
 
 
 def _good(fragment: Fragment, up: set[str]) -> bool:

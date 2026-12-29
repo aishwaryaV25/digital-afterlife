@@ -215,7 +215,7 @@ test("a recovery key is made, tried out, and replaced", async ({ page }) => {
   await section.getByRole("button", { name: "Replace the key" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Replace key" }).click();
   const shown = page.getByRole("textbox", { name: "Recovery key" });
-  await expect(shown).toHaveValue(/^AGE-SECRET-KEY-1/);
+  await expect(shown).toHaveValue(/^AGE-SECRET-KEY-PQ-1/);
   // Closed without saving it. The key from before has to go on working.
   const before = (await (await page.request.get("/api/recovery")).json()).recipient;
   await page.keyboard.press("Escape");
@@ -225,7 +225,7 @@ test("a recovery key is made, tried out, and replaced", async ({ page }) => {
 
   // It was on the paper after all. Saying so takes the key, because the old one stops working then.
   await section.getByRole("button", { name: "Make another" }).click();
-  await expect(shown).toHaveValue(/^AGE-SECRET-KEY-1/);
+  await expect(shown).toHaveValue(/^AGE-SECRET-KEY-PQ-1/);
   const second = await shown.inputValue();
   await page.keyboard.press("Escape");
   await section.getByRole("button", { name: "I have it" }).click();
@@ -239,7 +239,7 @@ test("a recovery key is made, tried out, and replaced", async ({ page }) => {
 
   await section.getByRole("button", { name: "Replace the key" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Replace key" }).click();
-  await expect(shown).toHaveValue(/^AGE-SECRET-KEY-1/);
+  await expect(shown).toHaveValue(/^AGE-SECRET-KEY-PQ-1/);
   await accessible(page);
   const key = await shown.inputValue();
   await page.emulateMedia({ media: "print" });

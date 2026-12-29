@@ -579,3 +579,22 @@ def test_damage_is_healed_after_resurrection(world):
 def test_two_vaults_cannot_share_a_catalogue(world):
     with pytest.raises(AlreadyRunning):
         OnlyOne(world.root / "vault/vault.lock")
+
+
+def test_four_of_five_takes_a_quarter_more_room_and_stands_one_loss(world):
+    ada = world.person()
+    data = random.Random(4).randbytes(400_000)
+    asset_id, _ = world.add(ada, data, policy_id="coded-4-5")
+    pieces = world.fragments(asset_id)
+    room = sum(world.blob(node, sha256).stat().st_size for _, node, sha256, _ in pieces)
+    assert len(pieces) == 5 and 1.25 <= room / len(data) < 1.26
+    _, node, sha256, _ = pieces[0]
+    world.blob(node, sha256).unlink()
+    assert world.read(ada, asset_id) == data
+    world.vault.monitor.tick(check_everything=True)
+    world.vault.monitor.tick()
+    assert world.blob(node, sha256).exists(), "it was made again from the other four"
+    for _, node, sha256, _ in pieces[:2]:
+        world.blob(node, sha256).unlink()
+    with pytest.raises(Unrecoverable):
+        world.read(ada, asset_id)

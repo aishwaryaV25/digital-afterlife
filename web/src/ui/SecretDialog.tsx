@@ -78,7 +78,7 @@ export function SecretDialog({ secret, label, title, children, paper, onClose, o
           {paper && (
             <div className="paper-sheet">
               <h1>{paper.title}</h1>
-              <p className="paper-secret">{secret?.match(/^AGE-SECRET-KEY-1|.{1,6}/g)?.map((group, index) => <span key={index}>{group}</span>)}</p>
+              <p className="paper-secret">{secret?.match(/^AGE-SECRET-KEY-(?:PQ-)?1|.{1,6}/g)?.map((group, index) => <span key={index}>{group}</span>)}</p>
               {paper.text}
             </div>
           )}

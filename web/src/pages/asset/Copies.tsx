@@ -4,7 +4,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
 import { type Asset, type Copy, type Finding, post, type Version } from "../../api";
-import { computer, computers, list, many, sentence, short } from "../../lib/format";
+import { bytes, computer, computers, list, many, sentence, short } from "../../lib/format";
 import { queries, refresh, useMe } from "../../live";
 import { Bands } from "../../ui/Bands";
 import { Ago, Button, StateMark } from "../../ui/kit";
@@ -122,12 +122,28 @@ export function CopiesPanel({ asset, version }: { asset: Asset; version: Version
         ))}
       </ul>
 
+      {version.stored && <Kept size={version.size} stored={version.stored} />}
       <p className="quiet small">
         {k === 1
           ? `Each row is a fingerprint taken from what that computer holds. Copies of one file have the same fingerprint, so the rows should look the same.`
           : `This file is cut into ${k} pieces with ${many(n - k, "extra piece")} computed from them. Any ${k} rebuild it. The pieces differ, so their fingerprints do too. A piece that changes shows what it should have been above what it is.`}
       </p>
     </section>
+  );
+}
+
+function Kept({ size, stored }: { size: number; stored: NonNullable<Version["stored"]> }) {
+  const smaller = stored.size < size * 0.95;
+  const since = stored.since ? `version ${stored.since}` : "an earlier version";
+  return (
+    <p className="small">
+      {stored.only_changes
+        ? `Only what changed since ${since} is stored: ${bytes(stored.size)} instead of ${bytes(size)}. The two are checked and repaired together.`
+        : smaller
+          ? `This file is stored in ${bytes(stored.size)} instead of ${bytes(size)}, without losing anything.`
+          : "This file does not get smaller, so it is stored at its full size."}
+      {stored.encrypted && " It is encrypted."}
+    </p>
   );
 }
 

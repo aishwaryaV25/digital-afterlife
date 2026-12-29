@@ -88,8 +88,9 @@ Know what this is not:
   together with `AFTERLIFE_SITE_KEY`.
 - **Without `AFTERLIFE_SITE_KEY` nobody can open the files.** They are encrypted with keys that depend on it, and the
   database does not have it. Vercel would otherwise hold the only copy, so keep one somewhere else too.
-- **It is small.** A file can have 4 MB, because Vercel accepts no larger request. By default a file is cut into pieces that
-  need 1.7 times its size, or less if it can be compressed. New files are refused once the database holds 900 MB, which `--room` changes.
+- **It is small.** A file can have 4 MB, because Vercel accepts no larger request. By default a file is cut into five pieces of
+  which any four are enough. They need 1.25 times its size, or less if it can be compressed. One damaged piece is made again from
+  the others. "Any 3 of 5" can be chosen for a file. It takes 1.67 times the size and stands two damaged pieces. New files are refused once the database holds 900 MB, which `--room` changes.
   One person can store 50 MB, which `--room-per-person` changes.
 - **It is only looked after while it runs.** Between visits the container is paused, and so are the checks and repairs.
 - **"Pass on" is slow there.** Time in which the site is paused counts for ten minutes at most, so that nobody is taken for

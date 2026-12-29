@@ -24,9 +24,9 @@ from typing import Any, Literal
 
 from sqlalchemy import and_, delete, exists, func, or_, select, update
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session, aliased, selectinload
 
-from afterlife.core import erasure, sealed
+from afterlife.core import changes, erasure, sealed
 from afterlife.core.erasure import Policy
 from afterlife.only_one import AlreadyRunning
 
@@ -53,7 +53,14 @@ log = logging.getLogger("afterlife.objects")
 DELETIONS_AT_ONCE = 100
 PUT_ATTEMPTS = 5
 # An object that no version needs and that nobody is working on: what a failed upload leaves behind.
-ABANDONED = ~Object.committed, ~exists().where(Reservation.object_id == Object.id)
+_Changes = aliased(Object)
+ABANDONED = (
+    ~Object.committed,
+    ~exists().where(Reservation.object_id == Object.id),
+    ~exists().where(_Changes.base_id == Object.id),
+)
+WORTH_COMPARING = 16 << 10
+"""In smaller files there is nothing to gain from storing only what changed."""
 
 Verdict = Literal["delete", "keep", "wait"]
 
@@ -101,6 +108,15 @@ class Repair:
     restored: list[dict[str, Any]]
     waiting: list[int]
     duration_ms: int
+
+
+@dataclass(frozen=True)
+class Earlier:
+    """A version of the same asset that is stored whole, and that a new one can build on."""
+
+    asset_id: str
+    object_id: str
+    sha256: str
 
 
 @dataclass(frozen=True)
@@ -268,17 +284,24 @@ class Objects:
 
     @contextmanager
     def store(
-        self, source: Path, sha256: str, size: int, policy: Policy, person: str = ""
+        self,
+        source: Path,
+        sha256: str,
+        size: int,
+        policy: Policy,
+        person: str = "",
+        earlier: Earlier | None = None,
     ) -> Iterator[Stored]:
         """Put an object on its nodes, and keep its copies reserved while the caller commits it.
 
         The caller must hold locked(sha256). Without a commit the object is cleaned up again.
-        Encrypted content is shared only with what the same person has stored.
+        Encrypted content is shared only with what the same person has stored. With an earlier version, only
+        what changed since then is stored if that is much less.
 
         The plan is saved before any bytes move. If the vault dies half way, the plan says what to clean up.
         """
         with self._job() as job:
-            yield self._store(job, source, sha256, size, policy, person)
+            yield self._store(job, source, sha256, size, policy, person, earlier)
 
     def commit(self, session: Session, stored: Stored) -> Object:
         """Make sure that the copies are safe, in the transaction that adds whatever needs them."""
@@ -289,35 +312,81 @@ class Objects:
         return held
 
     def _prepare(
-        self, source: Path, sha256: str, size: int, policy: Policy, person: str, folder: Path
+        self,
+        source: Path,
+        sha256: str,
+        size: int,
+        policy: Policy,
+        person: str,
+        earlier: Earlier | None,
+        folder: Path,
     ) -> tuple[Path, Object]:
         """The file to cut into pieces, and what the catalogue would say about it."""
         planned = Object(id=new_id(), sha256=sha256, size=size, k=policy.k, n=policy.n, scope="")
         if not self._encrypt:
             return source, planned
-        mine = {"sha256": sha256, "k": policy.k, "n": policy.n, "scope": person}
+        planned.scope = person
+        same = {"sha256": sha256, "k": policy.k, "n": policy.n}
         with self._db.read() as session:
-            known = session.scalar(select(Object).filter_by(**mine))
+            known = session.scalar(select(Object).filter_by(**same, scope=person))
+        content, content_sha256 = source, sha256
+        if known is None and earlier and (steps := self._compare(earlier, source, size, folder)):
+            # Shared with nothing outside of this asset, or withdrawing it could leave some of it behind.
+            planned.scope, planned.base_id = earlier.asset_id, earlier.object_id
+            planned.changes_size = steps.stat().st_size
+            content, content_sha256 = steps, erasure.digest_file(steps)
+            with self._db.read() as session:
+                known = session.scalar(select(Object).filter_by(**same, scope=planned.scope))
         key, locked = sealed.new_key(), None
         if known is not None and known.locked_key:
             # The same key makes the same pieces, which heals a node that has lost one of them.
             with suppress(sealed.CannotOpen):
                 key, locked = self._key_lock.open(known.locked_key, sha256), known.locked_key
         try:
-            made = sealed.seal(source, sha256, key, folder)
+            made = sealed.seal(content, content_sha256, key, folder)
             # A mistake here would only be found by whoever wants the file back.
-            if sealed.unseal(made.path, key, size, Path(os.devnull)) != sha256:
+            if self._open(planned, made.path, key, folder / "earlier", folder, Path(os.devnull)) != sha256:
                 raise sealed.Different
-        except (sealed.Different, sealed.CannotOpen) as error:
+        except (sealed.Different, sealed.CannotOpen, changes.DoNotFit) as error:
             raise ChangedOnTheWay("the upload changed on this server before it was stored") from error
-        planned.scope = person
         planned.sealed_sha256, planned.sealed_size = made.sha256, made.size
         planned.locked_key = locked or self._key_lock.lock(key, sha256)
         return made.path, planned
 
-    def _store(self, job: str, source: Path, sha256: str, size: int, policy: Policy, person: str) -> Stored:
+    def _compare(self, earlier: Earlier, source: Path, size: int, folder: Path) -> Path | None:
+        """What changed, if the earlier version can be read and less than half of the new one is new."""
+        if size < WORTH_COMPARING:
+            return None
+        try:
+            self.read(earlier.object_id, earlier.sha256, folder / "earlier")
+        except Unrecoverable:
+            # A new version should not depend on one that may be lost.
+            return None
+        steps = folder / "changes"
+        return steps if changes.find(folder / "earlier", source, steps, size // 2) else None
+
+    @staticmethod
+    def _open(held: Object, closed: Path, key: bytes, earlier: Path, folder: Path, target: Path) -> str:
+        """Decrypt, and if this is only what changed, put it together with the earlier version."""
+        if held.base_id is None:
+            return sealed.unseal(closed, key, held.size, target)
+        assert held.changes_size is not None
+        steps = folder / "opened"
+        sealed.unseal(closed, key, held.changes_size, steps)
+        return changes.apply(earlier, steps, held.size, target)
+
+    def _store(
+        self,
+        job: str,
+        source: Path,
+        sha256: str,
+        size: int,
+        policy: Policy,
+        person: str,
+        earlier: Earlier | None,
+    ) -> Stored:
         with self.workspace() as folder:
-            source, planned = self._prepare(source, sha256, size, policy, person, folder)
+            source, planned = self._prepare(source, sha256, size, policy, person, earlier, folder)
             stored_sha256, stored_size = planned.stored
             fragments = erasure.encode(source, policy, folder)
             # The upload was hashed as it came in, and has waited on a disk of ours since. If that changed it,
@@ -332,7 +401,9 @@ class Objects:
                 known = session.scalar(
                     select(Object).filter_by(sha256=sha256, k=policy.k, n=policy.n, scope=planned.scope)
                 )
-                if known is not None and known.stored != planned.stored:
+                if planned.base_id and session.get(Object, planned.base_id) is None:
+                    raise Superseded("An earlier version was withdrawn meanwhile. Please try again.")
+                if known is not None and (known.stored, known.base_id) != (planned.stored, planned.base_id):
                     # Another vault was first, with another key, or this one now compresses differently. These
                     # pieces would not fit those, so they become an object that nothing else shares.
                     known, planned.scope = None, planned.id
@@ -452,13 +523,16 @@ class Objects:
         with self.workspace() as folder:
             if found.locked_key is None:
                 return self._assemble(found, copies, folder, target)
-            closed = folder / "sealed"
+            closed, earlier = folder / "sealed", folder / "earlier"
             sources = self._assemble(found, copies, folder, closed)
+            if found.base_id:
+                base, _ = self._copies(found.base_id)
+                sources = sorted({*sources, *self.read(base.id, base.sha256, earlier)})
             try:
                 key = self._key_lock.open(found.locked_key, found.sha256)
-                if sealed.unseal(closed, key, found.size, target) != found.sha256:
+                if self._open(found, closed, key, earlier, folder, target) != found.sha256:
                     raise sealed.CannotOpen("what was encrypted is not the original")
-            except sealed.CannotOpen as error:
+            except (sealed.CannotOpen, changes.DoNotFit) as error:
                 target.unlink(missing_ok=True)
                 raise Unrecoverable(str(error)) from error
             return sources
@@ -527,6 +601,11 @@ class Objects:
             if len(good) < needed:
                 attempt(last_resort)
         return dict(list(good.items())[:needed])
+
+    def needed(self, object_id: str) -> list[str]:
+        """The object, and the one it is built on if it is only what changed."""
+        found, _ = self._copies(object_id)
+        return [found.id, *([found.base_id] if found.base_id else [])]
 
     # --- checking -----------------------------------------------------------------------------------
 
@@ -736,23 +815,33 @@ class Objects:
     # --- deleting -----------------------------------------------------------------------------------
 
     def release(self, session: Session, object_id: str, asset_id: str | None = None) -> bool:
-        """Forget an object if no version needs it any more, and queue its copies for deletion."""
+        """Forget an object if nothing needs it any more, and queue its copies for deletion.
+
+        If it was what changed since an earlier version, that one may have been kept only for this.
+        """
         session.flush()
-        needed, reserved = session.execute(
+        needed, built_on, reserved = session.execute(
             select(
                 exists().where(Version.object_id == object_id),
+                exists().where(Object.base_id == object_id),
                 exists().where(Reservation.object_id == object_id),
             )
         ).one()
-        if needed:
+        if needed or built_on:
             return False
-        doomed = session.get_one(Object, object_id)
+        doomed = session.get(Object, object_id)
+        if doomed is None:
+            # It went together with the changes that were built on it.
+            return True
         if reserved:
             # Someone is storing the same content. It is theirs if they succeed, and abandoned if they do not.
             doomed.committed = False
             return False
         self.forget(session, "blobs", {fragment.sha256 for fragment in doomed.fragments}, asset_id)
+        base_id = doomed.base_id
         session.delete(doomed)
+        if base_id:
+            self.release(session, base_id, asset_id)
         return True
 
     def forget(self, session: Session, kind: str, digests: Iterable[str], asset_id: str | None) -> None:

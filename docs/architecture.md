@@ -60,6 +60,28 @@ there is [*Lock a file*](#a-file-can-be-locked-with-cards). Nodes still see mani
 the SHA-256 of the original, which confirms a guess at what a file is. They also see how large its encrypted form is.
 A locked key lies in the same backups as its file, so deleting it does not reach into a backup made earlier.
 
+### A new version is stored as what changed
+
+If less than half of a new version is new, only the changes are stored: "copy these bytes from the earlier version,
+then add these". They are compressed, encrypted and cut into pieces like any file.
+
+To find them, both versions are cut into parts where their *content* says so, from about 256 bytes each in a small
+file to 4 KB in a large one. Fixed places would not do, because one added letter moves everything after it. [`changes.py`](../server/src/afterlife/core/changes.py) looks for
+the cuts with a polynomial fingerprint over GF(2⁸), the field that the Reed–Solomon code works in.
+
+- **Changes never build on changes**, always on a version that is stored whole. So reading takes two objects at most.
+  When too much has changed since the last whole one, the new version is stored whole and the next ones build on it.
+- **Only versions of one asset build on each other.** Otherwise a withdrawn file could live on inside another one.
+- **An upload is put together again and compared before it is acknowledged.** So a mistake in finding the changes could
+  make an upload fail, but not store something wrong.
+- **A version is shown to be only as safe as the one it builds on.** The two have the same policy, and are checked and
+  repaired together. A new version never builds on one that cannot be read at that moment.
+- **Its manifest describes both**, so it can be recovered even if every manifest of the earlier version is lost.
+
+The price is that two versions can now be lost together: if more pieces of a whole version are lost than the policy
+allows, those built on it go too. Files that are compressed already, such as photos, films and most archives, change
+completely when they are saved again. They gain nothing, and are stored whole.
+
 ### The ledger has witnesses
 
 Every change adds an entry to a ledger. Entries are canonical JSON. Each names the hash of the one before it, and
@@ -95,6 +117,10 @@ a **recovery kit**, encrypted with [age](https://age-encryption.org) to a key th
 holds a copy. `afterlife recover` opens the newest, does what `resurrect` does, and then gives everything back to the
 people it belonged to, with the keys they had.
 
+- **Someone could copy a kit today and open it when quantum computers can.** So it is locked with ML-KEM-768, a
+  [standard](https://csrc.nist.gov/pubs/fips/203/final) made to withstand them, and with X25519, which is older and well tried. Both would have to be
+  broken. This is age's own format for such keys, so `age` 1.3 or later opens a kit too. Keys from before this go on
+  working, and the console suggests replacing them.
 - The vault can make new kits without the recovery key, because it needs only its public half.
 - A public half is no secret, so a node could encrypt a kit of its own. Each kit therefore ends in an HMAC, with a key
   that can be derived only from the recovery key. The vault keeps that derived key beside its signing key.
@@ -308,7 +334,6 @@ account, with no isolation. The demo trusts one, the sample it ships with. Only 
 
 - **No public assets.** Everything is private or shared with named people. Public storage that cannot be changed
   raises privacy and moderation problems this prototype does not solve.
-- **No pieces shared between versions.** A new version is stored whole, even if one word changed.
 - **No second database.** Several vaults can share an archive, but not outlive its PostgreSQL server. If that stops,
   files wait safely on the nodes, but nobody can read them through a vault until it is back.
 

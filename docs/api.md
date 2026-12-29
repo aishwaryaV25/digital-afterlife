@@ -53,10 +53,10 @@ remembered for 7 days. Using it for another file, or with other details, is refu
 | `GET /api/overview`, `GET /api/nodes` | State of the vault and of each node. `missing` counts versions that a recovery has not found yet |
 | `POST /api/nodes/check` | Run a whole round of checks and repairs (admin). `unanswered` counts copies that could not be asked about |
 | `GET /api/placement` | Which node holds which piece, for the newest 1000 assets you can read |
-| `GET /api/recovery` | Whether there is a recovery key, whether a new one waits to be confirmed, and which nodes hold the newest kit (admin) |
+| `GET /api/recovery` | Whether there is a recovery key, whether a new one waits to be confirmed, which nodes hold the newest kit, and whether the key is of the kind that withstands quantum computers (admin) |
 | `POST /api/recovery/key` | Make a recovery key. `key` in the answer is the only time it is shown, and `issued` is its public half. An earlier one works until this one is confirmed (admin) |
-| `POST /api/recovery/key/confirm` | `{"recipient": "age1..."}` says that the key with this public half is safely kept, and retires the earlier one (admin). Work the public half out from the key itself, not from `waiting`, which may belong to a newer one |
-| `GET /api/recovery/kit` | The newest kit, encrypted to the recovery key (admin). With `?recipient=age1...`, the one for a key that is not confirmed yet |
+| `POST /api/recovery/key/confirm` | `{"recipient": "age1pq1..."}` says that the key with this public half is safely kept, and retires the earlier one (admin). Work the public half out from the key itself, not from `waiting`, which may belong to a newer one |
+| `GET /api/recovery/kit` | The newest kit, encrypted to the recovery key (admin). With `?recipient=age1pq1...`, the one for a key that is not confirmed yet |
 | `POST /api/nodes/{name}/drill` | Break something on purpose (admin, only if drills are allowed) |
 
 ## People

@@ -225,7 +225,7 @@ def measured(query: str) -> list[Any]:
 def public() -> None:
     compose("build", quiet=True)
     said = compose("run", "--rm", "--no-TTY", "vault", "afterlife", "init", "Ada")
-    access, paper = re.findall(r"^  (dap_\S+|AGE-SECRET-KEY-1\S+)\s*$", said, re.M)
+    access, paper = re.findall(r"^  (dap_\S+|AGE-SECRET-KEY-PQ-1\S+)\s*$", said, re.M)
     said = compose(
         "run", "--rm", "--no-TTY", "vault", "afterlife", "recovery-key", "--confirm", typed=paper + "\n"
     )

@@ -5,6 +5,9 @@ people are, and cannot sign for the vault. A kit holds just that: the list of pe
 key. It is encrypted with age (https://age-encryption.org) to a recovery key that the vault shows once and
 does not keep, and a copy lies on every node. With that key and enough nodes, everything comes back.
 
+Someone may copy a kit today and wait for a computer that can break its encryption. So a new recovery key
+is one that quantum computers are not expected to break. See core/age.py. Older keys work until replaced.
+
 A node that has been taken over could offer a kit of its own making. So a kit ends in a code that takes the
 recovery key to compute. The vault keeps what it needs to compute it, next to the signing key.
 
@@ -36,7 +39,7 @@ from pyrage import x25519
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from afterlife.core import canonical
+from afterlife.core import age, canonical
 
 from .db import Database, Event, KitFile, Login, NodeState, User, fact, now, stamp, state_fact
 from .ledger import Ledger
@@ -63,7 +66,8 @@ LOOK_SECONDS = 5.0
 ABOUT = (
     "Made by a Digital Afterlife vault for the day it is lost. On a new computer, give the vault the same "
     "AFTERLIFE_NAME and AFTERLIFE_NODES as before and an empty data folder and database, then run "
-    "`afterlife recover` and enter the recovery key. By hand: vault_key is the content of vault-key.pem."
+    "`afterlife recover` and enter the recovery key. By hand: `age --decrypt`, version 1.3 or later, "
+    "opens this with the recovery key in a file, and vault_key is the content of vault-key.pem."
 )
 
 
@@ -78,32 +82,45 @@ class KitTooLarge(Exception):
 # --- the key and the seal -------------------------------------------------------------------------------
 
 
-def read_key(secret: str) -> x25519.Identity:
+def read_key(secret: str) -> age.Identity | x25519.Identity:
     """Read a key the way someone types it from paper, with any spacing and case."""
+    typed = "".join(secret.split()).upper()
     try:
-        return x25519.Identity.from_str("".join(secret.split()).upper())
-    except pyrage.IdentityError as error:
+        if typed.startswith("AGE-SECRET-KEY-PQ-"):
+            return age.Identity.from_str(typed)
+        return x25519.Identity.from_str(typed)
+    except (age.NotAKey, pyrage.IdentityError) as error:
         raise CannotRecover(
-            "That is not a recovery key. It starts with AGE-SECRET-KEY-1. Check each group"
+            "That is not a recovery key. It starts with AGE-SECRET-KEY-. Check each group"
         ) from error
 
 
-def code_key_of(identity: x25519.Identity) -> bytes:
+def withstands_quantum(recipient: str) -> bool:
+    return recipient.startswith(age.PUBLIC + "1")
+
+
+def code_key_of(identity: age.Identity | x25519.Identity) -> bytes:
     return hmac.digest(str(identity).encode(), FORMAT.encode(), "sha256")
 
 
 def _seal(body: dict[str, Any], recipient: str, code_key: bytes) -> bytes:
     text = json.dumps(body, indent=1, ensure_ascii=False).encode() + b"\n"
     code = hmac.digest(code_key, text, "sha256").hex().encode()
-    return pyrage.encrypt(text + code + b"\n", [x25519.Recipient.from_str(recipient)])
+    whole = text + code + b"\n"
+    if withstands_quantum(recipient):
+        return age.encrypt(whole, recipient)
+    return pyrage.encrypt(whole, [x25519.Recipient.from_str(recipient)])
 
 
 def open_kit(sealed: bytes, secret: str) -> dict[str, Any] | None:
     """What is in a kit, or None if it was not made by a vault for this recovery key."""
     identity = read_key(secret)
     try:
-        plain = pyrage.decrypt(sealed, [identity])
-    except pyrage.DecryptError:
+        if isinstance(identity, age.Identity):
+            plain = age.decrypt(sealed, identity)
+        else:
+            plain = pyrage.decrypt(sealed, [identity])
+    except (age.CannotOpen, pyrage.DecryptError):
         return None
     text, newline, code = plain.rstrip(b"\n").rpartition(b"\n")
     expected = hmac.digest(code_key_of(identity), text + newline, "sha256").hex().encode()
@@ -319,7 +336,7 @@ class Kits:
 
     def new_key(self, actor: str = "vault") -> str:
         """Make a recovery key and return it. The one before it works until confirm_key is called."""
-        identity = x25519.Identity.generate()
+        identity = age.Identity.generate()
         key = _Key(str(identity.to_public()), code_key_of(identity))
         with self._working:
             self._refuse_when_closing()
@@ -581,6 +598,7 @@ class Kits:
         return {
             "recipient": key.recipient if key else None,
             "waiting": waiting.recipient if waiting else None,
+            "withstands_quantum": relied_on is not None and withstands_quantum(relied_on.recipient),
             "made_at": _made_at(newest) if newest else None,
             "size": size,
             "confirmed_at": kept.confirmed_at,

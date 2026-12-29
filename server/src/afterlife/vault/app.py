@@ -262,7 +262,7 @@ class PersonChange(BaseModel):
 
 
 class KeySaved(BaseModel):
-    recipient: str = Field(max_length=100)
+    recipient: str = Field(max_length=2500)
 
 
 class NewGift(BaseModel):
@@ -898,16 +898,20 @@ def create_app(vault: Vault, topics: Topics) -> FastAPI:
     @api.post("/assets/{asset_id}/versions/{number}/verify")
     def verify(asset_id: str, number: int, user: Anyone) -> dict[str, Any]:
         _, version = held_version(asset_id, number, user)
-        findings = vault.objects.verify(version.object_id or "")
+        findings, *_ = [vault.objects.verify(one) for one in vault.objects.needed(version.object_id or "")]
         topics.announce("assets")
         return {"findings": [vars(finding) for finding in findings]}
 
     @api.post("/assets/{asset_id}/versions/{number}/repair")
     def repair(asset_id: str, number: int, user: Contributor) -> dict[str, Any]:
         _, version = held_version(asset_id, number, user, manage=True)
-        outcome = vault.objects.repair(version.object_id or "")
+        outcomes = [vault.objects.repair(one) for one in vault.objects.needed(version.object_id or "")]
         topics.announce("assets")
-        return vars(outcome)
+        return {
+            "restored": [one for outcome in outcomes for one in outcome.restored],
+            "waiting": [one for outcome in outcomes for one in outcome.waiting],
+            "duration_ms": sum(outcome.duration_ms for outcome in outcomes),
+        }
 
     @api.post("/assets/{asset_id}/versions/{number}/rebuilds", status_code=202)
     def rebuild(asset_id: str, number: int, user: Contributor) -> dict[str, str]:

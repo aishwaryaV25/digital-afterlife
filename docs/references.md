@@ -22,7 +22,7 @@ Star counts are from 18 and 19 December 2026 and only show how widely something 
 | [openpreserve/fido](https://github.com/openpreserve/fido) | 161 | Apache-2.0 | Identifying formats, with PRONOM signatures |
 | [usnationalarchives/digital-preservation](https://github.com/usnationalarchives/digital-preservation) | 245 | CC0 | How likely a format is to become unreadable |
 | [fastapi/fastapi](https://github.com/fastapi/fastapi) | 105,521 | MIT | API of the vault and the nodes |
-| [pyca/cryptography](https://github.com/pyca/cryptography) | 7,884 | Apache-2.0 or BSD | Ed25519 signatures |
+| [pyca/cryptography](https://github.com/pyca/cryptography) | 7,884 | Apache-2.0 or BSD | Signatures, the encryption of files, and ML-KEM with X25519 for recovery kits |
 | [mui/base-ui](https://github.com/mui/base-ui) | 11,678 | MIT | Accessible dialogs, menus, tabs and tooltips |
 | [TanStack/router](https://github.com/TanStack/router), [query](https://github.com/TanStack/query) | 15,469, 50,749 | MIT | Pages and data in the console |
 | [phosphor-icons/react](https://github.com/phosphor-icons/react) | | MIT | Icons |

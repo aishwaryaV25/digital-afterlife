@@ -340,9 +340,12 @@ def _restore_assets(
         if session.get(Asset, asset_id) is None:
             session.add(_asset(manifest, owner_id))
             session.flush()
-        held = _object(session, entry["object"], manifest, findings.inventories)
+        storage = manifest["storage"]
+        scope = asset_id if "changes" in storage else manifest["provenance"]["submitted_by"]
+        held = _object(session, entry["object"], manifest["file"], storage, scope, findings.inventories)
         session.add(_version(manifest, raw, data["manifest_sha256"], held))
-        if sum(fragment.state == "intact" for fragment in held.fragments) < held.k:
+        needed = [part for part in (held, held.base) if part is not None]
+        if any(sum(f.state == "intact" for f in part.fragments) < part.k for part in needed):
             report.unreadable.append(f"{asset_id} version {data['version']}")
         brought_back.add(asset_id)
         report.versions += 1
@@ -409,22 +412,32 @@ def _asset(manifest: dict[str, Any], owner_id: str) -> Asset:
 
 
 def _object(
-    session: Session, object_id: str, manifest: dict[str, Any], inventories: dict[str, set[str]]
+    session: Session,
+    object_id: str,
+    file: dict[str, Any],
+    storage: dict[str, Any],
+    scope: str,
+    inventories: dict[str, set[str]],
 ) -> Object:
-    storage, file = manifest["storage"], manifest["file"]
     same = {"sha256": file["sha256"], "k": storage["k"], "n": storage["n"]}
-    closed, scope = storage.get("sealed"), ""
+    closed, since = storage.get("sealed"), storage.get("changes")
     if closed is None:
+        scope = ""
         known = session.scalar(select(Object).filter_by(**same, scope=scope))
     else:
         # Only pieces made with the same key fit together. The same person may have stored it anew since.
-        known, scope = session.get(Object, object_id), manifest["provenance"]["submitted_by"]
+        known = session.get(Object, object_id)
         if session.scalar(select(Object.id).filter_by(**same, scope=scope)):
             scope = object_id
     if known is not None:
         # An upload may have put it here and then failed. A version needs it now.
         known.committed = True
         return known
+    base = None
+    if since:
+        # Its own version may be missing still, or for ever. This one can be read without that.
+        about = since["since"]
+        base = _object(session, about["object"], about, about["storage"], about["scope"], inventories)
     held = Object(
         id=object_id,
         sha256=file["sha256"],
@@ -435,6 +448,8 @@ def _object(
         sealed_sha256=closed and closed["sha256"],
         sealed_size=closed and closed["size"],
         locked_key=closed and closed["key"],
+        base=base,
+        changes_size=since and since["size"],
         committed=True,
     )
     used: set[str] = set()

@@ -170,12 +170,17 @@ class Object(Base):
     size: Mapped[int] = mapped_column(BigInteger)
     k: Mapped[int]
     n: Mapped[int]
-    # Who may share it: a person, or nobody else if it is the object's own ID. Empty if it is not encrypted.
+    # Who may share it: a person, or for changes the asset, or nobody else if it is the object's own ID. Empty
+    # if it is not encrypted.
     scope: Mapped[str] = mapped_column(String(19), default="")
     # What the pieces make up, if that is not the content itself but its encrypted form. See core/sealed.py.
     sealed_sha256: Mapped[str | None] = mapped_column(Digest)
     sealed_size: Mapped[int | None] = mapped_column(BigInteger)
     locked_key: Mapped[str | None] = mapped_column(String(100))
+    # Set if this is not a whole file but what changed since another one, which always is. Both belong to
+    # versions of the same asset. See core/changes.py.
+    base_id: Mapped[str | None] = mapped_column(ForeignKey("objects.id", name="base_of_changes"), index=True)
+    changes_size: Mapped[int | None] = mapped_column(BigInteger)
     # False until a version refers to it, so an upload that crashed can be found and cleaned up.
     committed: Mapped[bool] = mapped_column(default=False)
     created_at: Mapped[str] = mapped_column(Time, default=now)
@@ -183,6 +188,7 @@ class Object(Base):
     fragments: Mapped[list[Fragment]] = relationship(
         order_by="Fragment.position", cascade="all, delete-orphan", back_populates="object"
     )
+    base: Mapped[Object | None] = relationship(remote_side=[id])
 
     __table_args__ = (UniqueConstraint("sha256", "k", "n", "scope", name="one_object_per_policy"),)
 

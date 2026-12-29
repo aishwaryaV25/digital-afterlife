@@ -78,6 +78,12 @@ export function RecoverySection({ nodes }: { nodes: number }) {
               </div>
             </Notice>
           )}
+          {data.recipient && !data.waiting && !data.withstands_quantum && (
+            <Notice>
+              Your recovery key works, but it is of an older kind. A future quantum computer could open a kit that someone
+              copied today. Replace the key to get one that is made to withstand that.
+            </Notice>
+          )}
           <p>
             <StateMark tone={data.enough ? "good" : "warn"}>
               {data.nodes.length} of {many(nodes, "computer")} {data.nodes.length === 1 ? "holds" : "hold"} the newest kit

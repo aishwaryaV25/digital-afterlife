@@ -114,6 +114,8 @@ def test_accounts_and_files_outlive_the_container(start, admin):
     kept = first.keep(admin)
     assert kept.status_code == 201, kept.text
     asset = kept.json()["id"]
+    policies = first.ask("GET", "/api/me", admin).json()["policies"]
+    assert (policies[0]["k"], policies[0]["n"]) == (4, 5), "the least room, for what is in one place anyway"
     login = {"email": "ada@example.com", "password": "a long enough password", "proof": admin}
     changed = second.ready().ask("PUT", "/api/me/login", admin, json=login)
     assert changed.status_code == 200, changed.text

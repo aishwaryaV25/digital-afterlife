@@ -26,6 +26,7 @@ POLICIES = [
     PolicyOption(id="copies-3", label="Three copies", k=1, n=3),
     PolicyOption(id="copies-5", label="Five copies", k=1, n=5),
     PolicyOption(id="coded-3-5", label="Coded, any 3 of 5", k=3, n=5),
+    PolicyOption(id="coded-4-5", label="Coded, any 4 of 5", k=4, n=5),
 ]
 
 
