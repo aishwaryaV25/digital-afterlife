@@ -1,15 +1,17 @@
 import { ListBulletsIcon, MagnifyingGlassIcon, PlusIcon, SquaresFourIcon } from "@phosphor-icons/react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
-import { type PointerEvent, useEffect, useState } from "react";
+import { type FormEvent, type PointerEvent, useEffect, useRef, useState } from "react";
 
-import type { Listed, Overview } from "../api";
+import { type Listed, type Overview, post, type Reader, type Understanding } from "../api";
 import { count, date, every, bytes as inBytes, many, plainFormat } from "../lib/format";
+import { filtersFrom, today } from "../lib/search";
 import { assets, overview, PAGE, useMe } from "../live";
-import { Ago, Bones, Button, Copies, Failure, Heading } from "../ui/kit";
+import { Ago, Bones, Button, Copies, Failure, Heading, Notice } from "../ui/kit";
 import { Cover } from "../ui/Cover";
 import { Guide } from "../ui/Guide";
 import { Missing } from "../ui/Missing";
+import { Understood } from "../ui/Understood";
 import { ask } from "../uploads";
 
 const PLACE = "afterlife.files";
@@ -61,22 +63,45 @@ function LastRound({ data }: { data: Overview }) {
 }
 
 export function VaultPage() {
-  const { q = "", withdrawn = false, page = 0 } = useSearch({ from: "/shell/" });
+  const { withdrawn = false, page = 0, ...filters } = useSearch({ from: "/shell/" });
   const navigate = useNavigate({ from: "/" });
   const person = useMe();
   const summary = useQuery(overview);
-  const { data, error, refetch, isPlaceholderData } = useQuery(assets(q, withdrawn, page));
-  const [text, setText] = useState(q);
+  const { data, error, refetch, isPlaceholderData } = useQuery(assets(filters, withdrawn, page));
+  // What the box holds: the question if there was one, or else the words.
+  const said = filters.asked ?? filters.q ?? "";
+  const [text, setText] = useState(said);
   const [asList, setAsList] = useState(wasList);
 
-  useEffect(() => setText(q), [q]);
+  const question = useMutation({
+    mutationFn: (asked: string) => post<Understanding>("/ask", { question: asked, today: today() }),
+  });
+  // Whoever types on has changed their mind. An answer that comes after that is for a question nobody asks any more.
+  const latest = useRef("");
+  latest.current = text.trim();
+  const waiting = question.isPending && question.variables === text.trim();
+  const reader: Reader | undefined = question.variables === filters.asked ? question.data?.reader : undefined;
+
+  function understand(event: FormEvent) {
+    event.preventDefault();
+    const asked = text.trim();
+    if (!asked || waiting) return;
+    question.mutate(asked, {
+      onSuccess: ({ words, ...found }) => {
+        if (latest.current !== asked) return;
+        void navigate({ search: { ...filtersFrom({ ...found, q: words.join(" "), asked }), withdrawn: withdrawn || undefined } });
+      },
+    });
+  }
+
+  useEffect(() => setText(said), [said]);
   useEffect(() => {
-    if (text.trim() === q) return;
+    if (text.trim() === said || waiting) return;
     const timer = setTimeout(() => {
       void navigate({ search: { withdrawn: withdrawn || undefined, q: text.trim() || undefined }, replace: true });
     }, 250);
     return () => clearTimeout(timer);
-  }, [text, q, withdrawn, navigate]);
+  }, [text, said, waiting, withdrawn, navigate]);
 
   const pages = data ? Math.ceil(data.total / PAGE) : 0;
   return (
@@ -95,26 +120,30 @@ export function VaultPage() {
       </div>
 
       {summary.data && summary.data.missing > 0 && <Missing versions={summary.data.missing} />}
-      {!q && !withdrawn && page === 0 && <Guide first={data?.items[0]} />}
+      {!said && !withdrawn && page === 0 && <Guide first={data?.items[0]} />}
       <search className="toolbar">
-        <label className="search">
-          <span className="hidden">Search the files</span>
-          <MagnifyingGlassIcon size={18} aria-hidden />
-          <input
-            className="input"
-            type="search"
-            placeholder="Search by title or file name"
-            value={text}
-            onChange={(event) => setText(event.target.value)}
-          />
-        </label>
+        <form className="ask" onSubmit={understand}>
+          <label className="search">
+            <span className="hidden">Search the files</span>
+            <MagnifyingGlassIcon size={18} aria-hidden />
+            <input
+              className="input"
+              type="search"
+              placeholder="Search, or ask: photos from last month"
+              maxLength={200}
+              value={text}
+              onChange={(event) => setText(event.target.value)}
+            />
+          </label>
+          <Button type="submit" busy={waiting}>
+            Ask
+          </Button>
+        </form>
         <label className="toggle">
           <input
             type="checkbox"
             checked={withdrawn}
-            onChange={(event) =>
-              void navigate({ search: { q: q || undefined, withdrawn: event.target.checked || undefined } })
-            }
+            onChange={(event) => void navigate({ search: { ...filters, withdrawn: event.target.checked || undefined } })}
           />
           Show deleted files
         </label>
@@ -135,13 +164,27 @@ export function VaultPage() {
           ))}
         </div>
       </search>
+      {question.error && question.variables === text.trim() && <Notice tone="bad">{question.error.message}</Notice>}
+      {filters.asked && !waiting && (
+        <Understood
+          filters={filters}
+          me={person.name}
+          reader={reader}
+          change={(changed) => void navigate({ search: { ...changed, withdrawn: withdrawn || undefined } })}
+        />
+      )}
 
-      {error ? (
+      {waiting ? (
+        <>
+          <p role="status">Reading your question</p>
+          <Bones lines={4} />
+        </>
+      ) : error ? (
         <Failure error={error} retry={() => void refetch()} />
       ) : !data ? (
         <Bones lines={6} />
       ) : data.items.length === 0 ? (
-        <Nothing searching={Boolean(q)} withdrawn={withdrawn} canAdd={person.role !== "reader"} />
+        <Nothing asked={Boolean(filters.asked)} searching={Boolean(said)} withdrawn={withdrawn} canAdd={person.role !== "reader"} />
       ) : (
         <>
           {asList ? <AssetTable items={data.items} dim={isPlaceholderData} /> : <Gallery items={data.items} dim={isPlaceholderData} />}
@@ -261,8 +304,16 @@ function AssetTable({ items, dim }: { items: Listed[]; dim: boolean }) {
   );
 }
 
-function Nothing({ searching, withdrawn, canAdd }: { searching: boolean; withdrawn: boolean; canAdd: boolean }) {
-  if (searching) return <p className="empty">No file matches. Try fewer words, or part of the file name.</p>;
+interface NothingProps {
+  asked: boolean;
+  searching: boolean;
+  withdrawn: boolean;
+  canAdd: boolean;
+}
+
+function Nothing({ asked, searching, withdrawn, canAdd }: NothingProps) {
+  if (asked) return <p className="empty">No file fits that. Check above what was looked for, and change it if it is wrong.</p>;
+  if (searching) return <p className="empty">No file matches. Try fewer words or part of the file name. If it is a question, choose Ask.</p>;
   if (withdrawn) return <p className="empty">Nothing has been deleted.</p>;
   return (
     <p className="empty">

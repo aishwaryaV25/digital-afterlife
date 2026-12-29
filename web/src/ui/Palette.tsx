@@ -64,7 +64,7 @@ function Search({ groups, done }: Pick<PaletteProps, "groups"> & { done: () => v
   const [text, setText] = useState("");
   const typed = text.trim();
   const asked = useSettled(typed);
-  const { data, isPlaceholderData } = useQuery(assets(asked, false, 0));
+  const { data, isPlaceholderData } = useQuery(assets({ q: asked }, false, 0));
   const answered = data !== undefined && !isPlaceholderData && asked === typed;
   const words = typed.toLowerCase().split(/\s+/);
   const matches = (text: string) => words.every((word) => text.toLowerCase().includes(word));

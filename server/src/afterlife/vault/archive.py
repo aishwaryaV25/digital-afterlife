@@ -9,6 +9,7 @@ import unicodedata
 from collections.abc import Callable
 from contextlib import ExitStack
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -37,7 +38,9 @@ from .db import (
     Version,
     new_id,
     now,
+    stamp,
 )
+from .kinds import Kind, is_kind
 from .ledger import Ledger
 from .nodes import Nodes
 from .objects import Objects, Superseded, Unrecoverable
@@ -504,14 +507,35 @@ class Archive:
         sha256: str | None = None,
         withdrawn: bool = False,
         mine: bool = False,
+        kind: Kind | None = None,
+        by: str | None = None,
+        added_from: datetime | None = None,
+        added_before: datetime | None = None,
         limit: int = 50,
         offset: int = 0,
     ) -> tuple[list[Asset], int]:
-        """Assets with all of these words somewhere, or with a version of exactly this content."""
+        """Assets with all of these words somewhere, or with a version of exactly this content.
+
+        `kind` is that of the newest version, and `by` the name of whoever the asset belongs to.
+        """
         with self._db.read() as session:
             query = self.visible_to(user, select(Asset))
             if mine:
                 query = query.where(Asset.owner_id == user.id)
+            if by:
+                query = query.where(Asset.owner.has(User.name == by))
+            if added_from:
+                query = query.where(Asset.created_at >= stamp(added_from))
+            if added_before:
+                query = query.where(Asset.created_at < stamp(added_before))
+            if kind:
+                newest = select(func.max(Version.number)).where(Version.asset_id == Asset.id)
+                of_kind = select(Version.asset_id).where(
+                    Version.asset_id == Asset.id,
+                    Version.number == newest.correlate(Asset).scalar_subquery(),
+                    is_kind(kind),
+                )
+                query = query.where(of_kind.correlate(Asset).exists())
             if sha256:
                 query = query.where(Asset.id.in_(select(Version.asset_id).where(Version.sha256 == sha256)))
             query = query.where(

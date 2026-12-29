@@ -343,6 +343,24 @@ This project has not been on GitHub yet. The workflows have been checked by an a
 and name an image were tried on a local registry, but the workflows themselves have never run. The images for ARM have
 never been started.
 
+## Questions in plain words
+
+The search box also takes questions such as *Sana's videos from last month*. Fixed rules for English read them, unless you
+run the small language model that was trained for this. It understands more, and other languages too:
+[how it was made and measured](../ask/README.md). It needs [Ollama](https://ollama.com), 1.8 GB of memory and no graphics
+card. Once `ask/join.py` has made its file:
+
+```sh
+cd ask && ollama create ask-archive -f trained/Modelfile && cd ../server
+AFTERLIFE_ASK_MODEL=ask-archive .venv/bin/afterlife demo
+```
+
+On a laptop an answer takes about 4 seconds, and the first one about 15, because the model is loaded then. If it is off, slow, wrong
+or busy with two other questions, the rules answer. People see how their question was understood, and can change it.
+
+Keep Ollama on the vault's own computer, or reach it over a connection you trust. It has not been tried with the vault in
+Docker yet, where `127.0.0.1` would be the container itself.
+
 ## Settings
 
 Set as environment variables. A list or an object is written as JSON.
@@ -369,6 +387,9 @@ Set as environment variables. A list or an object is written as JSON.
 | `AFTERLIFE_METRICS_TOKEN` | none | At least 24 characters. Whoever sends it may read `/metrics`. Without it there are none |
 | `AFTERLIFE_REBUILDS` | `off` | `docker` lets owners rebuild software. [Read this first](threat-model.md#running-archived-software) |
 | `AFTERLIFE_TRUSTED_REBUILDS` | none | SHA-256 digests that may run without a container |
+| `AFTERLIFE_ASK_MODEL` | none | The model in [Ollama](#questions-in-plain-words) that reads questions. Without one, fixed rules for English do |
+| `AFTERLIFE_ASK_ADDRESS` | `http://127.0.0.1:11434` | Where that Ollama is. Questions and first names are sent there |
+| `AFTERLIFE_ASK_SECONDS` | 30 | How long to wait for it before the rules step in |
 | `AFTERLIFE_SESSION_HOURS` | 12 | How long a browser stays signed in |
 | `AFTERLIFE_ACCOUNT_REQUESTS` | false | Lets visitors ask for an account on the website. An admin approves or declines under *People* |
 | `AFTERLIFE_SECURE_COOKIES` | true | Turn off only for plain HTTP on your own computer |

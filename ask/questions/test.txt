@@ -1,0 +1,102 @@
+# Written by hand (by Claude, not by real users). Do not tune anything on these.
+# what is hard about it | the question | the search it means
+words | goa beach | goa beach
+words | anything about the kitchen repair | kitchen
+words | where is the family tree | family tree
+words | rent agreement | rent
+words | show me everything on Bruno | bruno
+words | I'm looking for the mango pickle recipe | pickle
+words | stuff to do with the monsoon flood | flood
+words | jaipur | jaipur
+kind | pictures of the garden roses | kind=photo roses
+kind | all the videos we have | kind=video
+kind | snaps from the temple festival | kind=photo temple
+kind | recordings of the violin lesson | kind=sound violin
+kind | any clips of the cricket final? | kind=video cricket
+kind | spreadsheets | kind=table
+kind | tax return, just the spreadsheet not the pdf | kind=table tax
+kind | movies of the puppy | kind=video puppy
+kind | audio of the lullaby | kind=sound lullaby
+kind | paperwork for the car insurance | kind=document insurance
+person | everything Joseph shared with me | by=Joseph
+person | what did Priya add | by=Priya
+person | things I added myself | by=me
+person | Dev's files | by=Dev
+person | the Kerala houseboat stuff from Meera | by=Meera kerala
+person | my own files about the passport | by=me passport
+person | letters that grandma put here | by=Grandma letters
+person | did Ravi upload the hospital bill | by=Ravi hospital
+person | show what came from Grandma | by=Grandma
+person | anything on the farewell from Joseph | by=Joseph farewell
+date | files from 2024 | since=2024-01-01 until=2024-12-31
+date | what was added yesterday | since=2026-08-18 until=2026-08-18
+date | everything from last month | since=2026-07-01 until=2026-07-31
+date | this week's files | since=2026-08-17
+date | what came in last week | since=2026-08-10 until=2026-08-16
+date | files since March | since=2026-03-01
+date | anything before 2024 | until=2023-12-31
+date | everything added in May 2025 | since=2025-05-01 until=2025-05-31
+date | goa beach last year | since=2025-01-01 until=2025-12-31 goa
+date | electricity bill from June | since=2026-06-01 until=2026-06-30 electricity
+date | the school report from two years ago | since=2024-01-01 until=2024-12-31 school
+date | diwali 2023 | since=2023-01-01 until=2023-12-31 diwali
+date | files from today | since=2026-08-19
+date | temple festival after 2024 | since=2025-01-01 temple
+date | between January and April this year | since=2026-01-01 until=2026-04-30
+date | hospital bill in the first half of 2025 | since=2025-01-01 until=2025-06-30 hospital
+date | everything from this year | since=2026-01-01
+date | what did we get in December 2024 | since=2024-12-01 until=2024-12-31
+date | old things, from 2022 and 2023 | since=2022-01-01 until=2023-12-31
+date | birthday cake up to the end of 2024 | until=2024-12-31 birthday
+several | photos of Goa that Ravi shared last year | kind=photo by=Ravi since=2025-01-01 until=2025-12-31 goa
+several | Grandma's videos from 2024 | kind=video by=Grandma since=2024-01-01 until=2024-12-31
+several | my photos from last month | kind=photo by=me since=2026-07-01 until=2026-07-31
+several | Priya's documents since May | kind=document by=Priya since=2026-05-01
+several | the wedding pictures Joseph took | kind=photo by=Joseph wedding
+several | voice recordings Grandma added this year | kind=sound by=Grandma since=2026-01-01
+several | Dev's spreadsheets about the tax return | kind=table by=Dev tax
+several | college admission papers from 2025 | kind=document since=2025-01-01 until=2025-12-31 college
+several | videos of the train journey, not older than 2025 | kind=video since=2025-01-01 train
+several | what Meera sent about the Kerala houseboat in 2023 | by=Meera since=2023-01-01 until=2023-12-31 kerala
+several | documents I put here last week | kind=document by=me since=2026-08-10 until=2026-08-16
+several | photos from Priya this month | kind=photo by=Priya since=2026-08-01
+several | clips of baby's first steps that I uploaded in 2024 | kind=video by=me since=2024-01-01 until=2024-12-31 baby
+several | pictures of the monsoon flood from July 2025 | kind=photo since=2025-07-01 until=2025-07-31 flood
+several | Ravi's cricket final videos | kind=video by=Ravi cricket
+several | the electricity bills Dev scanned as pdf last year | kind=document by=Dev since=2025-01-01 until=2025-12-31 electricity
+several | songs from Joseph before 2025 | kind=sound by=Joseph until=2024-12-31
+several | I need Meera's photos of the temple festival, the 2024 ones | kind=photo by=Meera since=2024-01-01 until=2024-12-31 temple
+several | grandma garden pics since april | kind=photo by=Grandma since=2026-04-01 garden
+several | everything on the kitchen repair from Ravi in the last three months | by=Ravi since=2026-05-19 kitchen
+several | photos of the old neighbourhood nobody but Grandma added | kind=photo by=Grandma neighbourhood
+several | Meera's pictures of Bruno since yesterday | kind=photo by=Meera since=2026-08-18 bruno
+several | office farewell video from March this year | kind=video since=2026-03-01 until=2026-03-31 farewell
+name | Meera's wedding | meera wedding
+name | photos of Meera's wedding | kind=photo meera wedding
+name | Ravi's pictures of Meera's wedding | kind=photo by=Ravi meera wedding
+name | what I added about Meera's wedding | by=me meera wedding
+name | Meera's wedding, but only what Grandma shared | by=Grandma meera wedding
+name | photos of Meera's school play | kind=photo meera play
+name | videos of Meera's wedding in 2025 | kind=video since=2025-01-01 until=2025-12-31 meera wedding
+name | pictures of Bruno from Dev | kind=photo by=Dev bruno
+name | Joseph's lullaby recording | kind=sound by=Joseph lullaby
+spelling | fotos of the gaa beach, I mean goa | kind=photo goa
+spelling | jaypur fort | jaipur
+spelling | elecricity bil | electricity
+spelling | pasport scan from meera | by=Meera passport
+spelling | vidoes of the criket final | kind=video cricket
+spelling | hospitel bill last yaer | since=2025-01-01 until=2025-12-31 hospital
+spelling | grandmas picturs of roses | kind=photo by=Grandma roses
+spelling | insurence docs frm ravi | kind=document by=Ravi insurance
+language | pichle saal ki Goa ki photos | kind=photo since=2025-01-01 until=2025-12-31 goa
+language | Ravi ne jo video bheje | kind=video by=Ravi
+language | meri files dikhao | by=me
+language | जयपुर की तस्वीरें | kind=photo jaipur
+language | पिछले महीने की फ़ाइलें | since=2026-07-01 until=2026-07-31
+language | दादी (Grandma) के वीडियो | kind=video by=Grandma
+language | bijli ka bill (electricity) 2024 | since=2024-01-01 until=2024-12-31 electricity
+language | fotos de Kerala | kind=photo kerala
+language | les photos de Priya de l'année dernière | kind=photo by=Priya since=2025-01-01 until=2025-12-31
+language | Videos von Joseph aus 2024 | kind=video by=Joseph since=2024-01-01 until=2024-12-31
+language | Priya pampina photos | kind=photo by=Priya
+language | documentos de Dev de este año | kind=document by=Dev since=2026-01-01

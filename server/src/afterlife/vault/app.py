@@ -12,6 +12,7 @@ import threading
 import time
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager, suppress
+from datetime import date
 from functools import partial
 from pathlib import Path
 from typing import Annotated, Any, Literal, Self
@@ -20,7 +21,7 @@ from urllib.parse import urlsplit
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
 from prometheus_client.exposition import choose_encoder
-from pydantic import BaseModel, Field, model_validator
+from pydantic import AwareDatetime, BaseModel, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.exc import DBAPIError, OperationalError
 from starlette.background import BackgroundTask
@@ -37,10 +38,12 @@ from afterlife.only_one import AlreadyRunning
 
 from . import capsule, rebuilds, report
 from .archive import NotFound, Rejected, Submission
+from .asking import LONGEST
 from .compare import compare
 from .config import Settings
 from .db import Asset, Rebuild, User, Version
 from .handover import Outdated, Wish, Wishes
+from .kinds import Kind
 from .kit import KitTooLarge, key_from
 from .ledger import count_unrecovered
 from .logins import Busy, NotProven, TooManyTries, acceptable, address, hashed
@@ -194,7 +197,8 @@ class Guard:
                 ):
                     if name not in present:
                         message["headers"].append((name, value))
-                if scope["method"] not in {"GET", "HEAD", "OPTIONS"} and message["status"] < 400:
+                asking = scope["method"] in {"GET", "HEAD", "OPTIONS"} or scope["path"] == "/api/ask"
+                if not asking and message["status"] < 400:
                     self._after_change()
                 count(message["status"])
             await send(message)
@@ -279,6 +283,12 @@ class NewPlan(BaseModel):
     needed: int = 0
     helpers: list[str] = Field(default_factory=list, max_length=100)
     gifts: list[NewGift] = Field(max_length=500)
+
+
+class Question(BaseModel):
+    question: str = Field(min_length=1, max_length=LONGEST)
+    today: date = Field(ge=date(1970, 1, 1), le=date(9000, 1, 1))
+    """Where the person is, which can be another day than here."""
 
 
 class Days(BaseModel):
@@ -692,15 +702,47 @@ def create_app(vault: Vault, topics: Topics) -> FastAPI:
         sha256: Annotated[str | None, Query(pattern="^[0-9a-f]{64}$")] = None,
         withdrawn: bool = False,
         mine: bool = False,
+        kind: Kind | None = None,
+        by: Annotated[str | None, Query(max_length=80)] = None,
+        added_from: AwareDatetime | None = None,
+        added_before: AwareDatetime | None = None,
         limit: Annotated[int, Query(ge=1, le=100)] = 50,
         offset: Annotated[int, Query(ge=0)] = 0,
     ) -> dict[str, Any]:
         found, total = vault.archive.search(
-            user, q, sha256=sha256, withdrawn=withdrawn, mine=mine, limit=limit, offset=offset
+            user,
+            q,
+            sha256=sha256,
+            withdrawn=withdrawn,
+            mine=mine,
+            kind=kind,
+            by=by,
+            added_from=added_from,
+            added_before=added_before,
+            limit=limit,
+            offset=offset,
         )
         with vault.db.read() as session:
             views = Views(session, settings, vault.nodes)
             return {"total": total, "items": [views.listed(asset) for asset in found]}
+
+    @api.get("/owners")
+    def owners(user: Anyone) -> list[str]:
+        """Everyone whose files this person can see."""
+        return vault.asking.owners(user)
+
+    @api.post("/ask")
+    def ask(body: Question, user: Anyone) -> dict[str, Any]:
+        """What a question seems to look for. It searches nothing yet, so that people can put it right."""
+        search, reader = vault.asking.understand(user, body.question, body.today)
+        return {
+            "words": list(search.words),
+            "kind": search.kind,
+            "by": search.by,
+            "since": search.since,
+            "until": search.until,
+            "reader": reader,
+        }
 
     async def receive(request: Request, folder: Path) -> Submission:
         """Read a multipart upload. Called only after the sender has been authorised."""

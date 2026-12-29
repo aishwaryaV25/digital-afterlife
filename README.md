@@ -65,6 +65,7 @@ To use Docker instead, copy `.env.example` to `.env`, fill in its two values, an
 | **Rebuilds software** | Records what a project needs, says what may stop it running later, and proves that it still runs |
 | **Survives losing itself** | Files, people, sharing and history come back from the nodes and a key on paper |
 | **Shows and tells** | A live map of every copy, previews checked against their fingerprints, and alerts that say what to do |
+| **Understands questions** | Ask for "Sana's videos from last month". A small model trained for this reads it on your own computer, or fixed rules do. It got 92 of 100 made-up test questions exactly right, the rules 49. [How it was measured](ask/README.md) |
 | **Passes files on** | Choose who gets what, on a date or once you have been silent for months. Signing in stops it, and a slider shows beforehand what would happen |
 | **Locks files with cards** | The browser locks a file and prints cards with 20 words each. Any three of five people open it together, and whoever runs the archive cannot |
 | **Lets people in** | A public home page. Visitors can ask for an account and choose a password, which works once an admin approves. Each person is an admin, an archivist or a reader |
@@ -109,6 +110,7 @@ Run it on your own computer with `afterlife bench`. It takes a minute or two, an
 server/    the vault, the storage node and the `afterlife` command (Python, FastAPI)
 web/       the console (React, TypeScript)
 deploy/    Docker images, HTTPS, monitoring, a Helm chart, and tests that break real containers
+ask/       the small language model for questions: test questions, training and results
 samples/   the software project that the demo preserves and rebuilds
 docs/      architecture, threat model, API, operations, review, credits
 ```

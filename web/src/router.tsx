@@ -1,5 +1,6 @@
 import { createRootRoute, createRoute, createRouter, lazyRouteComponent, redirect } from "@tanstack/react-router";
 
+import { type Filters, filtersFrom } from "./lib/search";
 import { me, queries, whoComesIn } from "./live";
 import { SignIn } from "./pages/SignIn";
 import { VaultPage } from "./pages/Vault";
@@ -104,8 +105,8 @@ const shell = createRoute({
 const vault = createRoute({
   getParentRoute: () => shell,
   path: "/",
-  validateSearch: (search: Record<string, unknown>): { q?: string; withdrawn?: true; page?: number } => ({
-    ...(typeof search.q === "string" && search.q ? { q: search.q } : {}),
+  validateSearch: (search: Record<string, unknown>): Filters & { withdrawn?: true; page?: number } => ({
+    ...filtersFrom(search),
     ...(search.withdrawn === true ? { withdrawn: true as const } : {}),
     ...(Number.isInteger(search.page) && Number(search.page) > 0 ? { page: Number(search.page) } : {}),
   }),

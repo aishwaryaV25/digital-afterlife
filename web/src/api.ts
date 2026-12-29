@@ -420,6 +420,18 @@ export const put = <T = void>(path: string, body?: unknown, person?: string) => 
 export const patch = <T = void>(path: string, body: unknown) => call<T>("PATCH", path, body);
 export const remove = <T = void>(path: string, person?: string) => call<T>("DELETE", path, undefined, person);
 
+/** Who read a question: the language model that the operator runs, or fixed rules. */
+export type Reader = "model" | "rules";
+
+export interface Understanding {
+  words: string[];
+  kind: string | null;
+  by: string | null;
+  since: string | null;
+  until: string | null;
+  reader: Reader;
+}
+
 export interface Received {
   id: string;
   version: number;

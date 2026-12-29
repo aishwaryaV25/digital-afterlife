@@ -1,0 +1,102 @@
+# Written by hand (by Claude, not by real users) before any training, for the trained model. Do not tune anything on these.
+# what is hard about it | the question | the search it means
+words | munnar | munnar
+words | the biryani recipe please | biryani
+words | have we got anything on the solar panels | solar
+words | dentist | dentist
+words | where did the visa application go | visa
+words | all there is about the cat Momo | momo
+words | boat race | boat race
+words | I want to see the village well again | village well
+kind | photographs of the rice field | kind=photo rice
+kind | just the videos | kind=video
+kind | voice notes of the bedtime story | kind=sound bedtime
+kind | is there any film of the football match | kind=video football
+kind | excel sheet with the bank statement | kind=table bank
+kind | the salary slip as a pdf | kind=document salary
+kind | audio files | kind=sound
+kind | images of the eclipse | kind=photo eclipse
+kind | flute practice, only the sound recordings | kind=sound flute
+person | whatever Fatima has given us | by=Fatima
+person | uploads by Victor | by=Victor
+person | the ones I uploaded | by=me
+person | Sana's files on the visa | by=Sana visa
+person | did grandpa add anything about the land deed | by=Grandpa land
+person | dance rehearsal, from Leela | by=Leela dance
+person | my stuff | by=me
+person | Kiran's things from the retirement party | by=Kiran retirement
+person | show me what Victor contributed on the wall painting | by=Victor painting
+date | 2025 files | since=2025-01-01 until=2025-12-31
+date | what arrived in January | since=2027-01-01 until=2027-01-31
+date | anything new since yesterday | since=2027-02-02
+date | files of last week | since=2027-01-25 until=2027-01-31
+date | everything from before 2025 | until=2024-12-31
+date | holi morning 2026 | since=2026-01-01 until=2026-12-31 holi
+date | water bill from November | since=2026-11-01 until=2026-11-30 water
+date | gas bill of August 2025 | since=2025-08-01 until=2025-08-31 gas
+date | the last two years, 2025 and 2026 | since=2025-01-01 until=2026-12-31
+date | shimla snowfall after 2025 | since=2026-01-01 shimla
+date | exam results up to 2025 | until=2025-12-31 exam
+date | from June to September 2026 | since=2026-06-01 until=2026-09-30
+date | what was put in this month | since=2027-02-01
+date | red fort visit three years ago | since=2024-01-01 until=2024-12-31 fort
+date | second half of 2026 | since=2026-07-01 until=2026-12-31
+several | Leela's pictures of Holi from last year | kind=photo by=Leela since=2026-01-01 until=2026-12-31 holi
+several | the clips I added in January | kind=video by=me since=2027-01-01 until=2027-01-31
+several | spreadsheets from Kiran since October | kind=table by=Kiran since=2026-10-01
+several | Fatima's scans of the bike licence | kind=document by=Fatima bike
+several | munnar photos taken by Sana, 2025 only | kind=photo by=Sana since=2025-01-01 until=2025-12-31 munnar
+several | papers about the Mumbai flat that Victor sent before 2026 | kind=document by=Victor until=2025-12-31 mumbai
+several | Grandpa's recordings from 2024 | kind=sound by=Grandpa since=2024-01-01 until=2024-12-31
+several | new year party videos from this year | kind=video since=2027-01-01 party new year
+several | pics of Momo that Leela shared last month | kind=photo by=Leela since=2027-01-01 until=2027-01-31 momo
+several | my documents from 2025 | kind=document by=me since=2025-01-01 until=2025-12-31
+several | what did Sana upload about the exam results in 2026 | by=Sana since=2026-01-01 until=2026-12-31 exam
+several | football match footage no older than 2026 | kind=video since=2026-01-01 football
+several | need the water bill pdf from Kiran, December 2026 | kind=document by=Kiran since=2026-12-01 until=2026-12-31 water
+several | rice field snaps Grandpa took in 2025 | kind=photo by=Grandpa since=2025-01-01 until=2025-12-31 rice
+several | Victor's audio of the flute practice | kind=sound by=Victor flute
+several | everything Fatima added about the dentist since 2026 | by=Fatima since=2026-01-01 dentist
+several | dance rehearsal videos by me, last week | kind=video by=me since=2027-01-25 until=2027-01-31 dance
+several | bank statement spreadsheets from last year | kind=table since=2026-01-01 until=2026-12-31 bank
+several | bedtime story recordings Leela made after 2024 | kind=sound by=Leela since=2025-01-01 bedtime
+several | land deed scans, older than 2026 | kind=document until=2025-12-31 land
+several | pictures of the wall painting from me since December | kind=photo by=me since=2026-12-01 painting
+name | Kiran's engagement | kiran engagement
+name | pictures from Kiran's engagement | kind=photo kiran engagement
+name | Kiran's engagement videos from Sana | kind=video by=Sana kiran engagement
+name | what Kiran added about his engagement | by=Kiran engagement
+name | Grandpa's diary | grandpa diary
+name | scans of Grandpa's diary that I made | kind=document by=me grandpa diary
+name | Kiran's engagement in 2026 | since=2026-01-01 until=2026-12-31 kiran engagement
+spelling | munar tea hils | munnar
+spelling | biriyani recpie | biryani
+spelling | fotball match vidio | kind=video football
+spelling | retierment party picures from leela | kind=photo by=Leela retirement
+spelling | bank statment 2025 | since=2025-01-01 until=2025-12-31 bank
+spelling | victers documnts | kind=document by=Victor
+spelling | shmila snowfal fotos | kind=photo shimla
+spelling | evrything fatma aded | by=Fatima
+language | Leela ki bheji hui tasveerein | kind=photo by=Leela
+language | pichhle mahine ke videos dikhana | kind=video since=2027-01-01 until=2027-01-31
+language | mere documents kahan hain | kind=document by=me
+language | Kiran ne 2025 mein kya kya dala | by=Kiran since=2025-01-01 until=2025-12-31
+language | होली की तस्वीरें | kind=photo holi
+language | इस साल की फ़ाइलें | since=2027-01-01
+language | मेरे वीडियो दिखाओ | kind=video by=me
+language | पानी का बिल | water bill
+language | Victor के भेजे हुए दस्तावेज़ | kind=document by=Victor
+language | Sana pettina videolu | kind=video by=Sana
+language | poyina nela photolu choopinchandi | kind=photo since=2027-01-01 until=2027-01-31
+language | నేను పెట్టిన ఫైళ్లు | by=me
+language | గత సంవత్సరం వీడియోలు | kind=video since=2026-01-01 until=2026-12-31
+language | naa munnar photos ekkada | kind=photo by=me munnar
+language | Fatima anuppiya photos | kind=photo by=Fatima
+language | pona varusham videos | kind=video since=2026-01-01 until=2026-12-31
+language | என் புகைப்படங்கள் | kind=photo by=me
+language | las fotos de Leela del año pasado | kind=photo by=Leela since=2026-01-01 until=2026-12-31
+language | vídeos del partido de fútbol | kind=video football
+language | mes documents de 2025 | kind=document by=me since=2025-01-01 until=2025-12-31
+language | les vidéos que Sana a ajoutées | kind=video by=Sana
+language | Fotos von Fatima seit 2026 | kind=photo by=Fatima since=2026-01-01
+language | alles, was ich letzte Woche hochgeladen habe | by=me since=2027-01-25 until=2027-01-31

@@ -1,0 +1,376 @@
+{
+ "lisbon": {
+  "form": {
+   "kind": null,
+   "words": [
+    "lisbon"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "anything about the boat engine": {
+  "form": {
+   "kind": null,
+   "words": [
+    "boat",
+    "engine"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "where's the pottery class": {
+  "form": {
+   "kind": null,
+   "words": [
+    "pottery",
+    "class"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "show me all we have on the lake cabin": {
+  "form": {
+   "kind": null,
+   "words": [
+    "lake",
+    "cabin"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "pictures of the lake cabin": {
+  "form": {
+   "kind": "photo",
+   "words": [
+    "lake",
+    "cabin"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "videos": {
+  "form": {
+   "kind": "video",
+   "words": []
+  },
+  "seconds": 0.0
+ },
+ "budget spreadsheet": {
+  "form": {
+   "kind": "table",
+   "words": [
+    "budget"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "recordings of the choir": {
+  "form": {
+   "kind": "sound",
+   "words": [
+    "choir"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "paperwork about the roof": {
+  "form": {
+   "kind": "document",
+   "words": [
+    "roof"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "everything from Tom": {
+  "form": {
+   "by": "Tom",
+   "kind": null,
+   "words": []
+  },
+  "seconds": 0.0
+ },
+ "files I added": {
+  "form": {
+   "by": "me",
+   "kind": null,
+   "words": []
+  },
+  "seconds": 0.0
+ },
+ "what did Aunt Ines share about Lisbon": {
+  "form": {
+   "by": "Ines",
+   "kind": null,
+   "words": [
+    "lisbon"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "Yuki's files": {
+  "form": {
+   "by": "Yuki",
+   "kind": null,
+   "words": []
+  },
+  "seconds": 0.0
+ },
+ "files from 2023": {
+  "form": {
+   "since": "2023-01-01",
+   "until": "2023-12-31",
+   "kind": null,
+   "words": []
+  },
+  "seconds": 0.0
+ },
+ "what was added last month": {
+  "form": {
+   "since": "2026-02-01",
+   "until": "2026-02-28",
+   "kind": null,
+   "words": []
+  },
+  "seconds": 0.0
+ },
+ "everything since November": {
+  "form": {
+   "since": "2025-11-01",
+   "kind": null,
+   "words": []
+  },
+  "seconds": 0.0
+ },
+ "choir concert last year": {
+  "form": {
+   "since": "2025-01-01",
+   "until": "2025-12-31",
+   "kind": null,
+   "words": [
+    "choir",
+    "concert"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "anything before 2023": {
+  "form": {
+   "until": "2022-12-31",
+   "kind": null,
+   "words": []
+  },
+  "seconds": 0.0
+ },
+ "files from this week": {
+  "form": {
+   "since": "2026-03-09",
+   "until": "2026-03-10",
+   "kind": null,
+   "words": []
+  },
+  "seconds": 0.0
+ },
+ "added in October 2024": {
+  "form": {
+   "since": "2024-10-01",
+   "until": "2024-10-31",
+   "kind": null,
+   "words": []
+  },
+  "seconds": 0.0
+ },
+ "yesterday": {
+  "form": {
+   "since": "2026-03-09",
+   "until": "2026-03-09",
+   "kind": null,
+   "words": []
+  },
+  "seconds": 0.0
+ },
+ "Tom's photos from Lisbon": {
+  "form": {
+   "by": "Tom",
+   "kind": "photo",
+   "words": [
+    "lisbon"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "my videos from last year": {
+  "form": {
+   "since": "2025-01-01",
+   "until": "2025-12-31",
+   "by": "me",
+   "kind": "video",
+   "words": []
+  },
+  "seconds": 0.0
+ },
+ "documents about the roof that Yuki added in 2024": {
+  "form": {
+   "since": "2024-01-01",
+   "until": "2024-12-31",
+   "by": "Yuki",
+   "kind": "document",
+   "words": [
+    "roof"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "snow day pics from Ines since January": {
+  "form": {
+   "since": "2026-01-01",
+   "by": "Ines",
+   "kind": "photo",
+   "words": [
+    "snow",
+    "day"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "clips of the marathon before 2025": {
+  "form": {
+   "until": "2024-12-31",
+   "kind": "video",
+   "words": [
+    "marathon"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "the lease from Tom, last week": {
+  "form": {
+   "since": "2026-03-02",
+   "until": "2026-03-08",
+   "by": "Tom",
+   "kind": null,
+   "words": [
+    "lease"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "Yuki's graduation": {
+  "form": {
+   "kind": null,
+   "words": [
+    "yuki",
+    "graduation"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "photos of Yuki's graduation from Tom": {
+  "form": {
+   "by": "Tom",
+   "kind": "photo",
+   "words": [
+    "yuki",
+    "graduation"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "what I added on Yuki's graduation": {
+  "form": {
+   "by": "me",
+   "kind": null,
+   "words": [
+    "yuki",
+    "graduation"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "picturs of lisbonn": {
+  "form": {
+   "kind": "photo",
+   "words": [
+    "lisbon"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "potery class": {
+  "form": {
+   "kind": null,
+   "words": [
+    "pottery",
+    "class"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "marathn vidoes from tom": {
+  "form": {
+   "by": "Tom",
+   "kind": "video",
+   "words": [
+    "marathon"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "fotos de Lisbon": {
+  "form": {
+   "kind": null,
+   "words": [
+    "fotos",
+    "de",
+    "lisbon"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "Tom ki photos": {
+  "form": {
+   "by": "Tom",
+   "kind": "photo",
+   "words": [
+    "ki"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "पिछले साल की फ़ाइलें": {
+  "form": {
+   "kind": null,
+   "words": [
+    "प",
+    "छल",
+    "स",
+    "ल",
+    "क",
+    "फ",
+    "इल"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "vidéos de Yuki de 2024": {
+  "form": {
+   "since": "2024-01-01",
+   "until": "2024-12-31",
+   "by": "Yuki",
+   "kind": "video",
+   "words": [
+    "de",
+    "de"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "meine Dokumente": {
+  "form": {
+   "by": "me",
+   "kind": "document",
+   "words": []
+  },
+  "seconds": 0.0
+ }
+}

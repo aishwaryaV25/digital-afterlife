@@ -1,0 +1,1084 @@
+{
+ "goa beach": {
+  "form": {
+   "kind": null,
+   "words": [
+    "goa",
+    "beach"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "anything about the kitchen repair": {
+  "form": {
+   "kind": null,
+   "words": [
+    "kitchen",
+    "repair"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "where is the family tree": {
+  "form": {
+   "kind": null,
+   "words": [
+    "family",
+    "tree"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "rent agreement": {
+  "form": {
+   "kind": null,
+   "words": [
+    "rent",
+    "agreement"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "show me everything on Bruno": {
+  "form": {
+   "kind": null,
+   "words": [
+    "bruno"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "I'm looking for the mango pickle recipe": {
+  "form": {
+   "kind": null,
+   "words": [
+    "i'm",
+    "mango",
+    "pickle",
+    "recipe"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "stuff to do with the monsoon flood": {
+  "form": {
+   "kind": null,
+   "words": [
+    "monsoon",
+    "flood"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "jaipur": {
+  "form": {
+   "kind": null,
+   "words": [
+    "jaipur"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "pictures of the garden roses": {
+  "form": {
+   "kind": "photo",
+   "words": [
+    "garden",
+    "roses"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "all the videos we have": {
+  "form": {
+   "kind": "video",
+   "words": []
+  },
+  "seconds": 0.0
+ },
+ "snaps from the temple festival": {
+  "form": {
+   "kind": "photo",
+   "words": [
+    "temple",
+    "festival"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "recordings of the violin lesson": {
+  "form": {
+   "kind": "sound",
+   "words": [
+    "violin",
+    "lesson"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "any clips of the cricket final?": {
+  "form": {
+   "kind": "video",
+   "words": [
+    "cricket",
+    "final"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "spreadsheets": {
+  "form": {
+   "kind": "table",
+   "words": []
+  },
+  "seconds": 0.0
+ },
+ "tax return, just the spreadsheet not the pdf": {
+  "form": {
+   "kind": "table",
+   "words": [
+    "tax",
+    "return",
+    "not"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "movies of the puppy": {
+  "form": {
+   "kind": "video",
+   "words": [
+    "puppy"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "audio of the lullaby": {
+  "form": {
+   "kind": "sound",
+   "words": [
+    "lullaby"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "paperwork for the car insurance": {
+  "form": {
+   "kind": "document",
+   "words": [
+    "car",
+    "insurance"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "everything Joseph shared with me": {
+  "form": {
+   "by": "Joseph",
+   "kind": null,
+   "words": []
+  },
+  "seconds": 0.0
+ },
+ "what did Priya add": {
+  "form": {
+   "by": "Priya",
+   "kind": null,
+   "words": []
+  },
+  "seconds": 0.0
+ },
+ "things I added myself": {
+  "form": {
+   "by": "me",
+   "kind": null,
+   "words": [
+    "myself"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "Dev's files": {
+  "form": {
+   "by": "Dev",
+   "kind": null,
+   "words": []
+  },
+  "seconds": 0.0
+ },
+ "the Kerala houseboat stuff from Meera": {
+  "form": {
+   "by": "Meera",
+   "kind": null,
+   "words": [
+    "kerala",
+    "houseboat"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "my own files about the passport": {
+  "form": {
+   "by": "me",
+   "kind": null,
+   "words": [
+    "own",
+    "passport"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "letters that grandma put here": {
+  "form": {
+   "by": "Grandma",
+   "kind": null,
+   "words": [
+    "letters"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "did Ravi upload the hospital bill": {
+  "form": {
+   "by": "Ravi",
+   "kind": null,
+   "words": [
+    "hospital",
+    "bill"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "show what came from Grandma": {
+  "form": {
+   "by": "Grandma",
+   "kind": null,
+   "words": []
+  },
+  "seconds": 0.0
+ },
+ "anything on the farewell from Joseph": {
+  "form": {
+   "by": "Joseph",
+   "kind": null,
+   "words": [
+    "farewell"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "files from 2024": {
+  "form": {
+   "since": "2024-01-01",
+   "until": "2024-12-31",
+   "kind": null,
+   "words": []
+  },
+  "seconds": 0.0
+ },
+ "what was added yesterday": {
+  "form": {
+   "since": "2026-08-18",
+   "until": "2026-08-18",
+   "kind": null,
+   "words": []
+  },
+  "seconds": 0.0
+ },
+ "everything from last month": {
+  "form": {
+   "since": "2026-07-01",
+   "until": "2026-07-31",
+   "kind": null,
+   "words": []
+  },
+  "seconds": 0.0
+ },
+ "this week's files": {
+  "form": {
+   "since": "2026-08-17",
+   "until": "2026-08-19",
+   "kind": null,
+   "words": [
+    ""
+   ]
+  },
+  "seconds": 0.0
+ },
+ "what came in last week": {
+  "form": {
+   "since": "2026-08-10",
+   "until": "2026-08-16",
+   "kind": null,
+   "words": []
+  },
+  "seconds": 0.0
+ },
+ "files since March": {
+  "form": {
+   "since": "2026-03-01",
+   "kind": null,
+   "words": []
+  },
+  "seconds": 0.0
+ },
+ "anything before 2024": {
+  "form": {
+   "until": "2023-12-31",
+   "kind": null,
+   "words": []
+  },
+  "seconds": 0.0
+ },
+ "everything added in May 2025": {
+  "form": {
+   "since": "2025-05-01",
+   "until": "2025-05-31",
+   "kind": null,
+   "words": []
+  },
+  "seconds": 0.0
+ },
+ "goa beach last year": {
+  "form": {
+   "since": "2025-01-01",
+   "until": "2025-12-31",
+   "kind": null,
+   "words": [
+    "goa",
+    "beach"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "electricity bill from June": {
+  "form": {
+   "since": "2026-06-01",
+   "until": "2026-06-30",
+   "kind": null,
+   "words": [
+    "electricity",
+    "bill"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "the school report from two years ago": {
+  "form": {
+   "kind": null,
+   "words": [
+    "school",
+    "report",
+    "two",
+    "ago"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "diwali 2023": {
+  "form": {
+   "since": "2023-01-01",
+   "until": "2023-12-31",
+   "kind": null,
+   "words": [
+    "diwali"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "files from today": {
+  "form": {
+   "since": "2026-08-19",
+   "until": "2026-08-19",
+   "kind": null,
+   "words": []
+  },
+  "seconds": 0.0
+ },
+ "temple festival after 2024": {
+  "form": {
+   "since": "2025-01-01",
+   "kind": null,
+   "words": [
+    "temple",
+    "festival"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "between January and April this year": {
+  "form": {
+   "since": "2026-01-01",
+   "until": "2026-08-19",
+   "kind": null,
+   "words": [
+    "january",
+    "april"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "hospital bill in the first half of 2025": {
+  "form": {
+   "since": "2025-01-01",
+   "until": "2025-12-31",
+   "kind": null,
+   "words": [
+    "hospital",
+    "bill",
+    "first",
+    "half"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "everything from this year": {
+  "form": {
+   "since": "2026-01-01",
+   "until": "2026-08-19",
+   "kind": null,
+   "words": []
+  },
+  "seconds": 0.0
+ },
+ "what did we get in December 2024": {
+  "form": {
+   "since": "2024-12-01",
+   "until": "2024-12-31",
+   "kind": null,
+   "words": []
+  },
+  "seconds": 0.0
+ },
+ "old things, from 2022 and 2023": {
+  "form": {
+   "since": "2022-01-01",
+   "until": "2022-12-31",
+   "kind": null,
+   "words": [
+    "old",
+    "2023"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "birthday cake up to the end of 2024": {
+  "form": {
+   "since": "2024-01-01",
+   "until": "2024-12-31",
+   "kind": null,
+   "words": [
+    "birthday",
+    "cake"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "photos of Goa that Ravi shared last year": {
+  "form": {
+   "since": "2025-01-01",
+   "until": "2025-12-31",
+   "by": "Ravi",
+   "kind": "photo",
+   "words": [
+    "goa"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "Grandma's videos from 2024": {
+  "form": {
+   "since": "2024-01-01",
+   "until": "2024-12-31",
+   "by": "Grandma",
+   "kind": "video",
+   "words": []
+  },
+  "seconds": 0.0
+ },
+ "my photos from last month": {
+  "form": {
+   "since": "2026-07-01",
+   "until": "2026-07-31",
+   "by": "me",
+   "kind": "photo",
+   "words": []
+  },
+  "seconds": 0.0
+ },
+ "Priya's documents since May": {
+  "form": {
+   "since": "2026-05-01",
+   "by": "Priya",
+   "kind": "document",
+   "words": []
+  },
+  "seconds": 0.0
+ },
+ "the wedding pictures Joseph took": {
+  "form": {
+   "by": "Joseph",
+   "kind": "photo",
+   "words": [
+    "wedding",
+    "look"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "voice recordings Grandma added this year": {
+  "form": {
+   "since": "2026-01-01",
+   "until": "2026-08-19",
+   "by": "Grandma",
+   "kind": "sound",
+   "words": [
+    "voice"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "Dev's spreadsheets about the tax return": {
+  "form": {
+   "by": "Dev",
+   "kind": "table",
+   "words": [
+    "tax",
+    "return"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "college admission papers from 2025": {
+  "form": {
+   "since": "2025-01-01",
+   "until": "2025-12-31",
+   "kind": "document",
+   "words": [
+    "college",
+    "admission"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "videos of the train journey, not older than 2025": {
+  "form": {
+   "since": "2025-01-01",
+   "until": "2025-12-31",
+   "kind": "video",
+   "words": [
+    "train",
+    "journey",
+    "not",
+    "old"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "what Meera sent about the Kerala houseboat in 2023": {
+  "form": {
+   "since": "2023-01-01",
+   "until": "2023-12-31",
+   "by": "Meera",
+   "kind": null,
+   "words": [
+    "rent",
+    "kerala",
+    "houseboat"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "documents I put here last week": {
+  "form": {
+   "since": "2026-08-10",
+   "until": "2026-08-16",
+   "by": "me",
+   "kind": "document",
+   "words": []
+  },
+  "seconds": 0.0
+ },
+ "photos from Priya this month": {
+  "form": {
+   "since": "2026-08-01",
+   "until": "2026-08-19",
+   "by": "Priya",
+   "kind": "photo",
+   "words": []
+  },
+  "seconds": 0.0
+ },
+ "clips of baby's first steps that I uploaded in 2024": {
+  "form": {
+   "since": "2024-01-01",
+   "until": "2024-12-31",
+   "by": "me",
+   "kind": "video",
+   "words": [
+    "baby",
+    "first",
+    "steps"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "pictures of the monsoon flood from July 2025": {
+  "form": {
+   "since": "2025-07-01",
+   "until": "2025-07-31",
+   "kind": "photo",
+   "words": [
+    "monsoon",
+    "flood"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "Ravi's cricket final videos": {
+  "form": {
+   "kind": "video",
+   "words": [
+    "ravi",
+    "cricket",
+    "final"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "the electricity bills Dev scanned as pdf last year": {
+  "form": {
+   "since": "2025-01-01",
+   "until": "2025-12-31",
+   "by": "Dev",
+   "kind": "document",
+   "words": [
+    "electricity",
+    "bill",
+    "scanned",
+    "as"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "songs from Joseph before 2025": {
+  "form": {
+   "until": "2024-12-31",
+   "by": "Joseph",
+   "kind": "sound",
+   "words": []
+  },
+  "seconds": 0.0
+ },
+ "I need Meera's photos of the temple festival, the 2024 ones": {
+  "form": {
+   "since": "2024-01-01",
+   "until": "2024-12-31",
+   "by": "Meera",
+   "kind": "photo",
+   "words": [
+    "temple",
+    "festival"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "grandma garden pics since april": {
+  "form": {
+   "since": "2026-04-01",
+   "by": "Grandma",
+   "kind": "photo",
+   "words": [
+    "garden"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "everything on the kitchen repair from Ravi in the last three months": {
+  "form": {
+   "by": "Ravi",
+   "kind": null,
+   "words": [
+    "kitchen",
+    "repair",
+    "tree"
+   ]
+  },
+  "seconds": 0.01
+ },
+ "photos of the old neighbourhood nobody but Grandma added": {
+  "form": {
+   "by": "Grandma",
+   "kind": "photo",
+   "words": [
+    "old",
+    "neighbourhood",
+    "nobody",
+    "but"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "Meera's pictures of Bruno since yesterday": {
+  "form": {
+   "since": "2026-08-18",
+   "by": "Meera",
+   "kind": "photo",
+   "words": [
+    "bruno"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "office farewell video from March this year": {
+  "form": {
+   "since": "2026-01-01",
+   "until": "2026-08-19",
+   "kind": "video",
+   "words": [
+    "office",
+    "farewell",
+    "march"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "Meera's wedding": {
+  "form": {
+   "kind": null,
+   "words": [
+    "meera",
+    "wedding"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "photos of Meera's wedding": {
+  "form": {
+   "kind": "photo",
+   "words": [
+    "meera",
+    "wedding"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "Ravi's pictures of Meera's wedding": {
+  "form": {
+   "by": "Ravi",
+   "kind": "photo",
+   "words": [
+    "meera",
+    "wedding"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "what I added about Meera's wedding": {
+  "form": {
+   "by": "me",
+   "kind": null,
+   "words": [
+    "meera",
+    "wedding"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "Meera's wedding, but only what Grandma shared": {
+  "form": {
+   "by": "Grandma",
+   "kind": null,
+   "words": [
+    "meera",
+    "wedding",
+    "but",
+    "only"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "photos of Meera's school play": {
+  "form": {
+   "kind": "photo",
+   "words": [
+    "meera",
+    "school",
+    "play"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "videos of Meera's wedding in 2025": {
+  "form": {
+   "since": "2025-01-01",
+   "until": "2025-12-31",
+   "kind": "video",
+   "words": [
+    "meera",
+    "wedding"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "pictures of Bruno from Dev": {
+  "form": {
+   "by": "Dev",
+   "kind": "photo",
+   "words": [
+    "bruno"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "Joseph's lullaby recording": {
+  "form": {
+   "kind": "sound",
+   "words": [
+    "joseph",
+    "lullaby"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "fotos of the gaa beach, I mean goa": {
+  "form": {
+   "kind": null,
+   "words": [
+    "fotos",
+    "gaa",
+    "beach",
+    "mean",
+    "goa"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "jaypur fort": {
+  "form": {
+   "kind": null,
+   "words": [
+    "jaipur",
+    "fort"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "elecricity bil": {
+  "form": {
+   "kind": null,
+   "words": [
+    "electricity",
+    "bil"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "pasport scan from meera": {
+  "form": {
+   "by": "Meera",
+   "kind": "document",
+   "words": [
+    "passport"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "vidoes of the criket final": {
+  "form": {
+   "kind": "video",
+   "words": [
+    "cricket",
+    "final"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "hospitel bill last yaer": {
+  "form": {
+   "since": "2025-01-01",
+   "until": "2025-12-31",
+   "kind": null,
+   "words": [
+    "hospital",
+    "bill"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "grandmas picturs of roses": {
+  "form": {
+   "by": "Grandma",
+   "kind": "photo",
+   "words": [
+    "roses"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "insurence docs frm ravi": {
+  "form": {
+   "by": "Ravi",
+   "kind": "document",
+   "words": [
+    "insurance",
+    "frm"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "pichle saal ki Goa ki photos": {
+  "form": {
+   "kind": "photo",
+   "words": [
+    "pickle",
+    "saal",
+    "ki",
+    "goa",
+    "ki"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "Ravi ne jo video bheje": {
+  "form": {
+   "by": "Ravi",
+   "kind": "video",
+   "words": [
+    "ne",
+    "jo",
+    "bheje"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "meri files dikhao": {
+  "form": {
+   "kind": null,
+   "words": [
+    "meri",
+    "dikhao"
+   ]
+  },
+  "seconds": 0.01
+ },
+ "जयपुर की तस्वीरें": {
+  "form": {
+   "kind": null,
+   "words": [
+    "जयप",
+    "र",
+    "क",
+    "तस",
+    "व",
+    "र"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "पिछले महीने की फ़ाइलें": {
+  "form": {
+   "kind": null,
+   "words": [
+    "प",
+    "छल",
+    "मह",
+    "न",
+    "क",
+    "फ",
+    "इल"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "दादी (Grandma) के वीडियो": {
+  "form": {
+   "by": "Grandma",
+   "kind": null,
+   "words": [
+    "द",
+    "द",
+    "क",
+    "व",
+    "ड",
+    "य"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "bijli ka bill (electricity) 2024": {
+  "form": {
+   "since": "2024-01-01",
+   "until": "2024-12-31",
+   "kind": null,
+   "words": [
+    "bijli",
+    "ka",
+    "bill",
+    "electricity"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "fotos de Kerala": {
+  "form": {
+   "kind": null,
+   "words": [
+    "fotos",
+    "de",
+    "kerala"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "les photos de Priya de l'année dernière": {
+  "form": {
+   "by": "Priya",
+   "kind": "photo",
+   "words": [
+    "les",
+    "de",
+    "de",
+    "l'année",
+    "dernière"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "Videos von Joseph aus 2024": {
+  "form": {
+   "since": "2024-01-01",
+   "until": "2024-12-31",
+   "by": "Joseph",
+   "kind": "video",
+   "words": [
+    "von",
+    "aus"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "Priya pampina photos": {
+  "form": {
+   "by": "Priya",
+   "kind": "photo",
+   "words": [
+    "pampina"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "documentos de Dev de este año": {
+  "form": {
+   "by": "Dev",
+   "kind": "document",
+   "words": [
+    "de",
+    "de",
+    "este",
+    "año"
+   ]
+  },
+  "seconds": 0.0
+ }
+}

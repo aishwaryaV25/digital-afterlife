@@ -12,6 +12,7 @@ from afterlife.core.checkpoint import SIGNATURE, Signer
 from afterlife.only_one import OnlyOne
 
 from .archive import Archive
+from .asking import Asking
 from .config import Settings
 from .db import Database, Event, Unavailable, fact, state_fact
 from .handover import Handover
@@ -90,6 +91,7 @@ class Vault:
         self.requests = Requests(self.db, self.people, changed=self.kits.nudge)
         self.logins = Logins(self.db, self.ledger, self.people, changed=self.kits.nudge)
         self.archive = Archive(settings, self.db, self.nodes, self.ledger, self.objects, changed)
+        self.asking = Asking(settings, self.db)
         self.handover = Handover(self.db, self.ledger, changed)
         self.people.arrived = self.handover.seen_in
         self.people.changing = self.handover.changing
@@ -159,6 +161,7 @@ class Vault:
         self.rebuilds.stop()
         self.monitor.stop()
         self.ledger.stop()
+        self.asking.close()
         self.nodes.close()
         self.members.stop()
         self.db.close()

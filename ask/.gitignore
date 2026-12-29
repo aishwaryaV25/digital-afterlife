@@ -1,0 +1,4 @@
+# The trained models are too large for Git. colab.ipynb makes them again.
+trained/
+# Secret.
+keys.env

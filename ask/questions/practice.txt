@@ -1,0 +1,40 @@
+# For writing the instructions and the rules. Other people, files and days than in test.txt.
+# what is hard about it | the question | the search it means
+words | lisbon | lisbon
+words | anything about the boat engine | engine
+words | where's the pottery class | pottery
+words | show me all we have on the lake cabin | cabin
+kind | pictures of the lake cabin | kind=photo cabin
+kind | videos | kind=video
+kind | budget spreadsheet | kind=table budget
+kind | recordings of the choir | kind=sound choir
+kind | paperwork about the roof | kind=document roof
+person | everything from Tom | by=Tom
+person | files I added | by=me
+person | what did Aunt Ines share about Lisbon | by=Ines lisbon
+person | Yuki's files | by=Yuki
+date | files from 2023 | since=2023-01-01 until=2023-12-31
+date | what was added last month | since=2026-02-01 until=2026-02-28
+date | everything since November | since=2025-11-01
+date | choir concert last year | since=2025-01-01 until=2025-12-31 choir
+date | anything before 2023 | until=2022-12-31
+date | files from this week | since=2026-03-09
+date | added in October 2024 | since=2024-10-01 until=2024-10-31
+date | yesterday | since=2026-03-09 until=2026-03-09
+several | Tom's photos from Lisbon | kind=photo by=Tom lisbon
+several | my videos from last year | kind=video by=me since=2025-01-01 until=2025-12-31
+several | documents about the roof that Yuki added in 2024 | kind=document by=Yuki since=2024-01-01 until=2024-12-31 roof
+several | snow day pics from Ines since January | kind=photo by=Ines since=2026-01-01 snow
+several | clips of the marathon before 2025 | kind=video until=2024-12-31 marathon
+several | the lease from Tom, last week | by=Tom since=2026-03-02 until=2026-03-08 lease
+name | Yuki's graduation | yuki graduation
+name | photos of Yuki's graduation from Tom | kind=photo by=Tom yuki graduation
+name | what I added on Yuki's graduation | by=me yuki graduation
+spelling | picturs of lisbonn | kind=photo lisbon
+spelling | potery class | pottery
+spelling | marathn vidoes from tom | kind=video by=Tom marathon
+language | fotos de Lisbon | kind=photo lisbon
+language | Tom ki photos | kind=photo by=Tom
+language | पिछले साल की फ़ाइलें | since=2025-01-01 until=2025-12-31
+language | vidéos de Yuki de 2024 | kind=video by=Yuki since=2024-01-01 until=2024-12-31
+language | meine Dokumente | kind=document by=me

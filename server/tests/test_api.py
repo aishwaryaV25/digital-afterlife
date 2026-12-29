@@ -165,9 +165,10 @@ def test_visitors_of_a_public_demo_see_everything_and_change_nothing(api):
     assert len(tried) > 10
     before = visitor.get("/api/ledger/checkpoint").json()
     for method, path in tried:
-        # Anyone may have the copies looked at. That only reads.
-        expected = 200 if path.endswith("/verify") else 403
-        assert visitor.request(method, path).status_code == expected, (method, path)
+        # Anyone may have the copies looked at, or ask what a question means. That only reads.
+        expected = 200 if path.endswith("/verify") or path == "/api/ask" else 403
+        body = {"question": "photos", "today": "2026-12-29"} if path == "/api/ask" else None
+        assert visitor.request(method, path, json=body).status_code == expected, (method, path)
     assert visitor.get("/api/ledger/checkpoint").json() == before
 
 

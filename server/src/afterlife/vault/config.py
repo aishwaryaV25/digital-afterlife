@@ -107,6 +107,14 @@ class Settings(BaseSettings):
         default=None, description="Lets whoever sends it read /metrics. Without one there are no metrics"
     )
 
+    ask_model: str = Field(
+        default="",
+        max_length=200,
+        description="The model in Ollama that reads questions about the archive. Without one, fixed rules do",
+    )
+    ask_address: str = Field(default="http://127.0.0.1:11434", description="Where that Ollama is")
+    ask_seconds: float = Field(default=30.0, gt=0, description="How long to wait for it")
+
     session_hours: int = Field(default=12, gt=0)
     secure_cookies: bool = True
     allow_faults: bool = False

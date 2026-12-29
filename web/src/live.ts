@@ -25,6 +25,7 @@ import type {
 } from "./api";
 import { ApiError, get } from "./api";
 import { fromText } from "./lib/events";
+import { type Filters, toQuery } from "./lib/search";
 
 export const queries = new QueryClient({
   defaultOptions: {
@@ -87,15 +88,19 @@ export const measurements = queryOptions({
 
 export const PAGE = 50;
 
-export const assets = (q: string, withdrawn: boolean, page: number) =>
+export const assets = (filters: Filters, withdrawn: boolean, page: number) =>
   queryOptions({
-    queryKey: ["assets", q, withdrawn, page],
+    queryKey: ["assets", toQuery(filters), withdrawn, page],
     queryFn: () => {
-      const search = new URLSearchParams({ q, withdrawn: String(withdrawn), limit: `${PAGE}`, offset: `${page * PAGE}` });
+      const paging = { withdrawn: String(withdrawn), limit: `${PAGE}`, offset: `${page * PAGE}` };
+      const search = new URLSearchParams({ ...toQuery(filters), ...paging });
       return get<{ total: number; items: Listed[] }>(`/assets?${search}`);
     },
     placeholderData: (previous) => previous,
   });
+
+/** Everyone whose files this person can see. */
+export const owners = queryOptions({ queryKey: ["assets", "owners"], queryFn: () => get<string[]>("/owners") });
 
 export const asset = (id: string) =>
   queryOptions({ queryKey: ["asset", id], queryFn: () => get<Asset>(`/assets/${id}`) });

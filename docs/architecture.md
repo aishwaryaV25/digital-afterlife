@@ -168,6 +168,13 @@ age --decrypt letter.txt.age     # asks for them
 The browser's code for the cards is new, so it is tested against cards from the reference program, and the file against
 one that another implementation of age made. Before a page shows any cards, it opens the locked file with them.
 
+### A question becomes a search that anyone can read
+
+A question such as *Sana's videos from last month* is turned into a small form: words, kind of file, person, first and
+last day. A language model of 1.5 billion parameters does that on the operator's computer, or fixed rules do. The model
+never sees a file or a result, and has no way to do anything. The form is checked, shown in words and open to change, and
+the catalogue then searches as it would for a form that a person filled in, among the files this person may see.
+
 ### A capsule outlives the software
 
 Any asset exports as a BagIt ([RFC 8493](https://www.rfc-editor.org/rfc/rfc8493.html)) zip holding the originals,

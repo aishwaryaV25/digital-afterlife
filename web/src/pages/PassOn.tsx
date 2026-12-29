@@ -598,7 +598,7 @@ const FAMILY: Option[] = [
 ];
 
 function Example() {
-  const files = useQuery(assets("", false, 0)).data?.items.map(({ id, title }) => ({ id, name: title }));
+  const files = useQuery(assets({}, false, 0)).data?.items.map(({ id, title }) => ({ id, name: title }));
   if (!files) return <Bones lines={6} />;
   const birthday = `${Number(today().slice(0, 4)) + 5}-06-01`;
   const start: Draft = {

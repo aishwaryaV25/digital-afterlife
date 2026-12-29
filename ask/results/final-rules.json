@@ -1,0 +1,1154 @@
+{
+ "munnar": {
+  "form": {
+   "kind": null,
+   "words": [
+    "munnar"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "the biryani recipe please": {
+  "form": {
+   "kind": null,
+   "words": [
+    "biryani",
+    "recipe"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "have we got anything on the solar panels": {
+  "form": {
+   "kind": null,
+   "words": [
+    "got",
+    "solar",
+    "panels"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "dentist": {
+  "form": {
+   "kind": null,
+   "words": [
+    "dentist"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "where did the visa application go": {
+  "form": {
+   "kind": null,
+   "words": [
+    "visa",
+    "application",
+    "go"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "all there is about the cat Momo": {
+  "form": {
+   "kind": null,
+   "words": [
+    "cat",
+    "momo"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "boat race": {
+  "form": {
+   "kind": null,
+   "words": [
+    "boat",
+    "race"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "I want to see the village well again": {
+  "form": {
+   "kind": null,
+   "words": [
+    "want",
+    "village",
+    "well",
+    "again"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "photographs of the rice field": {
+  "form": {
+   "kind": null,
+   "words": [
+    "photographs",
+    "rice",
+    "field"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "just the videos": {
+  "form": {
+   "kind": "video",
+   "words": []
+  },
+  "seconds": 0.0
+ },
+ "voice notes of the bedtime story": {
+  "form": {
+   "kind": null,
+   "words": [
+    "voice",
+    "notes",
+    "bedtime",
+    "story"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "is there any film of the football match": {
+  "form": {
+   "kind": "video",
+   "words": [
+    "football",
+    "match"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "excel sheet with the bank statement": {
+  "form": {
+   "kind": "table",
+   "words": [
+    "bank",
+    "statement"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "the salary slip as a pdf": {
+  "form": {
+   "kind": "document",
+   "words": [
+    "salary",
+    "slip",
+    "as"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "audio files": {
+  "form": {
+   "kind": "sound",
+   "words": []
+  },
+  "seconds": 0.0
+ },
+ "images of the eclipse": {
+  "form": {
+   "kind": "photo",
+   "words": [
+    "eclipse"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "flute practice, only the sound recordings": {
+  "form": {
+   "kind": "sound",
+   "words": [
+    "flute",
+    "practice",
+    "only"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "whatever Fatima has given us": {
+  "form": {
+   "by": "Fatima",
+   "kind": null,
+   "words": [
+    "whatever",
+    "given"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "uploads by Victor": {
+  "form": {
+   "by": "Victor",
+   "kind": null,
+   "words": [
+    "uploads"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "the ones I uploaded": {
+  "form": {
+   "by": "me",
+   "kind": null,
+   "words": []
+  },
+  "seconds": 0.0
+ },
+ "Sana's files on the visa": {
+  "form": {
+   "by": "Sana",
+   "kind": null,
+   "words": [
+    "visa"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "did grandpa add anything about the land deed": {
+  "form": {
+   "by": "Grandpa",
+   "kind": null,
+   "words": [
+    "land",
+    "deed"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "dance rehearsal, from Leela": {
+  "form": {
+   "by": "Leela",
+   "kind": null,
+   "words": [
+    "dance",
+    "rehearsal"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "my stuff": {
+  "form": {
+   "by": "me",
+   "kind": null,
+   "words": []
+  },
+  "seconds": 0.0
+ },
+ "Kiran's things from the retirement party": {
+  "form": {
+   "kind": null,
+   "words": [
+    "kiran",
+    "retirement",
+    "party"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "show me what Victor contributed on the wall painting": {
+  "form": {
+   "by": "Victor",
+   "kind": null,
+   "words": [
+    "contributed",
+    "wall",
+    "painting"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "2025 files": {
+  "form": {
+   "since": "2025-01-01",
+   "until": "2025-12-31",
+   "kind": null,
+   "words": []
+  },
+  "seconds": 0.0
+ },
+ "what arrived in January": {
+  "form": {
+   "since": "2027-01-01",
+   "until": "2027-01-31",
+   "kind": null,
+   "words": [
+    "arrived"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "anything new since yesterday": {
+  "form": {
+   "since": "2027-02-02",
+   "kind": null,
+   "words": [
+    "new"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "files of last week": {
+  "form": {
+   "since": "2027-01-25",
+   "until": "2027-01-31",
+   "kind": null,
+   "words": []
+  },
+  "seconds": 0.0
+ },
+ "everything from before 2025": {
+  "form": {
+   "until": "2024-12-31",
+   "kind": null,
+   "words": []
+  },
+  "seconds": 0.0
+ },
+ "holi morning 2026": {
+  "form": {
+   "since": "2026-01-01",
+   "until": "2026-12-31",
+   "kind": null,
+   "words": [
+    "holi",
+    "morning"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "water bill from November": {
+  "form": {
+   "since": "2026-11-01",
+   "until": "2026-11-30",
+   "kind": null,
+   "words": [
+    "water",
+    "bill"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "gas bill of August 2025": {
+  "form": {
+   "since": "2025-08-01",
+   "until": "2025-08-31",
+   "kind": null,
+   "words": [
+    "gas",
+    "bill"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "the last two years, 2025 and 2026": {
+  "form": {
+   "since": "2025-01-01",
+   "until": "2025-12-31",
+   "kind": null,
+   "words": [
+    "two",
+    "years",
+    "2026"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "shimla snowfall after 2025": {
+  "form": {
+   "since": "2026-01-01",
+   "kind": null,
+   "words": [
+    "shimla",
+    "snowfall"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "exam results up to 2025": {
+  "form": {
+   "since": "2025-01-01",
+   "until": "2025-12-31",
+   "kind": null,
+   "words": [
+    "exam",
+    "results"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "from June to September 2026": {
+  "form": {
+   "since": "2026-06-01",
+   "until": "2026-06-30",
+   "kind": null,
+   "words": [
+    "september",
+    "2026"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "what was put in this month": {
+  "form": {
+   "since": "2027-02-01",
+   "until": "2027-02-03",
+   "kind": null,
+   "words": []
+  },
+  "seconds": 0.0
+ },
+ "red fort visit three years ago": {
+  "form": {
+   "kind": null,
+   "words": [
+    "red",
+    "fort",
+    "visit",
+    "three",
+    "years",
+    "ago"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "second half of 2026": {
+  "form": {
+   "since": "2026-01-01",
+   "until": "2026-12-31",
+   "kind": null,
+   "words": [
+    "second",
+    "half"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "Leela's pictures of Holi from last year": {
+  "form": {
+   "since": "2026-01-01",
+   "until": "2026-12-31",
+   "by": "Leela",
+   "kind": "photo",
+   "words": [
+    "holi"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "the clips I added in January": {
+  "form": {
+   "since": "2027-01-01",
+   "until": "2027-01-31",
+   "by": "me",
+   "kind": "video",
+   "words": []
+  },
+  "seconds": 0.0
+ },
+ "spreadsheets from Kiran since October": {
+  "form": {
+   "since": "2026-10-01",
+   "by": "Kiran",
+   "kind": "table",
+   "words": []
+  },
+  "seconds": 0.0
+ },
+ "Fatima's scans of the bike licence": {
+  "form": {
+   "by": "Fatima",
+   "kind": "document",
+   "words": [
+    "bike",
+    "licence"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "munnar photos taken by Sana, 2025 only": {
+  "form": {
+   "since": "2025-01-01",
+   "until": "2025-12-31",
+   "by": "Sana",
+   "kind": "photo",
+   "words": [
+    "munnar",
+    "taken",
+    "only"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "papers about the Mumbai flat that Victor sent before 2026": {
+  "form": {
+   "until": "2025-12-31",
+   "by": "Victor",
+   "kind": "document",
+   "words": [
+    "mumbai",
+    "flat",
+    "sent"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "Grandpa's recordings from 2024": {
+  "form": {
+   "since": "2024-01-01",
+   "until": "2024-12-31",
+   "by": "Grandpa",
+   "kind": "sound",
+   "words": []
+  },
+  "seconds": 0.0
+ },
+ "new year party videos from this year": {
+  "form": {
+   "since": "2027-01-01",
+   "until": "2027-02-03",
+   "kind": "video",
+   "words": [
+    "new",
+    "party"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "pics of Momo that Leela shared last month": {
+  "form": {
+   "since": "2027-01-01",
+   "until": "2027-01-31",
+   "by": "Leela",
+   "kind": "photo",
+   "words": [
+    "momo"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "my documents from 2025": {
+  "form": {
+   "since": "2025-01-01",
+   "until": "2025-12-31",
+   "by": "me",
+   "kind": "document",
+   "words": []
+  },
+  "seconds": 0.0
+ },
+ "what did Sana upload about the exam results in 2026": {
+  "form": {
+   "since": "2026-01-01",
+   "until": "2026-12-31",
+   "by": "Sana",
+   "kind": null,
+   "words": [
+    "exam",
+    "results"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "football match footage no older than 2026": {
+  "form": {
+   "since": "2026-01-01",
+   "until": "2026-12-31",
+   "kind": "video",
+   "words": [
+    "football",
+    "match",
+    "no",
+    "older",
+    "than"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "need the water bill pdf from Kiran, December 2026": {
+  "form": {
+   "since": "2026-12-01",
+   "until": "2026-12-31",
+   "by": "Kiran",
+   "kind": "document",
+   "words": [
+    "water",
+    "bill"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "rice field snaps Grandpa took in 2025": {
+  "form": {
+   "since": "2025-01-01",
+   "until": "2025-12-31",
+   "by": "Grandpa",
+   "kind": "photo",
+   "words": [
+    "rice",
+    "field",
+    "took"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "Victor's audio of the flute practice": {
+  "form": {
+   "by": "Victor",
+   "kind": "sound",
+   "words": [
+    "flute",
+    "practice"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "everything Fatima added about the dentist since 2026": {
+  "form": {
+   "since": "2026-01-01",
+   "by": "Fatima",
+   "kind": null,
+   "words": [
+    "dentist"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "dance rehearsal videos by me, last week": {
+  "form": {
+   "since": "2027-01-25",
+   "until": "2027-01-31",
+   "kind": "video",
+   "words": [
+    "dance",
+    "rehearsal"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "bank statement spreadsheets from last year": {
+  "form": {
+   "since": "2026-01-01",
+   "until": "2026-12-31",
+   "kind": "table",
+   "words": [
+    "bank",
+    "statement"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "bedtime story recordings Leela made after 2024": {
+  "form": {
+   "since": "2025-01-01",
+   "by": "Leela",
+   "kind": "sound",
+   "words": [
+    "bedtime",
+    "story",
+    "made"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "land deed scans, older than 2026": {
+  "form": {
+   "since": "2026-01-01",
+   "until": "2026-12-31",
+   "kind": "document",
+   "words": [
+    "land",
+    "deed",
+    "older",
+    "than"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "pictures of the wall painting from me since December": {
+  "form": {
+   "since": "2026-12-01",
+   "kind": "photo",
+   "words": [
+    "wall",
+    "painting"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "Kiran's engagement": {
+  "form": {
+   "kind": null,
+   "words": [
+    "kiran",
+    "engagement"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "pictures from Kiran's engagement": {
+  "form": {
+   "kind": "photo",
+   "words": [
+    "kiran",
+    "engagement"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "Kiran's engagement videos from Sana": {
+  "form": {
+   "by": "Sana",
+   "kind": "video",
+   "words": [
+    "kiran",
+    "engagement"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "what Kiran added about his engagement": {
+  "form": {
+   "by": "Kiran",
+   "kind": null,
+   "words": [
+    "his",
+    "engagement"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "Grandpa's diary": {
+  "form": {
+   "kind": null,
+   "words": [
+    "grandpa",
+    "diary"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "scans of Grandpa's diary that I made": {
+  "form": {
+   "kind": "document",
+   "words": [
+    "grandpa",
+    "diary",
+    "made"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "Kiran's engagement in 2026": {
+  "form": {
+   "since": "2026-01-01",
+   "until": "2026-12-31",
+   "kind": null,
+   "words": [
+    "kiran",
+    "engagement"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "munar tea hils": {
+  "form": {
+   "kind": null,
+   "words": [
+    "munar",
+    "tea",
+    "hils"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "biriyani recpie": {
+  "form": {
+   "kind": null,
+   "words": [
+    "biriyani",
+    "recpie"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "fotball match vidio": {
+  "form": {
+   "kind": null,
+   "words": [
+    "fotball",
+    "match",
+    "vidio"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "retierment party picures from leela": {
+  "form": {
+   "by": "Leela",
+   "kind": null,
+   "words": [
+    "retierment",
+    "party",
+    "picures"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "bank statment 2025": {
+  "form": {
+   "since": "2025-01-01",
+   "until": "2025-12-31",
+   "kind": null,
+   "words": [
+    "bank",
+    "statment"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "victers documnts": {
+  "form": {
+   "kind": null,
+   "words": [
+    "victers",
+    "documnts"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "shmila snowfal fotos": {
+  "form": {
+   "kind": null,
+   "words": [
+    "shmila",
+    "snowfal",
+    "fotos"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "evrything fatma aded": {
+  "form": {
+   "kind": null,
+   "words": [
+    "evrything",
+    "fatma",
+    "aded"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "Leela ki bheji hui tasveerein": {
+  "form": {
+   "by": "Leela",
+   "kind": null,
+   "words": [
+    "ki",
+    "bheji",
+    "hui",
+    "tasveerein"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "pichhle mahine ke videos dikhana": {
+  "form": {
+   "kind": "video",
+   "words": [
+    "pichhle",
+    "mahine",
+    "ke",
+    "dikhana"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "mere documents kahan hain": {
+  "form": {
+   "kind": "document",
+   "words": [
+    "mere",
+    "kahan",
+    "hain"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "Kiran ne 2025 mein kya kya dala": {
+  "form": {
+   "since": "2025-01-01",
+   "until": "2025-12-31",
+   "by": "Kiran",
+   "kind": null,
+   "words": [
+    "ne",
+    "mein",
+    "kya",
+    "kya",
+    "dala"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "होली की तस्वीरें": {
+  "form": {
+   "kind": null,
+   "words": [
+    "ह",
+    "ल",
+    "क",
+    "तस",
+    "व",
+    "र"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "इस साल की फ़ाइलें": {
+  "form": {
+   "kind": null,
+   "words": [
+    "इस",
+    "स",
+    "ल",
+    "क",
+    "फ",
+    "इल"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "मेरे वीडियो दिखाओ": {
+  "form": {
+   "kind": null,
+   "words": [
+    "म",
+    "र",
+    "व",
+    "ड",
+    "य",
+    "द",
+    "ख",
+    "ओ"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "पानी का बिल": {
+  "form": {
+   "kind": null,
+   "words": [
+    "प",
+    "न",
+    "क",
+    "ब",
+    "ल"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "Victor के भेजे हुए दस्तावेज़": {
+  "form": {
+   "by": "Victor",
+   "kind": null,
+   "words": [
+    "क",
+    "भ",
+    "ज",
+    "ह",
+    "ए",
+    "दस",
+    "त",
+    "व",
+    "ज"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "Sana pettina videolu": {
+  "form": {
+   "by": "Sana",
+   "kind": null,
+   "words": [
+    "pettina",
+    "videolu"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "poyina nela photolu choopinchandi": {
+  "form": {
+   "kind": null,
+   "words": [
+    "poyina",
+    "nela",
+    "photolu",
+    "choopinchandi"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "నేను పెట్టిన ఫైళ్లు": {
+  "form": {
+   "kind": null,
+   "words": [
+    "న",
+    "న",
+    "ప",
+    "ట",
+    "ట",
+    "న",
+    "ఫ",
+    "ళ",
+    "ల"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "గత సంవత్సరం వీడియోలు": {
+  "form": {
+   "kind": null,
+   "words": [
+    "గత",
+    "స",
+    "వత",
+    "సర",
+    "వ",
+    "డ",
+    "య",
+    "ల"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "naa munnar photos ekkada": {
+  "form": {
+   "kind": "photo",
+   "words": [
+    "naa",
+    "munnar",
+    "ekkada"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "Fatima anuppiya photos": {
+  "form": {
+   "by": "Fatima",
+   "kind": "photo",
+   "words": [
+    "anuppiya"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "pona varusham videos": {
+  "form": {
+   "kind": "video",
+   "words": [
+    "pona",
+    "varusham"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "என் புகைப்படங்கள்": {
+  "form": {
+   "kind": null,
+   "words": [
+    "என",
+    "ப",
+    "க",
+    "ப",
+    "படங",
+    "கள"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "las fotos de Leela del año pasado": {
+  "form": {
+   "by": "Leela",
+   "kind": null,
+   "words": [
+    "las",
+    "fotos",
+    "de",
+    "del",
+    "año",
+    "pasado"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "vídeos del partido de fútbol": {
+  "form": {
+   "kind": null,
+   "words": [
+    "vídeos",
+    "del",
+    "partido",
+    "de",
+    "fútbol"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "mes documents de 2025": {
+  "form": {
+   "since": "2025-01-01",
+   "until": "2025-12-31",
+   "kind": "document",
+   "words": [
+    "mes",
+    "de"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "les vidéos que Sana a ajoutées": {
+  "form": {
+   "by": "Sana",
+   "kind": null,
+   "words": [
+    "les",
+    "vidéos",
+    "que",
+    "ajoutées"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "Fotos von Fatima seit 2026": {
+  "form": {
+   "since": "2026-01-01",
+   "until": "2026-12-31",
+   "by": "Fatima",
+   "kind": null,
+   "words": [
+    "fotos",
+    "von",
+    "seit"
+   ]
+  },
+  "seconds": 0.0
+ },
+ "alles, was ich letzte Woche hochgeladen habe": {
+  "form": {
+   "kind": null,
+   "words": [
+    "alles",
+    "ich",
+    "letzte",
+    "woche",
+    "hochgeladen",
+    "habe"
+   ]
+  },
+  "seconds": 0.0
+ }
+}
