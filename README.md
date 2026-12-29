@@ -67,7 +67,7 @@ To use Docker instead, copy `.env.example` to `.env`, fill in its two values, an
 | **Shows and tells** | A live map of every copy, previews checked against their fingerprints, and alerts that say what to do |
 | **Understands questions** | Ask for "Sana's videos from last month". A model at [Groq](https://groq.com) reads the question, or fixed rules do if you have no key for it. It never gets a file. [How it is measured](ask/README.md) |
 | **Passes files on** | Choose who gets what, on a date or once you have been silent for months. Signing in stops it, and a slider shows beforehand what would happen |
-| **Locks files with cards** | The browser locks a file and prints cards with 20 words each. Any three of five people open it together, and whoever runs the archive cannot |
+| **Locks files with cards** | The browser locks a file and prints cards with 20 words each. Any three of five people open it together, and whoever runs the archive cannot. They can save a page that opens it without internet, and without this project |
 | **Lets people in** | A public home page. Visitors can ask for an account and choose a password, which works once an admin approves. Each person is an admin, an archivist or a reader |
 | **Stays private** | Private by default, shared person by person. Withdrawing deletes content everywhere and keeps the fact |
 
@@ -120,7 +120,7 @@ docs/      architecture, threat model, API, operations, review, credits
 | [Running it](docs/operations.md) | Docker, HTTPS, monitoring, Kubernetes, separate machines, recovery, settings |
 | [Threat model](docs/threat-model.md) | What it protects against, what it does not, and which test shows it |
 | [API](docs/api.md) | Using it from scripts |
-| [Review findings](docs/review.md) | The defects that six independent reviews found, and what became of them |
+| [Review findings](docs/review.md) | The defects that eight independent reviews found, and what became of them |
 | [Sources and credits](docs/references.md) | Standards, libraries and projects it learned from |
 | [Several vaults](docs/design/multi-vault.md) | How three vaults share one archive, and why nothing depends on who leads |
 
@@ -147,8 +147,8 @@ freezes them at chosen moments and at random.
 
 - One database. Several vaults can share an archive, so that one may stop, but all of them need the same PostgreSQL
   server. If that is down, files are safe on the nodes but cannot be read until it is back.
-- Nodes hold plain originals. Anyone with access to a node's disk can read them. A file that was locked with cards
-  before it was added is the exception.
+- Whoever runs the vault can read every file, except one that was locked with cards before it was added. Whoever runs a
+  node cannot, but sees names, titles, descriptions and fingerprints. Files from before encryption are still plain there.
 - It cannot know that someone has died. Passing files on relies on silence, or on people who say so, and it cannot send
   an e-mail to warn the owner.
 - Only Python projects can be rebuilt and run. Dependencies of other languages are recorded, not rebuilt.

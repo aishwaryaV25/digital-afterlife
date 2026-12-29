@@ -1331,6 +1331,9 @@ def create_app(vault: Vault, topics: Topics) -> FastAPI:
                         wanted, headers={"Cache-Control": "public, max-age=31536000, immutable"}
                     )
                 return asked_for_each_time(wanted)
+            if rest.lower().endswith(".html"):
+                # People would save the console in place of the page they wanted, and notice years later.
+                raise HTTPException(404, "There is no such page.")
             return asked_for_each_time(root / "index.html")
 
     return app

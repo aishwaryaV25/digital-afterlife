@@ -1,7 +1,7 @@
 # Independent review
 
 Two AI models worked on this project. Claude Opus, first 5.5 and then 5.6, wrote most of it. GPT Astra 6.2 wrote the part
-that reads and rebuilds software environments, then reviewed the rest, six times, and was told to break it. No person has
+that reads and rebuilds software environments, then reviewed the rest, eight times, and was told to break it. No person has
 reviewed the code yet.
 
 The first review found 34 defects. The second checked those repairs, called 19 of them incomplete, and found 30 more.
@@ -245,9 +245,38 @@ A fourth look, at these eight, found nothing critical, but five cases that are r
 These five have been tested, but not reviewed again. For the last thirteen, except the dialog and the open pages, the repair
 was taken out again to see that its test fails without it.
 
-## Review of the questions that go to Groq
+## Seventh review
 
-A model at Groq replaced the one on the operator's own computer. GPT Astra 6.2 looked through that change and found eight
+This one looked only at the page that opens [a locked file](architecture.md#a-file-can-be-locked-with-cards) without the
+website. It found ten defects, some of them in older code that the page now uses.
+
+| | Found | Now | Guarded by |
+| --- | --- | --- | --- |
+| 1 | A browser that is too old said that the cards were wrong | The page first opens a tiny locked file of its own. If it cannot, it says so, and what else to do | `open.spec.ts`, `seal.test.ts` |
+| 2 | A file with a name such as `notes.constructor` was opened, and then the page broke before it could be saved | Kinds of files are looked up in a list that has nothing else in it | `open.spec.ts` |
+| 3 | The advice was to save the page from the website, and some browsers change a page when they save it | There is a link that saves the file as it is | `open.spec.ts` |
+| 4 | The cards send people to an address that may belong to somebody else in thirty years | They name the saved page first, and warn about the address. The [threat model](threat-model.md) says so too | |
+| 5 | A small change to the page could have removed its content policy without anyone noticing | The build stops unless everything finds its place | `open.spec.ts` |
+| 6 | It promised to work in any browser, on any computer | It promises less, and asks the owner to try it once | |
+| 7 | The cards named `age --decrypt` without saying for which file | They have the whole command | `open.spec.ts` |
+| 8 | If the page was missing, the vault sent the console under its name | It says that there is no such page | `test_the_console_is_served_without_hiding_the_api_or_the_disk` |
+| 9 | The test was content with a part of the text | It compares every byte | `open.spec.ts` |
+| 10 | The tests on GitHub use only one browser | **No change yet.** A script opened it once in Firefox and in Chrome, but it was never tried in Safari | |
+
+A second look, at these repairs only, found three more:
+
+| | Found | Now | Guarded by |
+| --- | --- | --- | --- |
+| 1 | If the page's own try never ended, it showed neither the form nor the advice | After five seconds the advice comes | `open.spec.ts` |
+| 2 | The command on the cards did something else if the name had a `$` in it, and could write over a newer version of the file | It is the same for every file, and works in an empty folder | `open.spec.ts` |
+| 3 | An address that ended in `.HTML` still gave the console | It does not matter how it is written | `test_the_console_is_served_without_hiding_the_api_or_the_disk` |
+
+It also noted that no test covers a try that succeeds after more than five seconds, or the checks inside the build. That is
+still so.
+
+## Eighth review
+
+A model at Groq replaced the one on the operator's own computer. This one looked through that change and found eight
 defects:
 
 | | Found | Repair | Test |

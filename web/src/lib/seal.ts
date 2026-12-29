@@ -48,6 +48,29 @@ export async function seal(name: string, content: Uint8Array<ArrayBuffer>, cards
   return { name: `${name}.age`, locked, cards: words, needed };
 }
 
+/** A tiny file with the word "open", locked by seal(), and the cards for it. */
+const SAMPLE = {
+  locked:
+    "YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IHNjcnlwdCBuMEExdldtVlNHL2VQTkdYUWRrSE1BIDEyCnZJVi9Sc0Rxelp3L0V6WWYwbGNiUUJ0" +
+    "Yms3d1hwNFUyNjBEREVFeUUxVUkKLS0tIGk4SFVHdXNrRWpPdUZVTDZOZmppcHBzNURkQ1pnWXV1WWJqU3RpNU1QN1UKMoVMTUDiyLO6zKDb" +
+    "LUFsOu/uvx3bBj8R873ZesX4vs6nTAnX",
+  cards: [
+    "declare helpful academic acid dough havoc lunar spelling grill endorse sympathy hour entrance roster disaster daughter august single diminish hunting",
+    "declare helpful academic agency argue alien depict holiday herd symbolic infant mailman excuse junior quarter fangs single retreat debut drift",
+  ],
+};
+
+/** Whether this browser can open locked files at all. Without asking, an old one would seem to have the wrong cards. */
+export async function canOpen(): Promise<boolean> {
+  try {
+    const locked = Uint8Array.from(atob(SAMPLE.locked), (character) => character.charCodeAt(0));
+    const opened = await unseal(locked, SAMPLE.cards.map(read).filter((card) => "set" in card));
+    return opened !== null && new TextDecoder().decode(opened) === "open";
+  } catch {
+    return false;
+  }
+}
+
 /** What is inside, or null if these are not the cards of this file, or if it is damaged. */
 export async function unseal(locked: Uint8Array, cards: readonly Card[]): Promise<Uint8Array<ArrayBuffer> | null> {
   const secret = combine(cards);

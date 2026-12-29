@@ -208,6 +208,8 @@ test("a file is locked, printed, kept, and opened with cards", async ({ page }) 
   await expect(papers).toHaveCount(3);
   await expect(papers.first()).toContainText("Card 1 of 3 for Anna");
   await expect(page.getByRole("button", { name: "Print the 3 cards" })).toBeHidden();
+  // A sheet for each person, and none that is empty.
+  expect((await page.pdf({ preferCSSPageSize: true })).toString("latin1")).toMatch(/\/Count 3\b/);
   const cards = await papers.locator("ol").evaluateAll((lists) => lists.map((list) => [...list.children].map((word) => word.textContent).join(" ")));
   await page.emulateMedia({ media: "screen" });
 

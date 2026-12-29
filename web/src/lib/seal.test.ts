@@ -1,12 +1,14 @@
 import { writeFileSync } from "node:fs";
-import { expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 
-import { isSealed, seal, unlockedName, unseal } from "./seal";
+import { canOpen, isSealed, seal, unlockedName, unseal } from "./seal";
 import vectors from "./seal.vectors.json";
 import { type Card, read } from "./slip39";
 
 const text = (value: string) => new TextEncoder().encode(value) as Uint8Array<ArrayBuffer>;
 const cards = (words: readonly string[]) => words.map((one) => read(one) as Card);
+
+afterEach(() => vi.unstubAllGlobals());
 
 test("a locked file opens with enough of its own cards only", async () => {
   const sealed = await seal("letter.txt", text("Dear Eve"), 5, 3);
@@ -26,6 +28,12 @@ test("opens a file that other programs locked", async () => {
   const locked = Uint8Array.from(atob(vectors.locked), (character) => character.charCodeAt(0));
   expect(isSealed(locked)).toBe(true);
   expect(await unseal(locked, cards(vectors.cards))).toEqual(text(vectors.text));
+});
+
+test("a browser that is too old is not mistaken for wrong cards", async () => {
+  expect(await canOpen()).toBe(true);
+  vi.stubGlobal("TransformStream", undefined);
+  expect(await canOpen()).toBe(false);
 });
 
 test("an ordinary file is not taken for a locked one", () => {

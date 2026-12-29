@@ -72,7 +72,7 @@ What the system defends against, what it does not, and where each defence is tes
 | Someone learns from a plan what they, or others, will get | Only its owner and the admins can see it. Those who are trusted see that they are, and how many agree | `test_the_api_tells_each_person_only_their_part` |
 | The vault is lost, and with it everyone's wishes | The whole plan is in the ledger, as numbers, and a recovery puts it back | `test_a_plan_survives_the_loss_of_the_vault` |
 | Someone finds one card of a locked file | Fewer cards than needed say nothing about the key, not even a part of it | [`slip39.test.ts`](../web/src/lib/slip39.test.ts) |
-| This project is gone when a locked file is needed | File and cards follow public standards, and each card says how to open the file without it | [`seal.test.ts`](../web/src/lib/seal.test.ts) |
+| This project is gone when a locked file is needed | A page that was saved with the file opens it without internet. File and cards follow public standards, and each card says how to open the file with other programs | [`open.spec.ts`](../web/e2e/open.spec.ts), [`seal.test.ts`](../web/src/lib/seal.test.ts) |
 
 ## What it does not protect against
 
@@ -95,6 +95,9 @@ What the system defends against, what it does not, and where each defence is tes
 - **Lost cards.** If fewer are left than it takes, a locked file stays locked for ever. Nothing here can open it.
 - **A website that was tampered with while a file is being locked.** The page that locks it comes from the vault. For the
   greatest secrets, make the file and the cards with other programs that follow the same standards, offline.
+- **An opening page that somebody replaced.** It is an ordinary file, and a false one could pass on the words that people
+  type. Get it from this website or from someone you trust, and type the words on a computer without internet. The same
+  goes for the address on the cards, which may belong to somebody else by then.
 - **The loss of the database of `afterlife site`.** There the nodes and the catalogue are in the same place, so the promises
   about lost nodes and a lost database do not hold. The site says so to everyone who asks for an account.
 - **A stolen node secret.** It opens everything on that node to anyone who can reach it. In the Docker setup all five

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Open a locked file</title>
+  </head>
+  <body>
+    <main class="open-page">
+      <h1>Open a locked file</h1>
+      <p>
+        You need the locked file, and enough people with their cards. This page works without internet. The file and the
+        words stay on this device.
+      </p>
+      <!-- What is in here goes away once the page has opened a tiny locked file of its own. -->
+      <div id="root">
+        <p><strong>This page does not work here yet.</strong></p>
+        <ul>
+          <li>
+            Are you looking at it on a website?
+            <a href="open-locked-file.html" download>Save the page on your computer</a>, and open the saved file.
+          </li>
+          <li>Is this a preview, as on many phones? Copy the page and the locked file to a computer, and open it there.</li>
+          <li>Does it still not work? Try a newer browser, such as Firefox, Chrome, Edge or Safari.</li>
+        </ul>
+      </div>
+      <details class="more" open>
+        <summary>If this page does not work</summary>
+        <p>
+          Other programs can open the file too, because it follows two public standards. The cards follow SLIP-39, and the
+          file follows age. Someone who knows computers can do this:
+        </p>
+        <ol>
+          <li>Install the Python package <code>shamir-mnemonic</code>, and the program <code>age</code>.</li>
+          <li>Run <code>shamir recover</code> and enter the cards. It gives a password of 32 letters and numbers.</li>
+          <li>Copy the locked file into an empty folder, and call it <code>locked.age</code>.</li>
+          <li>In that folder, run <code>age --decrypt -o opened locked.age</code> and enter the password.</li>
+          <li>
+            Rename <code>opened</code> to the name that the locked file had, without <code>.age</code> at the end.
+          </li>
+        </ol>
+        <p>Do this on a computer that you trust, because whoever has enough cards can open the file.</p>
+      </details>
+    </main>
+    <script type="module" src="/src/open.tsx"></script>
+  </body>
+</html>

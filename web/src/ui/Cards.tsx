@@ -1,22 +1,22 @@
 import { CheckCircleIcon, DownloadSimpleIcon, LockSimpleIcon, LockSimpleOpenIcon, XIcon } from "@phosphor-icons/react";
-import { type SyntheticEvent, useEffect, useRef, useState } from "react";
+import { type ChangeEvent, type SyntheticEvent, useEffect, useRef, useState } from "react";
 
 import { many } from "../lib/format";
-import { unseal } from "../lib/seal";
+import { canOpen, isSealed, unlockedName, unseal } from "../lib/seal";
 import { type Card, type Problem, read } from "../lib/slip39";
 import { Button, Notice } from "./kit";
 
 /** Browsers may run a web page or an SVG that comes from here, so only these are shown. The rest is saved. */
-const SHOWN: Record<string, string> = {
-  png: "image/png",
-  jpg: "image/jpeg",
-  jpeg: "image/jpeg",
-  gif: "image/gif",
-  webp: "image/webp",
-  txt: "text/plain",
-};
+const SHOWN = new Map([
+  ["png", "image/png"],
+  ["jpg", "image/jpeg"],
+  ["jpeg", "image/jpeg"],
+  ["gif", "image/gif"],
+  ["webp", "image/webp"],
+  ["txt", "text/plain"],
+]);
 
-const typeOf = (name: string) => SHOWN[name.split(".").at(-1)!.toLowerCase()] ?? "application/octet-stream";
+const typeOf = (name: string) => SHOWN.get(name.split(".").pop()!.toLowerCase()) ?? "application/octet-stream";
 
 /** What came out, to look at or to save. */
 export function Opened({ name, content }: { name: string; content: Uint8Array<ArrayBuffer> }) {
@@ -58,6 +58,51 @@ function explain(wrong: Problem): string {
   }
 }
 
+/** Asks for the locked file, and then for the cards. `main` is for a page where this is the first thing to do. */
+export function OpenLockedFile({ main = false }: { main?: boolean }) {
+  const [chosen, setChosen] = useState<{ turn: number; name: string; content: Uint8Array } | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  // Counts what was chosen last. Two files can have the same name, and a large one can take longer to read than the next.
+  const turn = useRef(0);
+
+  async function pick(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    const now = ++turn.current;
+    setProblem(null);
+    const content = await file.arrayBuffer().then(
+      (buffer) => new Uint8Array(buffer),
+      () => null,
+    );
+    if (now !== turn.current) return;
+    const locked = content && isSealed(content);
+    setChosen(locked ? { turn: now, name: file.name, content } : null);
+    if (!content) setProblem("This browser could not read that file. Try again, or copy it to another place first.");
+    else if (!locked) setProblem("This is not a file that was locked with cards. Its name usually ends in .age.");
+  }
+
+  return (
+    <>
+      <div className="start">
+        <label className={main && !chosen ? "button primary large file-button" : "button large file-button"}>
+          {chosen ? "Choose another locked file" : "Choose the locked file"}
+          <input type="file" className="hidden" onChange={(event) => void pick(event)} />
+        </label>
+      </div>
+      {problem && <Notice tone="bad">{problem}</Notice>}
+      {chosen && (
+        <div className="seal-form">
+          <p>
+            <strong>{chosen.name}</strong>
+          </p>
+          <OpenWithCards key={chosen.turn} name={unlockedName(chosen.name)} load={() => Promise.resolve(chosen.content)} />
+        </div>
+      )}
+    </>
+  );
+}
+
 interface OpenWithCardsProps {
   name: string;
   /** The locked file. */
@@ -92,7 +137,8 @@ export function OpenWithCards({ name, load }: OpenWithCardsProps) {
     try {
       const opened = await unseal(await load(), next);
       if (opened) setContent(opened);
-      else setProblem("These cards do not open this file. They belong to another one, or this copy is damaged. If you have another copy, try that.");
+      else if (await canOpen()) setProblem("These cards do not open this file. They belong to another one, or this copy is damaged. If you have another copy, try that.");
+      else setProblem("This browser cannot open locked files, even with the right cards. Try a newer one, such as Firefox, Chrome, Edge or Safari.");
     } catch (error) {
       setProblem(error instanceof Error ? error.message : "The locked file could not be read.");
     } finally {

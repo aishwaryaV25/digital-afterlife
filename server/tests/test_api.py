@@ -755,6 +755,9 @@ def test_the_console_is_served_without_hiding_the_api_or_the_disk(api, tmp_path)
     assert page.headers["content-security-policy"].startswith("default-src 'self'")
     assert "immutable" in browser.get("/assets/app-1234.js").headers["cache-control"]
     assert browser.get("/api/nothing").status_code == 404
+    for name in ("open-locked-file.html", "open-locked-file.HTML"):
+        lost = browser.get(f"/{name}")
+        assert lost.status_code == 404 and "console" not in lost.text, "or people would save the wrong page"
     for path in ("/../secret.txt", "/%2e%2e/secret.txt", "/..%5csecret.txt", "/assets/..%2f..%2fsecret.txt"):
         assert "secret" not in browser.get(path).text, path
 
